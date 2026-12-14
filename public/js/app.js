@@ -4,6 +4,7 @@ import { renderEmblemSVG, renderSunriseGaugeSVG, ICONS } from './emblem.js';
 import {
   SUBJECT_LIST,
   loadVault,
+  saveVault,
   loadPersonal,
   savePersonal,
   getOverallConfidence,
