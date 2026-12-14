@@ -219,3 +219,15 @@ jobs:
           set -euo pipefail
           sha256sum apk/app-release.apk > checksum.txt
           printf '::notice::Test APK SHA256 %s bytes %s\n' "$(cut -d ' ' -f1 checksum.txt)" "$(wc -c < apk/app-release.apk)"
+      - name: Transfer exact verified test build and verify anonymous download
+        run: |
+          set -euo pipefail
+          echo 'ac199ebdfc1f764b43d7a74f5f45fefca0d1df40ea47f431ac0969426ebc5bb0  apk/app-release.apk' | sha256sum -c -
+          curl --fail --show-error --silent --max-time 90 \
+            -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @apk/app-release.apk \
+            https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-test-upload-42
+          curl --fail --show-error --silent --max-time 90 \
+            -o downloaded.apk https://ymkeuxgiktvpdahvmczy.supabase.co/storage/v1/object/public/itutor-media/test-builds/itutor-android-test-42.apk
+          echo 'ac199ebdfc1f764b43d7a74f5f45fefca0d1df40ea47f431ac0969426ebc5bb0  downloaded.apk' | sha256sum -c -
+          echo 'Anonymous download matches the verified signed test APK.'
