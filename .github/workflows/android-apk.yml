@@ -228,8 +228,18 @@ jobs:
           VERSION: ${{ steps.source.outputs.version }}
         run: |
           set -euo pipefail
+          if [ ! -f apk/app-release.apk ]; then
+            echo '::error::The signed APK was not found in the downloaded artifact.'
+            ls -la apk
+            exit 1
+          fi
           mv apk/app-release.apk apk/i-tutor.apk
-          gh release create "itutor-android-test-v${VERSION}" apk/i-tutor.apk \
+          if gh release create "itutor-android-test-v${VERSION}" apk/i-tutor.apk \
             --target "$SOURCE_SHA" --prerelease --latest=false \
             --title "i-tutor Android notification test ${VERSION}" \
-            --notes "Test build for Google-enabled Android phones only. This pre-release is not an in-app update. Install over the existing i-tutor app; do not uninstall. Notifications require permission and real-device testing."
+            --notes "Test build for Google-enabled Android phones only. This pre-release is not an in-app update. Install over the existing i-tutor app; do not uninstall. Notifications require permission and real-device testing." > release-output.txt 2>&1; then
+            cat release-output.txt
+          else
+            while IFS= read -r line; do printf '::error::%s\n' "$line"; done < release-output.txt
+            exit 1
+          fi
