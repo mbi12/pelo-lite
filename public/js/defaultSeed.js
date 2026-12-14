@@ -866,12 +866,12 @@ export function createDefaultSnapshot() {
           subtitle: 'Breakthrough (Std 4–6) · JCE · BGCSE / IGCSE · Registration Fee P100',
           badge: 'Official Flyer',
           attachment: {
-            id: 'att-flyer-official-2026',
+            id: 'att-flyer-official-2026-v2',
             name: 'i-tutor-Official-Prices-Flyer.jpg',
             kind: 'image',
             mime: 'image/jpeg',
             size: 254881,
-            url: '/assets/itutor-official-flyer.jpg'
+            url: '/assets/itutor-official-flyer.jpg?v=2'
           },
           created_at: '2026-11-26T04:32:00.000Z'
         }

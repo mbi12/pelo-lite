@@ -1,10 +1,10 @@
-const CACHE_NAME = 'itutor-standalone-v30';
+const CACHE_NAME = 'itutor-standalone-v31';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-  '/css/styles.css?v=30',
+  '/css/styles.css?v=31',
   '/css/styles.css',
-  '/js/app.js?v=30',
+  '/js/app.js?v=31',
   '/js/app.js',
   '/js/emblem.js',
   '/js/mediaViewer.js',
@@ -16,7 +16,7 @@ const OFFLINE_ASSETS = [
   '/vendor/pdfjs/pdf.worker.min.js',
   '/samples/trig-identities-worksheet.pdf',
   '/samples/newton-pulley-diagram.svg',
-  '/assets/itutor-official-flyer.jpg',
+  '/assets/itutor-official-flyer.jpg?v=2',
   '/icon.svg',
   '/assets/icon-180.png',
   '/assets/icon-192.png',

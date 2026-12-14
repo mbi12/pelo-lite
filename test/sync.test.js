@@ -66,6 +66,9 @@ test('i-tutor v5: accounts, admissions, homework & chat media uploads (PDF/Photo
     assert.ok(snap1.tuitionInfo.plans.some((pl) => pl.name.includes('JCE Level')));
     assert.ok(snap1.tuitionInfo.plans.some((pl) => pl.name.includes('Form 4') && pl.price.includes('P750')));
     assert.ok(Array.isArray(snap1.tuitionInfo.flyers) && snap1.tuitionInfo.flyers.length >= 1);
+    const officialFlyer = snap1.tuitionInfo.flyers.find((flyer) => flyer.id === 'flyer-official-2026');
+    assert.equal(officialFlyer?.attachment?.id, 'att-flyer-official-2026-v2');
+    assert.equal(officialFlyer?.attachment?.url, '/assets/itutor-official-flyer.jpg?v=2');
 
     // 3b. Test Admin adding a temporary flyer & price package and restoring original state
     const origFlyers = snap1.tuitionInfo.flyers;

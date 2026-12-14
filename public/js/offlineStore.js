@@ -60,6 +60,8 @@ export async function saveLocalMediaBlob(id, blob, meta = {}) {
         blob,
         mime: meta.mime || blob.type || 'application/octet-stream',
         name: meta.name || 'attachment',
+        sourceUrl: meta.sourceUrl || '',
+        declaredSize: Number(meta.declaredSize || blob.size || 0),
         savedAt: Date.now()
       });
       tx.oncomplete = () => resolve(true);
@@ -214,13 +216,28 @@ export async function uploadAndCacheMediaFile(file, { simulateOffline = false } 
   };
 }
 
+export function isCachedAttachmentCurrent(att, cached) {
+  if (!cached?.blob) return false;
+
+  const expectedSize = Number(att?.size || 0);
+  const cachedSize = Number(cached.blob.size || cached.declaredSize || 0);
+  if (expectedSize > 0 && cachedSize > 0 && expectedSize !== cachedSize) return false;
+
+  const expectedUrl = String(att?.url || '');
+  const cachedUrl = String(cached.sourceUrl || '');
+  if (expectedUrl && cachedUrl && expectedUrl !== cachedUrl) return false;
+
+  return true;
+}
+
 export async function resolveAttachmentSource(att) {
   if (!att) return null;
   const kind = att.kind || detectAttachmentKind(att.name, att.mime);
 
-  // 1. Check local IndexedDB cache first (instant offline open!)
+  // 1. Check local IndexedDB first, but reject a stale blob when an attachment
+  // was replaced while retaining its logical flyer/message identity.
   const cached = await getLocalMediaBlob(att.id);
-  if (cached?.blob) {
+  if (isCachedAttachmentCurrent(att, cached)) {
     const objectUrl = URL.createObjectURL(cached.blob);
     const arrayBuffer = kind === 'pdf' ? await cached.blob.arrayBuffer() : null;
     return {
@@ -240,7 +257,12 @@ export async function resolveAttachmentSource(att) {
       if (res.ok) {
         const blob = await res.blob();
         if (att.id) {
-          await saveLocalMediaBlob(att.id, blob, { mime: att.mime || blob.type, name: att.name });
+          await saveLocalMediaBlob(att.id, blob, {
+            mime: att.mime || blob.type,
+            name: att.name,
+            sourceUrl: att.url,
+            declaredSize: att.size || blob.size
+          });
         }
         const objectUrl = URL.createObjectURL(blob);
         const arrayBuffer = kind === 'pdf' ? await blob.arrayBuffer() : null;
