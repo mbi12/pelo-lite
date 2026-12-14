@@ -27,3 +27,4 @@ itutor-release.jks
 # OpenSSL-generated PKCS12 keystore and the secrets note
 *.p12
 SIGNING-SECRETS.txt
+copy-base64-secret.txt
