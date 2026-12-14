@@ -62,7 +62,7 @@ Key alias is `itutor`, key password equals the store password. Back up the passw
 
 Just deploy — no reinstall at all. The service worker serves the new version automatically:
 - `index.html` and `sw.js` are sent `no-cache`, so the browser picks up a deploy immediately.
-- The asset query strings (`?v=41`) and the SW cache name (`itutor-standalone-v41`) are bumped together on release, so stale CSS/JS is never served from cache.
+- The asset query strings (`?v=42`) and the SW cache name (`itutor-standalone-v42`) are bumped together on release, so stale CSS/JS is never served from cache.
 - Local data lives in the browser and is unaffected by a deploy.
 
 ### Side-by-side test build (optional)

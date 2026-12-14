@@ -17,10 +17,21 @@ export function parseAndroidRelease(release) {
 
 export async function checkForAndroidUpdate() {
   const AppUpdate = await appUpdatePlugin();
-  const [installed, response] = await Promise.all([
-    AppUpdate.getVersion(),
-    fetch(RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
-  ]);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  let installed, response;
+  try {
+    [installed, response] = await Promise.all([
+      AppUpdate.getVersion(),
+      fetch(RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: controller.signal })
+    ]);
+  } catch (error) {
+    throw new Error(error?.name === 'AbortError'
+      ? 'Checking for updates timed out. Check your connection and try again.'
+      : 'Could not check for updates. Check your connection and try again.');
+  } finally {
+    clearTimeout(timeout);
+  }
   if (response.status === 404) return { available: false, versionName: installed.versionName };
   if (!response.ok) throw new Error('Could not check for updates. Check your connection and try again.');
   const release = parseAndroidRelease(await response.json());

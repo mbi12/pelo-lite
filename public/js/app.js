@@ -1,5 +1,6 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
+import { createAndroidUpdateController } from './appUpdateController.js';
 import { getAlertSettings, saveAlertSettings, createMessageTracker, unlockNotificationAudio, playNotificationSound, showBrowserMessageAlert, getPushDevice, enableClosedAppNotifications, disableClosedAppNotifications } from './notifications.js';
 import { renderEmblemSVG, renderSunriseGaugeSVG, ICONS } from './emblem.js';
 import {
@@ -2183,13 +2184,32 @@ function buildAdmissionsStage(user) {
    4. MY ACCOUNT SETTINGS VIEW
    ========================================================================== */
 
+function refreshAndroidUpdateControls(state) {
+  const status = document.getElementById('app-update-status');
+  const check = document.getElementById('check-app-update');
+  const install = document.getElementById('install-app-update');
+  if (status) status.textContent = state.status;
+  if (check) check.disabled = state.checking || state.installing;
+  if (install) {
+    install.hidden = !state.availableVersion;
+    install.disabled = state.checking || state.installing;
+  }
+}
+
+const androidUpdateController = createAndroidUpdateController({
+  check: checkForAndroidUpdate,
+  install: installAndroidUpdate,
+  onChange: refreshAndroidUpdateControls
+});
+
 function renderAndroidUpdates() {
   if (!isNativeApp()) return '';
+  const state = androidUpdateController.state;
   return `<section class="panel-card form-stack" aria-label="App updates">
     <h2 class="panel-title">App updates</h2>
-    <p class="row-sub" id="app-update-status" aria-live="polite">Check for a newer version of i-tutor.</p>
-    <button class="outline-btn" type="button" id="check-app-update">Check for updates</button>
-    <button class="dark-cta-btn" type="button" id="install-app-update" hidden>Download and install update</button>
+    <p class="row-sub" id="app-update-status" aria-live="polite">${esc(state.status)}</p>
+    <button class="outline-btn" type="button" id="check-app-update" ${state.checking || state.installing ? 'disabled' : ''}>Check for updates</button>
+    <button class="dark-cta-btn" type="button" id="install-app-update" ${state.availableVersion ? '' : 'hidden'} ${state.checking || state.installing ? 'disabled' : ''}>Download and install update</button>
   </section>`;
 }
 
@@ -6227,36 +6247,8 @@ function bindWorkspaceEvents(user) {
   document.querySelectorAll('[data-account-panel]').forEach((panel) => {
     panel.addEventListener('toggle', () => { ui.accountPanels[panel.dataset.accountPanel] = panel.open; });
   });
-  let availableUpdateVersion = null;
-  const updateStatus = document.getElementById('app-update-status');
-  const updateCheck = document.getElementById('check-app-update');
-  const updateInstall = document.getElementById('install-app-update');
-  updateCheck?.addEventListener('click', async () => {
-    updateCheck.disabled = true;
-    updateInstall.hidden = true;
-    updateStatus.textContent = 'Checking for updates…';
-    try {
-      const result = await checkForAndroidUpdate();
-      availableUpdateVersion = result.available ? result.versionCode : null;
-      updateStatus.textContent = result.available
-        ? `A new version is available (version ${result.versionCode}). Your current data will stay on your device.`
-        : `You have the latest published version (${result.versionName}).`;
-      updateInstall.hidden = !result.available;
-    } catch (error) { updateStatus.textContent = error.message || 'Could not check for updates.'; }
-    finally { updateCheck.disabled = false; }
-  });
-  updateInstall?.addEventListener('click', async () => {
-    if (!availableUpdateVersion) return;
-    updateInstall.disabled = true;
-    updateStatus.textContent = 'Preparing your update…';
-    try {
-      const result = await installAndroidUpdate(availableUpdateVersion);
-      updateStatus.textContent = result.permissionRequired
-        ? 'Allow i-tutor to install apps in Android settings, then return here and tap Download and install update again.'
-        : 'Confirm the update in the Android installer. Do not uninstall i-tutor.';
-    } catch (error) { updateStatus.textContent = error.message || 'Could not install the update.'; }
-    finally { updateInstall.disabled = false; }
-  });
+  document.getElementById('check-app-update')?.addEventListener('click', () => void androidUpdateController.checkNow());
+  document.getElementById('install-app-update')?.addEventListener('click', () => void androidUpdateController.installNow());
   document.getElementById('progress-student-select')?.addEventListener('change', (event) => {
     ui.progressStudentId = event.target.value;
     renderApp({ preserveScroll: true });

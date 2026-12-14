@@ -1,10 +1,10 @@
-const CACHE_NAME = 'itutor-standalone-v41';
+const CACHE_NAME = 'itutor-standalone-v42';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-  '/css/styles.css?v=41',
+  '/css/styles.css?v=42',
   '/css/styles.css',
-  '/js/app.js?v=41',
+  '/js/app.js?v=42',
   '/js/app.js',
   '/js/attendanceClient.js',
   '/js/emblem.js',
@@ -14,6 +14,7 @@ const OFFLINE_ASSETS = [
   '/js/notifications.js',
   '/js/nativeRuntime.js',
   '/js/appUpdates.js',
+  '/js/appUpdateController.js',
   '/js/contactUtils.js',
   '/js/defaultSeed.js',
   '/vendor/pdfjs/pdf.min.js',
