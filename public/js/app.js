@@ -79,6 +79,7 @@ const ui = {
   temporaryCredential: null,
   directorySearch: '',
   showAddSubjectModal: false,
+  accountPanels: { profile: false, notifications: false, security: null },
   joinDraft: null,
   accFormDraft: null,
 
@@ -2193,11 +2194,16 @@ function renderAndroidUpdates() {
 }
 
 function buildMyAccountStage(user) {
+  if (ui.accountPanelUserId !== user.id) {
+    ui.accountPanelUserId = user.id;
+    ui.accountPanels = { profile: false, notifications: false, security: null };
+  }
   if (user.role === 'visitor') {
     return `
-      <section class="panel-card">
-        <h2 class="panel-title">Create or Sign In to Your i-tutor Account</h2>
-        <p class="row-sub">You are browsing as a Visitor. Apply to join or sign in anytime.</p>
+      <div class="page-header-row"><div><h1>My Account</h1><p>Sign in or manage your app.</p></div></div>
+      <section class="panel-card account-welcome">
+        <h2 class="panel-title">Welcome to i-tutor</h2>
+        <p class="row-sub">Sign in or apply to join.</p>
         <div class="action-cluster">
           <button class="dark-cta-btn" id="btn-go-join-portal">Apply to Join</button>
           <button class="outline-btn" id="btn-go-signin-portal">Sign In</button>
@@ -2208,36 +2214,19 @@ function buildMyAccountStage(user) {
   }
 
   return `
-    <div class="page-header-row">
-      <div>
-        <h1>My Account</h1>
-        <p>Personal profile, preferences, and account switching.</p>
-      </div>
+    <div class="page-header-row account-page-header">
+      <div><h1>My Account</h1><p>Your profile and settings, all in one place.</p></div>
       <button class="outline-btn" id="btn-signout-main">${ICONS.logout} Switch Account</button>
     </div>
 
-    ${renderAndroidUpdates()}
-    <section class="panel-card form-stack" aria-label="Notification preferences">
-      <h2 class="panel-title">Notifications & Sounds</h2>
-      <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds are available. Closed-app Android push is not configured yet; it requires Firebase setup.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
-      <label><input type="checkbox" data-alert-setting="enabled" ${getAlertSettings(user.id).enabled ? 'checked' : ''} /> New-message alerts</label>
-      <label><input type="checkbox" data-alert-setting="sound" ${getAlertSettings(user.id).sound ? 'checked' : ''} /> Message sounds</label>
-      <label><input type="checkbox" ${isNativeApp() ? 'disabled' : ''} data-alert-setting="browser" ${getAlertSettings(user.id).browser && getPushDevice()?.userId === user.id ? 'checked' : ''} /> Notify me when the app is closed (permission required)</label>
-      <button class="outline-btn" type="button" id="test-notification-sound">Test sound</button>
-      <p class="row-sub">Lock-screen alerts hide message text. Your phone controls notification sounds; Silent Mode, Do Not Disturb, and browser restrictions still apply.</p>
+    <section class="panel-card account-identity">
+      ${renderAvatarHTML(user, { size: 48, overrideAvatar: ui.stagedMyAvatar })}
+      <div><h2 class="panel-title">${esc(user.name)}</h2><span class="account-identity-role">${esc(user.role)}</span></div>
     </section>
 
-    <form class="panel-card form-stack" id="my-profile-form">
-      <div class="panel-head">
-        <div style="display:flex;align-items:center;gap:0.75rem;">
-          ${renderAvatarHTML(user, { size: 46, overrideAvatar: ui.stagedMyAvatar })}
-          <div>
-            <h2 class="panel-title">${esc(user.name)}</h2>
-            <span class="status-chip active">${esc(user.role.toUpperCase())}</span>
-          </div>
-        </div>
-      </div>
-
+    <details class="panel-card account-disclosure" data-account-panel="profile" ${ui.accountPanels.profile ? 'open' : ''}>
+      <summary><span><strong>Profile & icon</strong><small>Edit your details and photo</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
+    <form class="form-stack account-panel-content" id="my-profile-form">
       ${renderAvatarPickerHTML({ profile: user, stagedAvatar: ui.stagedMyAvatar, scope: 'self' })}
 
       <div class="form-grid-2">
@@ -2292,7 +2281,26 @@ function buildMyAccountStage(user) {
       <button class="dark-cta-btn" type="submit" style="align-self:flex-start;">${ICONS.check} Save Changes</button>
     </form>
 
-    <form class="panel-card form-stack" id="change-password-form">
+    </details>
+
+    ${renderAndroidUpdates()}
+
+    <details class="panel-card account-disclosure" data-account-panel="notifications" ${ui.accountPanels.notifications ? 'open' : ''}>
+      <summary><span><strong>Notifications & sounds</strong><small>Choose how i-tutor alerts you</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
+    <section class="form-stack account-panel-content" aria-label="Notification preferences">
+      <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds are available. Closed-app Android push is not configured yet; it requires Firebase setup.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
+      <label><input type="checkbox" data-alert-setting="enabled" ${getAlertSettings(user.id).enabled ? 'checked' : ''} /> New-message alerts</label>
+      <label><input type="checkbox" data-alert-setting="sound" ${getAlertSettings(user.id).sound ? 'checked' : ''} /> Message sounds</label>
+      <label><input type="checkbox" ${isNativeApp() ? 'disabled' : ''} data-alert-setting="browser" ${getAlertSettings(user.id).browser && getPushDevice()?.userId === user.id ? 'checked' : ''} /> Notify me when the app is closed (permission required)</label>
+      <button class="outline-btn" type="button" id="test-notification-sound">Test sound</button>
+      <p class="row-sub">Lock-screen alerts hide message text. Your phone controls notification sounds; Silent Mode, Do Not Disturb, and browser restrictions still apply.</p>
+    </section>
+    </details>
+
+    <details class="panel-card account-disclosure" data-account-panel="security" ${(ui.accountPanels.security ?? user.must_change_password) ? 'open' : ''}>
+      <summary><span><strong>Password & security</strong><small>${user.must_change_password ? 'Please change your temporary password' : 'Change your password'}</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
+
+    <form class="form-stack account-panel-content" id="change-password-form">
       <div class="panel-head">
         <div>
           <h2 class="panel-title">Password & Security</h2>
@@ -2308,6 +2316,7 @@ function buildMyAccountStage(user) {
       </div>
       <button class="dark-cta-btn" type="submit" style="align-self:flex-start;">Update Password</button>
     </form>
+    </details>
   `;
 }
 
@@ -6215,6 +6224,9 @@ function startAttendanceCameraForView(user) {
 }
 
 function bindWorkspaceEvents(user) {
+  document.querySelectorAll('[data-account-panel]').forEach((panel) => {
+    panel.addEventListener('toggle', () => { ui.accountPanels[panel.dataset.accountPanel] = panel.open; });
+  });
   let availableUpdateVersion = null;
   const updateStatus = document.getElementById('app-update-status');
   const updateCheck = document.getElementById('check-app-update');
