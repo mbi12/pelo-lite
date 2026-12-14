@@ -53,6 +53,8 @@ jobs:
           if [ -z "${ITUTOR_KEYSTORE_BASE64:-}" ]; then
             echo "No stable signing key configured; building with the runner's ephemeral debug key."
             echo "See docs/ANDROID.md to set up in-place updates."
+            echo "::warning::This APK is signed with an ephemeral key and will NOT install over a previous build. Add the ITUTOR_* secrets to enable in-place updates (see docs/ANDROID.md)."
+            echo "SIGNING=ephemeral (not updatable)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "$ITUTOR_KEYSTORE_BASE64" | base64 -d > itutor-release.jks
@@ -62,6 +64,8 @@ jobs:
           ITUTOR_KEY_ALIAS=$ITUTOR_KEY_ALIAS
           ITUTOR_KEY_PASSWORD=$ITUTOR_KEY_PASSWORD
           EOF
+          echo "SIGNING=stable (in-place updates enabled)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Stable signing key restored; this APK can update a previously installed build."
 
       - name: Compile debug APK
         working-directory: android
