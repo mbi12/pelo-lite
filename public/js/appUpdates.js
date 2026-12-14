@@ -1,7 +1,10 @@
 const RELEASE_URL = 'https://api.github.com/repos/mbi12/pelo-lite/releases/latest';
-async function appUpdatePlugin() {
-  const { registerPlugin } = await import('@capacitor/core');
-  return registerPlugin('AppUpdate');
+// A Capacitor plugin is a Proxy whose "then" property looks like a callable
+// plugin method. Returning the proxy directly from an async function makes
+// Promise resolution treat it as a thenable and can hang forever. Box it.
+export async function loadAndroidUpdatePlugin(loadCore = () => import('@capacitor/core')) {
+  const { registerPlugin } = await loadCore();
+  return { plugin: registerPlugin('AppUpdate') };
 }
 
 // Only explicitly published Android releases with the expected APK are eligible.
@@ -15,31 +18,45 @@ export function parseAndroidRelease(release) {
   return { versionCode };
 }
 
-export async function checkForAndroidUpdate() {
-  const AppUpdate = await appUpdatePlugin();
+export async function checkForAndroidUpdate({
+  loadPlugin = loadAndroidUpdatePlugin,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 15000
+} = {}) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-  let installed, response;
+  let timeout;
+  const deadline = new Promise((_, reject) => {
+    timeout = setTimeout(() => {
+      controller.abort();
+      reject(new Error('Checking for updates timed out. Check your connection and try again.'));
+    }, timeoutMs);
+  });
   try {
-    [installed, response] = await Promise.all([
-      AppUpdate.getVersion(),
-      fetch(RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: controller.signal })
-    ]);
+    // Bound the entire operation, including the native bridge and response body,
+    // not just the network fetch. Nothing can leave the UI checking forever.
+    return await Promise.race([deadline, (async () => {
+      const { plugin } = await loadPlugin();
+      const [installed, response] = await Promise.all([
+        plugin.getVersion(),
+        fetchImpl(RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: controller.signal })
+      ]);
+      if (response.status === 404) return { available: false, versionName: installed.versionName };
+      if (!response.ok) throw new Error('Could not check for updates. Check your connection and try again.');
+      const release = parseAndroidRelease(await response.json());
+      if (!release) throw new Error('The latest published release is not a valid Android update.');
+      return { available: release.versionCode > installed.versionCode, versionCode: release.versionCode, versionName: installed.versionName };
+    })()]);
   } catch (error) {
-    throw new Error(error?.name === 'AbortError'
-      ? 'Checking for updates timed out. Check your connection and try again.'
-      : 'Could not check for updates. Check your connection and try again.');
+    if (error?.name === 'AbortError') throw new Error('Checking for updates timed out. Check your connection and try again.');
+    if (error instanceof TypeError) throw new Error('Could not check for updates. Check your connection and try again.');
+    throw error;
   } finally {
     clearTimeout(timeout);
+    controller.abort();
   }
-  if (response.status === 404) return { available: false, versionName: installed.versionName };
-  if (!response.ok) throw new Error('Could not check for updates. Check your connection and try again.');
-  const release = parseAndroidRelease(await response.json());
-  if (!release) throw new Error('The latest published release is not a valid Android update.');
-  return { available: release.versionCode > installed.versionCode, versionCode: release.versionCode, versionName: installed.versionName };
 }
 
 export async function installAndroidUpdate(versionCode) {
-  const AppUpdate = await appUpdatePlugin();
-  return AppUpdate.install({ versionCode });
+  const { plugin } = await loadAndroidUpdatePlugin();
+  return plugin.install({ versionCode });
 }
