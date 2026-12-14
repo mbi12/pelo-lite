@@ -1,0 +1,16 @@
+name: Inspect signed test build
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49403338240
+          name: itutor-android-release-53
+          path: apk
+      - run: sha256sum apk/app-release.apk && wc -c apk/app-release.apk
