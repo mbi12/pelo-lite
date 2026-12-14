@@ -19,7 +19,9 @@ import {
 } from './offlineStore.js';
 import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer.js';
 
-const SPLASH_DURATION_MS = isNativeApp() ? 1000 : 10000;
+// The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
+// timeline on every platform so the packaged Android app cannot cut it off.
+const SPLASH_DURATION_MS = 10000;
 
 const LOADING_CAPTIONS = [
   { threshold: 0, text: 'Initializing i-tutor workspace...' },
@@ -8223,7 +8225,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=28', { updateViaCache: 'none' })
+      .register('/sw.js?v=29', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: ['arena/5d24545f-pelo-lite']
+    branches: ['arena/325ef2cf-pelo-lite']
     paths:
       - 'android/**'
       - 'public/**'
