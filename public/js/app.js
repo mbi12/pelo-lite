@@ -2708,6 +2708,12 @@ function buildProgressStage(user) {
     <div class="progress-content-grid">
       <section class="panel-card progress-subject-panel">
         <div class="panel-head"><h2 class="panel-title">Subject Progress</h2><span class="pill-badge">Marks</span></div>
+        ${summary.strongestSubject || summary.weakestSubject ? `
+          <div class="progress-subject-spotlights">
+            <div class="progress-subject-spotlight is-strong"><span>Strongest</span><strong>${esc(summary.strongestSubject?.subject || '—')}</strong><small>${summary.strongestSubject ? `${summary.strongestSubject.average}% average` : 'Waiting for marks'}</small></div>
+            <div class="progress-subject-spotlight is-focus"><span>Focus subject</span><strong>${esc(summary.weakestSubject?.subject || '—')}</strong><small>${summary.weakestSubject ? `${summary.weakestSubject.average}% average` : 'Waiting for marks'}</small></div>
+          </div>
+        ` : ''}
         <div class="progress-subject-list">
           ${summary.subjects.map((row) => `
             <div class="progress-subject-row">

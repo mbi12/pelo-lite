@@ -87,6 +87,7 @@ export function buildProgressSummary({ student, assignments = [], submissions = 
   const totalPossible = gradedSubjects.reduce((sum, row) => sum + row.possible, 0);
   const overallAverage = totalPossible > 0 ? Math.round((totalEarned / totalPossible) * 100) : null;
   const weakestSubject = gradedSubjects.slice().sort((left, right) => left.average - right.average)[0] || null;
+  const strongestSubject = gradedSubjects.slice().sort((left, right) => right.average - left.average)[0] || null;
 
   const studentAttendance = attendance.filter((item) => item.student_id === student.id);
   const attended = studentAttendance.filter((item) => ['present', 'late'].includes(item.status)).length;
@@ -141,6 +142,7 @@ export function buildProgressSummary({ student, assignments = [], submissions = 
     student,
     overallAverage,
     subjects,
+    strongestSubject,
     weakestSubject,
     assignmentCount: visibleAssignments.length,
     submittedCount: studentSubmissions.length,
@@ -173,6 +175,8 @@ export function buildProgressReportText(summary, generatedAt = new Date()) {
   for (const row of summary.subjects) {
     lines.push(`- ${row.subject}: ${row.average === null ? 'No graded work' : `${row.average}%`} · ${row.submitted} submitted`);
   }
+  if (summary.strongestSubject) lines.push('', `Strongest subject: ${summary.strongestSubject.subject} (${summary.strongestSubject.average}%)`);
+  if (summary.weakestSubject) lines.push(`Focus subject: ${summary.weakestSubject.subject} (${summary.weakestSubject.average}%)`);
   lines.push('', `Recommended next step: ${summary.recommendation.title}`, summary.recommendation.detail);
   return lines.join('\n');
 }

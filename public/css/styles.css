@@ -4671,3 +4671,55 @@ select.is-itutor-upgraded {
     text-align: left;
   }
 }
+
+.progress-subject-spotlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.progress-subject-spotlight {
+  min-width: 0;
+  padding: 0.62rem 0.68rem;
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  background: var(--surface-recessed);
+  display: grid;
+  gap: 0.13rem;
+}
+
+.progress-subject-spotlight.is-strong {
+  border-color: rgba(30, 126, 72, 0.32);
+  background: rgba(30, 126, 72, 0.07);
+}
+
+.progress-subject-spotlight.is-focus {
+  border-color: rgba(181, 122, 13, 0.34);
+  background: rgba(242, 183, 40, 0.1);
+}
+
+.progress-subject-spotlight > span {
+  color: var(--charcoal-muted);
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.progress-subject-spotlight > strong {
+  overflow: hidden;
+  color: var(--charcoal);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress-subject-spotlight > small {
+  color: var(--charcoal-muted);
+  font-size: 0.64rem;
+}
+
+@media (max-width: 420px) {
+  .progress-subject-spotlights { grid-template-columns: minmax(0, 1fr); }
+}

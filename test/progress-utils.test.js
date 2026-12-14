@@ -28,6 +28,7 @@ test('progress summary combines marks, attendance and outstanding homework for o
   assert.equal(summary.lateCount, 1);
   assert.deepEqual(summary.pending.map((item) => item.id), ['math-next']);
   assert.equal(summary.overdueCount, 0);
+  assert.equal(summary.strongestSubject.subject, 'English');
   assert.equal(summary.weakestSubject.subject, 'Mathematics');
   assert.match(summary.recommendation.title, /attendance/i);
   assert.ok(!summary.subjects.some((item) => item.subject === 'Double Science'));
@@ -46,6 +47,8 @@ test('weekly report and calendar exports contain useful student data without oth
   assert.match(report, /Kagiso/);
   assert.match(report, /70%/);
   assert.match(report, /67%/);
+  assert.match(report, /Strongest subject: English \(80%\)/);
+  assert.match(report, /Focus subject: Mathematics \(50%\)/);
   const calendar = buildHomeworkCalendar(summary);
   assert.match(calendar, /BEGIN:VCALENDAR/);
   assert.match(calendar, /Geometry pack/);
