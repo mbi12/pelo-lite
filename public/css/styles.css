@@ -5411,3 +5411,27 @@ button:disabled { cursor: wait; opacity: 0.58; }
   border-radius: 999px;
 }
 .app-update-progress[hidden] { display: none; }
+
+/* Keep the chat composer above the phone navigation bar. Only the message
+   history (and conversation list) scroll; the create/edit form keeps its
+   normal page layout. Dynamic viewport units follow the onscreen keyboard. */
+.msg-read-receipt { display: block; margin-top: .25rem; text-align: right; font-size: .66rem; font-weight: 700; color: #3f555e; }
+.msg-read-receipt[hidden] { display: none; }
+@media (max-width: 920px) {
+  .main-stage.is-chat-layout { height: 100dvh; min-height: 0; padding-bottom: 0; overflow: hidden; }
+  .main-stage.is-chat-layout .stage-topbar { flex: 0 0 auto; }
+  .main-stage.is-chat-layout .stage-body { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: calc(4.8rem + env(safe-area-inset-bottom)); }
+  .main-stage.is-chat-layout .stage-body > .page-header-row { flex: 0 0 auto; }
+  .main-stage.is-chat-layout .messenger-split { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .main-stage.is-chat-layout .chat-stage-pane { min-height: 0; overflow: hidden; justify-content: flex-start; }
+  .main-stage.is-chat-layout .chat-stage-pane > .panel-head,
+  .main-stage.is-chat-layout .chat-composer-bar { flex: 0 0 auto; }
+  .main-stage.is-chat-layout .chat-messages-scroll { min-height: 0; max-height: none; flex: 1 1 0; }
+  .main-stage.is-chat-layout .room-list-pane { min-height: 0; overflow-y: auto; }
+  .main-stage.is-chat-layout .chat-staged-strip { flex: 0 1 auto; min-height: 0; max-height: 25%; overflow-y: auto; }
+}
+@media (max-width: 920px) and (max-height: 500px) {
+  .main-stage.is-chat-layout .stage-body > .page-header-row { display: none; }
+  .main-stage.is-chat-layout .stage-body { gap: .4rem; padding-top: .4rem; }
+  .main-stage.is-chat-layout .chat-stage-pane { padding: .55rem; gap: .4rem; }
+}

@@ -2,6 +2,7 @@ import express from 'express';
 import { createPushService } from './src/pushService.js';
 import { createNativePushService } from './src/nativePushService.js';
 import { createAttendanceService } from './src/attendanceService.js';
+import { createReadReceiptService } from './src/readReceiptService.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -56,6 +57,7 @@ export function createApp() {
   const push = createPushService({ db: sbFetch });
   const nativePush = createNativePushService({ db: sbFetch });
   const attendance = createAttendanceService({ db: sbFetch });
+  const receipts = createReadReceiptService({ db: sbFetch });
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -203,6 +205,20 @@ export function createApp() {
   app.get('/api/native-push/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ enabled: nativePush.configured() });
+  });
+
+  app.get('/api/message-reads', requireAuth, async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(await receipts.status(req.auth, req.query.room));
+    } catch (err) { sendError(res, err, 'Read receipts unavailable.', 503); }
+  });
+
+  app.post('/api/message-reads', requireAuth, async (req, res) => {
+    try {
+      await receipts.mark(req.auth, req.body?.room, req.body?.ids);
+      res.json({ ok: true });
+    } catch (err) { sendError(res, err, 'Could not record read receipts.', 503); }
   });
 
   app.post('/api/native-push/subscribe', requireAuth, async (req, res) => {

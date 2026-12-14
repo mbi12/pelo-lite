@@ -1,4 +1,5 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
+import { createReadReceiptController } from './readReceipts.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
 import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
@@ -1084,6 +1085,16 @@ function getRoomDisplayMeta(room, currentUser) {
   };
 }
 
+const readReceiptController = createReadReceiptController({
+  getContext: () => {
+    const user = getActiveUser();
+    const root = document.getElementById('chat-messages-scroll');
+    const roomId = document.getElementById('send-msg-form')?.dataset.roomId;
+    if (ui.showAuthPortal || ui.view !== 'messages' || !user || user.role === 'visitor' || !root || !roomId || isOfflineActive()) return null;
+    return { userId: user.id, roomId, root };
+  }
+});
+
 function scrollChatToBottom() {
   const scrollEl = document.getElementById('chat-messages-scroll');
   if (scrollEl) {
@@ -1126,7 +1137,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
         `;
       }
       return `
-        <div class="msg-bubble ${mine ? 'mine' : ''}">
+        <div class="msg-bubble ${mine ? 'mine' : ''}" ${mine ? '' : `data-incoming-message="${esc(m.id)}"`}>
           <div class="msg-head-row" style="gap:0.45rem;">
             <span class="msg-author">${esc(mine ? 'You' : m.sender_name)}</span>
             ${timeStr ? `<span class="msg-time">${esc(timeStr)}</span>` : ''}
@@ -1141,6 +1152,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
           </div>
           ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
           ${renderAttachmentGalleryHTML(msgAtts, { compact: true })}
+          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" hidden>✓✓ Read by a participant</span>` : ''}
         </div>
       `;
     })
@@ -1229,9 +1241,13 @@ function updateActiveViewWithoutDroppingInput() {
     const scrollEl = document.getElementById('chat-messages-scroll');
     if (user && activeRoom && scrollEl) {
       const roomMessages = (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id);
+      const wasNearBottom = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 60;
+      const oldTop = scrollEl.scrollTop;
       scrollEl.innerHTML = renderChatMessagesInnerHTML(roomMessages, user, canEditEverything(user));
-      scrollChatToBottom();
+      if (wasNearBottom) scrollChatToBottom(); else scrollEl.scrollTop = oldTop;
       bindChatBubbleEventsOnly();
+      readReceiptController.scan();
+      void readReceiptController.poll();
 
       const activeMeta = getRoomDisplayMeta(activeRoom, user);
       const headerPresEl = document.getElementById('chat-header-presence');
@@ -5555,6 +5571,10 @@ function renderApp(opts = {}) {
   if (!rootEl) return;
 
   const prevScrollY = opts.preserveScroll !== false ? window.scrollY : 0;
+  const oldChat = document.getElementById('chat-messages-scroll');
+  const oldRoomId = document.getElementById('send-msg-form')?.dataset.roomId;
+  const oldChatTop = oldChat?.scrollTop || 0;
+  const oldChatNearBottom = !oldChat || oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight < 60;
 
   const user = getActiveUser();
   if (!user) {
@@ -5729,7 +5749,7 @@ function renderApp(opts = {}) {
       </aside>
 
       <!-- ZONE 2: CALM, MINIMAL MAIN STAGE -->
-      <div class="main-stage">
+      <div class="main-stage ${ui.view === 'messages' && !ui.showGroupCreator && !ui.editingRoomId ? 'is-chat-layout' : ''}">
         <header class="stage-topbar">
           <div class="topbar-left-group">
             <button class="mobile-menu-trigger" id="btn-open-mobile-drawer" aria-label="Open workspace menu">
@@ -5995,10 +6015,17 @@ function renderApp(opts = {}) {
   if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);
 
   if (ui.view === 'messages' && !ui.editingMessageId) {
-    scrollChatToBottom();
+    const currentChat = document.getElementById('chat-messages-scroll');
+    const currentRoom = document.getElementById('send-msg-form')?.dataset.roomId;
+    if (currentChat && oldRoomId === currentRoom && !oldChatNearBottom) currentChat.scrollTop = oldChatTop;
+    else scrollChatToBottom();
+    readReceiptController.scan();
+    void readReceiptController.poll();
   }
 
-  if (opts.preserveScroll !== false && !shouldAnimateStage && prevScrollY > 0) {
+  if (ui.view === 'messages' && !ui.showGroupCreator && !ui.editingRoomId && window.innerWidth <= 920) {
+    window.scrollTo(0, 0);
+  } else if (opts.preserveScroll !== false && !shouldAnimateStage && prevScrollY > 0) {
     window.scrollTo(0, prevScrollY);
   }
 }
@@ -9468,6 +9495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const intervalMs = document.hidden ? 15000 : ui.view === 'messages' ? 1500 : 5000;
     if (Date.now() - lastBgPollAt >= intervalMs) {
       lastBgPollAt = Date.now();
+      if (ui.view === 'messages' && !document.hidden) { readReceiptController.scan(); void readReceiptController.poll(); }
       runLiveBackgroundSync();
     }
   }, 500);
