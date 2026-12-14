@@ -1,6 +1,0 @@
-{
-  "cleanUrls": true,
-  "rewrites": [
-    { "source": "/pitch", "destination": "/pitch/index.html" }
-  ]
-}
