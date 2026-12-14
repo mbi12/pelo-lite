@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   android:
-    name: Build installable Android test APK
+    name: Build signed Android release APK
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -59,14 +59,13 @@ jobs:
           # This keeps the key stable across builds while keeping it safe in git.
           ENC=signing/itutor-keystore.enc
           if [ -z "${ITUTOR_KEYSTORE_PASSWORD:-}" ]; then
-            if [ -f "$ENC" ]; then
-              echo "::error::ITUTOR_KEYSTORE_PASSWORD secret is missing — cannot unlock the signing key. Add it in Settings → Secrets and variables → Actions (see docs/ANDROID.md)."
-              echo "SIGNING=missing password secret" >> "$GITHUB_STEP_SUMMARY"
-              exit 1
-            fi
-            echo "::warning::No signing key configured; this APK is signed with an ephemeral key and will NOT install over a previous build."
-            echo "SIGNING=ephemeral (not updatable)" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "::error::ITUTOR_KEYSTORE_PASSWORD secret is missing — cannot unlock the signing key."
+            echo "SIGNING=missing password secret" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          if [ ! -f "$ENC" ]; then
+            echo "::error::Encrypted signing keystore is missing; refusing to build a release."
+            exit 1
           fi
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in "$ENC" -out itutor-release.p12 -pass "pass:$ITUTOR_KEYSTORE_PASSWORD"
           if ! head -c 4 itutor-release.p12 | od -An -tx1 | tr -d ' \n' | grep -q '^3082'; then
@@ -84,19 +83,42 @@ jobs:
           echo "SIGNING=stable (in-place updates enabled)" >> "$GITHUB_STEP_SUMMARY"
           echo "Stable signing key restored; this APK can update a previously installed build."
 
-      - name: Compile debug APK
+      - name: Compile release APK
         working-directory: android
         run: |
-          if ! ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName="1.0.${{ github.run_number }}" > gradle-build.log 2>&1; then
+          if ! ./gradlew assembleRelease --no-daemon -PversionCode=${{ github.run_number }} -PversionName="1.0.${{ github.run_number }}" > gradle-build.log 2>&1; then
             tail -n 45 gradle-build.log | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
             exit 1
           fi
           cat gradle-build.log
+      - name: Verify APK security and signing
+        env:
+          ITUTOR_KEYSTORE_PASSWORD: ${{ secrets.ITUTOR_KEYSTORE_PASSWORD }}
+          EXPECTED_VERSION: ${{ github.run_number }}
+        run: |
+          set -o pipefail
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > apk-badging.txt
+          if grep -q '^application-debuggable' apk-badging.txt; then
+            echo "::error::Refusing to publish a debuggable APK."
+            exit 1
+          fi
+          grep -F "package: name='app.itutor.academy' versionCode='$EXPECTED_VERSION'" apk-badging.txt >/dev/null
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" > apk-signature.txt
+          EXPECTED_CERT=$(openssl pkcs12 -in android/itutor-release.p12 -passin env:ITUTOR_KEYSTORE_PASSWORD -clcerts -nokeys | openssl x509 -outform DER | sha256sum | cut -d' ' -f1)
+          ACTUAL_CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' apk-signature.txt)
+          if [ -z "$ACTUAL_CERT" ] || [ "$ACTUAL_CERT" != "$EXPECTED_CERT" ]; then
+            echo "::error::APK signing certificate does not match the stable signing key."
+            exit 1
+          fi
+          echo "Verified application ID, version, non-debuggable manifest and stable signing certificate."
+          echo "APK=non-debuggable release; signing certificate verified" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: itutor-android-debug-${{ github.run_number }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: itutor-android-release-${{ github.run_number }}
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
   publish:
@@ -110,7 +132,7 @@ jobs:
       - name: Download tested APK
         uses: actions/download-artifact@v4
         with:
-          name: itutor-android-debug-${{ github.run_number }}
+          name: itutor-android-release-${{ github.run_number }}
       - name: Create public release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -119,7 +141,7 @@ jobs:
           SOURCE_COMMIT: ${{ github.sha }}
         run: |
           # Publishing is explicitly selected, not automatic on every build.
-          mv app-debug.apk i-tutor.apk
+          mv app-release.apk i-tutor.apk
           gh release create "itutor-android-v${RUN_VERSION}" i-tutor.apk \
             --target "$SOURCE_COMMIT" \
             --title "i-tutor Android update ${RUN_VERSION}" \

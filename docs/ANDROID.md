@@ -9,7 +9,7 @@ A Capacitor Android project that bundles the existing i-tutor UI and offline lea
 - The app launches from bundled HTML/CSS/JS, sample homework, icons and PDF reader assets, including when offline. Existing localStorage/IndexedDB data and offline outbox stay on the device. Cloud data must be synced at least once before it is available offline.
 - Only `/api/*` requests are routed to **https://i-tutor-alpha.vercel.app**. Bundled assets remain local and signed storage uploads retain their original URL. Local development servers are not required on the phone.
 - Native Android Back returns from a mobile chat thread, then to the hub, then minimizes the app. Resuming the app requests a fresh sync.
-- Branded launcher icons and splash screen are included. Android backup and cleartext network traffic are disabled. Only the Internet permission is requested by the app manifest; Android's picker handles selected files.
+- Branded launcher icons and splash screen are included. Android backup and cleartext network traffic are disabled. The app requests Internet, camera for attendance QR scanning, and Android package-install permission for its in-app updater; Android’s picker handles selected files.
 - The website's service worker is deliberately not registered in the native app. Assets are included in the APK instead.
 
 ### Important: notifications
@@ -18,19 +18,19 @@ In-app message banners and sounds work while the app is open and syncing. **Clos
 
 Native push needs a Firebase project/Android app registered with `app.itutor.academy`, the Firebase client configuration (`android/app/google-services.json`), native FCM registration/token lifecycle integration, and a server-side FCM sender with securely managed credentials and recipient authorization. None of those private credentials belong in Git or chat. The existing website's closed-app Web Push remains available independently.
 
-## Build an installable test APK
+## Build an installable APK
 
 ### GitHub Actions (no local Android SDK needed)
 
-The **Android APK** workflow runs when Android/app code is pushed to this session branch. It installs Node 22, Java 21 and Android SDK 36, runs automated tests, syncs bundled assets and runs Gradle `assembleDebug`.
+The **Android APK** workflow runs when Android/app code is pushed to this session branch. It installs Node 22, Java 21 and Android SDK 36, runs automated tests, syncs bundled assets and runs Gradle `assembleRelease`. The resulting APK is non-debuggable and uses the stable signing key. CI verifies the package ID, version, debuggable flag and signing certificate before uploading.
 
 1. Open the repository's **Actions → Android APK** workflow.
 2. Open a successful run for the desired commit.
-3. Download **`itutor-android-debug-<run number>`** from Artifacts (GitHub sign-in may be needed).
-4. Unzip it and copy `app-debug.apk` to your Android phone.
+3. Download **`itutor-android-release-<run number>`** from Artifacts (GitHub sign-in may be needed).
+4. Unzip it and copy `app-release.apk` to your Android phone.
 5. Open the APK, allow installation from that browser/file manager if Android asks, then launch **i-tutor**.
 
-Artifacts expire after 14 days. This is a **debug-signed test app**, not a Play Store release. Debug builds from different clean runners may use different signing keys; Android may require uninstalling an older test build before installing another, which deletes that build's local offline data. Export a backup first. Use a stable, privately held signing key for real releases.
+Artifacts expire after 14 days. The signed release APK is not automatically approved by Huawei AppGallery or Google Play. A non-debuggable build is a sensible security baseline, but only the store or device security provider can explain or remove its warning. Never tell users to ignore a security warning without investigating it.
 
 ### Updating the installed app WITHOUT losing your data
 
@@ -107,7 +107,7 @@ The build workflow compiles the APK but does not replace a real emulator/device 
 
 ## Google Play release (not performed)
 
-A production release needs your confirmed application ID, versioning, a stable upload/signing key, a Play Console developer account, privacy policy/data-safety details and a signed Android App Bundle. The repository does not auto-publish releases or contain signing credentials. The existing custom PIN-based account/sync system also needs a security review before broader distribution; packaging the web app does not change its authentication model.
+A production release needs your confirmed application ID, versioning, a stable upload/signing key, a Play Console developer account, privacy policy/data-safety details and a signed Android App Bundle. The repository can publish public GitHub releases when explicitly requested; it does not auto-publish to Google Play. The stable signing key is stored encrypted in the repository and requires a GitHub Actions secret. The existing custom PIN-based account/sync system also needs a security review before broader distribution; packaging the web app does not change its authentication model.
 
 ### Publishing an in-app Android update
 

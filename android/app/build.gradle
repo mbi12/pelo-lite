@@ -57,6 +57,8 @@ android {
             }
         }
         release {
+            // Publicly distributed APKs must never be debuggable.
+            debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (project.hasProperty('ITUTOR_KEYSTORE_FILE')) {
