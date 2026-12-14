@@ -12,6 +12,8 @@ function harness(room = { id: 'r1', room_type: 'direct', participant_ids: ['p1',
     if (path.startsWith('itutor_v2_messages?')) return [{ id: 'theirs', sender_id: 'p2' }, { id: 'mine', sender_id: 'p1' }];
     if (path.startsWith('itutor_message_reads?on_conflict')) return [];
     if (path.startsWith('itutor_message_reads?')) return [{ message_id: 'mine' }, { message_id: 'unrelated' }];
+    if (path.startsWith('itutor_message_deliveries?on_conflict')) return [];
+    if (path.startsWith('itutor_message_deliveries?')) return [{ message_id: 'mine' }];
     throw new Error(path);
   };
   return { service: createReadReceiptService({ db }), calls };
@@ -26,8 +28,8 @@ test('read marking is limited to other senders and authorized rooms', async () =
 });
 test('status reveals only reads of the current account’s own messages', async () => {
   const h = harness();
-  assert.deepEqual(await h.service.status(actor, 'r1'), { read: ['mine'] });
-  await assert.rejects(h.service.status({ ...actor, status: 'suspended' }, 'r1'), { status: 401 });
+  assert.deepEqual(await h.service.status(actor, 'r1', ['mine']), { saved: ['mine'], delivered: ['mine'], read: ['mine'] });
+  await assert.rejects(h.service.status({ ...actor, status: 'suspended' }, 'r1', ['mine']), { status: 401 });
 });
 
 test('client marks only visible messages and displays only confirmed receipts', async (t) => {
@@ -35,21 +37,22 @@ test('client marks only visible messages and displays only confirmed receipts', 
   t.after(() => Object.assign(globalThis, old));
   let callback, requests = [];
   const bubble = { dataset: { incomingMessage: 'theirs' } };
-  const badge = { dataset: { receiptFor: 'mine' }, hidden: true };
-  const root = { isConnected: true, getClientRects: () => [1], querySelectorAll: selector => selector === '[data-incoming-message]' ? [bubble] : [badge] };
+  const badge = { dataset: { receiptFor: 'mine' }, hidden: false, getBoundingClientRect: () => ({ top: 5, bottom: 10 }), setAttribute() {}, classList: { toggle() {} } };
+  const root = { isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => ({ top: 0, bottom: 100 }), querySelectorAll: selector => selector === '[data-incoming-message]' ? [bubble] : [badge] };
   globalThis.document = { hidden: false };
   globalThis.window = { IntersectionObserver: true };
   globalThis.localStorage = { getItem: () => '' };
   globalThis.IntersectionObserver = class { constructor(cb) { callback = cb; } observe() {} disconnect() {} };
   globalThis.fetch = async (url, options) => {
     requests.push([url, options]);
-    return { ok: true, json: async () => ({ read: ['mine'] }) };
+    return { ok: true, json: async () => ({ saved: ['mine'], delivered: ['mine'], read: ['mine'] }) };
   };
   const { createReadReceiptController } = await import('../public/js/readReceipts.js');
   const ctl = createReadReceiptController({ getContext: () => ({ userId: 'p1', roomId: 'r1', root }) });
   ctl.scan();
   await ctl.poll();
-  assert.equal(badge.hidden, false);
+  assert.equal(badge.textContent, '✓✓');
+  assert.equal(badge.title, 'Read by a participant');
   assert.equal(requests.length, 1);
   callback([{ target: bubble, isIntersecting: false, intersectionRatio: 0 }]);
   await new Promise(resolve => setTimeout(resolve, 550));
@@ -68,4 +71,30 @@ test('mobile chat gives scrolling space to the message list and keeps composer i
   assert.match(css, /\.is-chat-layout \.chat-messages-scroll \{ min-height: 0; max-height: none; flex: 1 1 0;/);
   assert.match(css, /\.is-chat-layout \.chat-composer-bar \{ flex: 0 0 auto;/);
   assert.match(manifest, /android:windowSoftInputMode="adjustResize"/);
+});
+
+test('delivery receipts are recorded separately and never for own messages', async () => {
+  const h = harness();
+  await h.service.mark(actor, 'r1', ['theirs', 'mine'], 'delivered');
+  const entry = h.calls.find(([path]) => path.startsWith('itutor_message_deliveries?on_conflict'));
+  assert.deepEqual(entry[1].body, [{ message_id: 'theirs', room_id: 'r1', reader_id: 'p1' }]);
+});
+
+test('older clients still receive read receipts without an id list', async () => {
+  const h = harness();
+  const status = await h.service.status(actor, 'r1');
+  assert.deepEqual(status.read, ['mine']);
+});
+
+test('delivery acknowledgments include only incoming messages and retry on failure', async (t) => {
+  const old = { localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  t.after(() => Object.assign(globalThis, old));
+  globalThis.localStorage = { getItem: () => '' };
+  const calls = [];
+  globalThis.fetch = async (url, options) => { calls.push(JSON.parse(options.body)); return { ok: calls.length > 1 }; };
+  const { createDeliveryAcknowledger } = await import('../public/js/messageDelivery.js');
+  const ack = createDeliveryAcknowledger();
+  const messages = [{ id: 'mine', room_id: 'r1', sender_id: 'p1' }, { id: 'theirs', room_id: 'r1', sender_id: 'p2' }];
+  await ack('p1', messages); await ack('p1', messages); await ack('p1', messages);
+  assert.deepEqual(calls, [{ room: 'r1', ids: ['theirs'] }, { room: 'r1', ids: ['theirs'] }]);
 });

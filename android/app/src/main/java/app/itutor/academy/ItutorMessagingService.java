@@ -10,6 +10,9 @@ import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.app.RemoteInput;
+import androidx.work.Data;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -21,12 +24,19 @@ public class ItutorMessagingService extends FirebaseMessagingService {
         var prefs = getSharedPreferences(NativePushPlugin.PREFS, 0);
         if (!prefs.getBoolean(NativePushPlugin.ENABLED, false)) return;
         if (!"message".equals(message.getData().get("type"))) return;
-        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
         String recipient = message.getData().get("recipient");
         String room = message.getData().get("room");
         boolean rich = recipient != null && room != null && !room.isEmpty() && room.length() <= 200;
         // Delayed pushes for a previous account must never reveal their content.
         if (rich && !recipient.equals(prefs.getString(NativePushPlugin.USER, ""))) return;
+        String messageId = message.getData().get("message_id");
+        if (rich && messageId != null && messageId.matches("[A-Za-z0-9_-]{1,200}")) {
+            Data data = new Data.Builder().putString("id", messageId).putString("room", room)
+                .putString("user", recipient).putString("binding", prefs.getString(NativePushPlugin.BINDING, "")).build();
+            WorkManager.getInstance(this).enqueue(new OneTimeWorkRequest.Builder(MessageDeliveryWorker.class)
+                .setInputData(data).addTag("itutor-delivery").build());
+        }
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
         boolean sound = prefs.getBoolean(NativePushPlugin.SOUND, true);
         String channelId = sound ? CHANNEL : SILENT_CHANNEL;
         if (Build.VERSION.SDK_INT >= 26) {

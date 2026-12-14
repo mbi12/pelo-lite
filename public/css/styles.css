@@ -5415,7 +5415,8 @@ button:disabled { cursor: wait; opacity: 0.58; }
 /* Keep the chat composer above the phone navigation bar. Only the message
    history (and conversation list) scroll; the create/edit form keeps its
    normal page layout. Dynamic viewport units follow the onscreen keyboard. */
-.msg-read-receipt { display: block; margin-top: .25rem; text-align: right; font-size: .66rem; font-weight: 700; color: #3f555e; }
+.msg-read-receipt { display: block; margin-top: .25rem; text-align: right; font-size: .75rem; font-weight: 800; letter-spacing: -0.14em; color: #5c5d5a; }
+.msg-read-receipt.is-read { color: #087fd1; }
 .msg-read-receipt[hidden] { display: none; }
 @media (max-width: 920px) {
   .main-stage.is-chat-layout { height: 100dvh; min-height: 0; padding-bottom: 0; overflow: hidden; }

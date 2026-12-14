@@ -45,3 +45,15 @@ test('Android notifications use the i-tutor status icon and branded artwork', ()
     assert.doesNotMatch(code, /android\.R\.drawable\.ic_dialog_email/);
   }
 });
+
+test('delivery is acknowledged on the device and tied to the current account session', () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const receiver = read('android/app/src/main/java/app/itutor/academy/ItutorMessagingService.java');
+  const worker = read('android/app/src/main/java/app/itutor/academy/MessageDeliveryWorker.java');
+  const plugin = read('android/app/src/main/java/app/itutor/academy/NativePushPlugin.java');
+  assert.match(receiver, /OneTimeWorkRequest\.Builder\(MessageDeliveryWorker\.class\)/);
+  assert.match(worker, /binding\.equals\(prefs\.getString\(NativePushPlugin\.BINDING/);
+  assert.match(worker, /api\/message-deliveries/);
+  assert.match(worker, /setInstanceFollowRedirects\(false\)/);
+  assert.match(plugin, /cancelAllWorkByTag\("itutor-delivery"\)/);
+});

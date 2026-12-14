@@ -1,5 +1,6 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { createReadReceiptController } from './readReceipts.js';
+import { createDeliveryAcknowledger } from './messageDelivery.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
 import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
@@ -1085,6 +1086,7 @@ function getRoomDisplayMeta(room, currentUser) {
   };
 }
 
+const acknowledgeDeliveries = createDeliveryAcknowledger();
 const readReceiptController = createReadReceiptController({
   getContext: () => {
     const user = getActiveUser();
@@ -1152,7 +1154,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
           </div>
           ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
           ${renderAttachmentGalleryHTML(msgAtts, { compact: true })}
-          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" hidden>✓✓ Read by a participant</span>` : ''}
+          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" aria-label="Waiting to send or confirm" title="Waiting to send or confirm">◷</span>` : ''}
         </div>
       `;
     })
@@ -9427,7 +9429,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (isOfflineActive() || document.getElementById('splash-screen')) return;
     backgroundSyncRunning = true;
     try {
+      const syncUserId = getActiveUser()?.id;
       const res = await syncWithServer({ simulateOffline: false, forcePresence });
+      const activeUser = getActiveUser();
+      if (['synced', 'pending'].includes(res.status) && res.vault && activeUser && activeUser.id === syncUserId && activeUser.role !== 'visitor' && !ui.showAuthPortal && !document.hidden) {
+        void acknowledgeDeliveries(activeUser.id, res.vault.messages);
+      }
       // Compare against current state; a send may have updated it during the request.
       const prevSig = getVaultSyncSignature(vaultState);
       if (!res.vault) return;

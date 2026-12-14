@@ -83,6 +83,7 @@ public class NativePushPlugin extends Plugin {
             .putString(SYNC_URL, enabled ? syncUrl : "").apply();
         if (!enabled) {
             WorkManager.getInstance(getContext()).cancelAllWorkByTag("itutor-reply");
+            WorkManager.getInstance(getContext()).cancelAllWorkByTag("itutor-delivery");
             NotificationManagerCompat.from(getContext()).cancelAll();
         }
         if (!FirebaseApp.getApps(getContext()).isEmpty()) FirebaseMessaging.getInstance().setAutoInitEnabled(enabled);

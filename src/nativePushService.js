@@ -116,7 +116,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
           try {
             if (!tokenValid(device.fcm_token)) throw new Error('Invalid stored FCM token');
             const data = device.rich && typeof message.room_id === 'string' && message.room_id.length <= 200 ? {
-              ...nativeMessagePreview(message), room: message.room_id, recipient: device.user_id
+              ...nativeMessagePreview(message), room: message.room_id, recipient: device.user_id, message_id: message.id
             } : { type: 'message' };
             await (injectedSend || send)(device.fcm_token, data);
           } catch (err) {

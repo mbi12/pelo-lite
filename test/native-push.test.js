@@ -170,5 +170,5 @@ test('native preview uses bounded plain text and handles attachments', () => {
 test('rich native pushes use persisted content and remain limited to allowed recipients', async () => {
   const sent = []; const h = harness(async (...args) => sent.push(args), true);
   await h.service.notifyMessages([action], snapshot);
-  assert.deepEqual(sent, [[token + 'recipient', { type: 'message', sender: 'Teacher', preview: 'Hello', room: 'r', recipient: 'recipient' }]]);
+  assert.deepEqual(sent, [[token + 'recipient', { type: 'message', sender: 'Teacher', preview: 'Hello', room: 'r', recipient: 'recipient', message_id: 'm' }]]);
 });

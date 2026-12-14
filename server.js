@@ -210,7 +210,7 @@ export function createApp() {
   app.get('/api/message-reads', requireAuth, async (req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store');
-      res.json(await receipts.status(req.auth, req.query.room));
+      res.json(await receipts.status(req.auth, req.query.room, typeof req.query.ids === 'string' ? (req.query.ids ? req.query.ids.split(',') : []) : undefined));
     } catch (err) { sendError(res, err, 'Read receipts unavailable.', 503); }
   });
 
@@ -219,6 +219,13 @@ export function createApp() {
       await receipts.mark(req.auth, req.body?.room, req.body?.ids);
       res.json({ ok: true });
     } catch (err) { sendError(res, err, 'Could not record read receipts.', 503); }
+  });
+
+  app.post('/api/message-deliveries', requireAuth, async (req, res) => {
+    try {
+      await receipts.mark(req.auth, req.body?.room, req.body?.ids, 'delivered');
+      res.json({ ok: true });
+    } catch (err) { sendError(res, err, 'Could not record delivery.', 503); }
   });
 
   app.post('/api/native-push/subscribe', requireAuth, async (req, res) => {
