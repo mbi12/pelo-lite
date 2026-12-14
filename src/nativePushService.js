@@ -32,6 +32,12 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     return { project, email, audience };
   }
   const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+  // Temporary, privacy-preserving delivery diagnostics for the ongoing phone test.
+  // This records stages only, never tokens, account IDs, messages or provider errors.
+  async function trace(stage) {
+    if (Date.now() > Date.parse('2026-12-14T23:30:00Z')) return;
+    try { await db('itutor_native_push_diagnostics', { method: 'POST', prefer: 'return=minimal', body: { stage } }); } catch { /* diagnostics must never break messages */ }
+  }
   let client;
   async function send(token) {
     const fed = federation();
@@ -42,10 +48,11 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       token_url: 'https://sts.googleapis.com/v1/token',
       service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${fed.email}:generateAccessToken`,
       scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
-      subject_token_supplier: { getSubjectToken: () => getVercelOidcToken({ audience: fed.audience }) }
+      subject_token_supplier: { getSubjectToken: async () => { try { return await getVercelOidcToken({ audience: fed.audience }); } catch (err) { await trace('oidc_error'); throw err; } } }
     });
     if (!client) client = new GoogleAuth({ credentials: account, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
-    const result = await client.getAccessToken();
+    let result;
+    try { result = await client.getAccessToken(); } catch (err) { await trace('google_auth_error'); throw err; }
     const accessToken = typeof result === 'string' ? result : result?.token;
     if (!accessToken) throw new Error('FCM authorization unavailable');
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fed?.project || account.project_id}/messages:send`, {
@@ -54,6 +61,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       body: JSON.stringify({ message: { token, data: { type: 'message' }, android: { priority: 'high', ttl: '86400s' } } })
     });
     if (!response.ok) {
+      await trace(`fcm_http_${Number.isInteger(response.status) ? response.status : 0}`);
       // Only FCM's explicit UNREGISTERED code proves the token is invalid. A 404
       // alone can instead mean a misconfigured project and must not delete devices.
       let data = {};
@@ -81,27 +89,33 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     if (!configured() || snapshot.backend !== 'supabase') return;
     const ids = new Set(actions.filter(a => a.type === 'SEND_MESSAGE').map(a => a.payload?.id));
     if (!ids.size) return;
+    await trace('begin');
     const devices = await db('itutor_native_push_devices?select=token_hash,user_id,fcm_token');
     const profiles = new Map((snapshot.profiles || []).map(p => [p.id, p]));
     for (const id of ids) {
       if (typeof id !== 'string') continue;
       const [message] = await db(`itutor_v2_messages?id=eq.${q(id)}&select=id,room_id,sender_id&limit=1`);
-      if (!message) continue;
+      if (!message) { await trace('message_missing'); continue; }
       const room = snapshot.rooms?.find(r => r.id === message.room_id);
-      if (!room) continue;
+      if (!room) { await trace('room_missing'); continue; }
       const targets = devices.filter(d => d.user_id !== message.sender_id && profiles.has(d.user_id) && canReceiveRoomPush(profiles.get(d.user_id), room));
+      await trace(targets.length ? 'targets_found' : 'no_targets');
       for (let i = 0; i < targets.length; i += 8) {
         await Promise.allSettled(targets.slice(i, i + 8).map(async device => {
           const path = `itutor_native_push_deliveries?message_id=eq.${q(message.id)}&token_hash=eq.${device.token_hash}`;
-          const claim = await db('itutor_native_push_deliveries?on_conflict=message_id,token_hash', {
+          let claim;
+          try { claim = await db('itutor_native_push_deliveries?on_conflict=message_id,token_hash', {
             method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
             body: { message_id: message.id, token_hash: device.token_hash }
-          });
-          if (!claim?.length) return;
+          }); } catch (err) { await trace('claim_error'); throw err; }
+          if (!claim?.length) { await trace('already_claimed'); return; }
+          await trace('claimed');
           try {
             if (!tokenValid(device.fcm_token)) throw new Error('Invalid stored FCM token');
             await (injectedSend || send)(device.fcm_token);
+            await trace('sent');
           } catch (err) {
+            await trace('send_error');
             if (err.expired) await db(`itutor_native_push_devices?token_hash=eq.${device.token_hash}`, { method: 'DELETE', prefer: 'return=minimal' });
             else {
               await db(path, { method: 'DELETE', prefer: 'return=minimal' });
