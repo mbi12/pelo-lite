@@ -3510,8 +3510,15 @@ a {
 }
 
 .contact-mini-action.is-whatsapp {
-  border-color: rgba(28, 150, 76, 0.42);
+  border-color: rgba(18, 140, 126, 0.48);
   background: rgba(37, 211, 102, 0.14);
+}
+
+.contact-brand-icon {
+  width: 1.08rem;
+  height: 1.08rem;
+  flex: 0 0 auto;
+  color: #128c7e;
 }
 
 .contact-mini-action:hover,
