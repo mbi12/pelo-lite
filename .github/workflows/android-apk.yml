@@ -17,11 +17,6 @@ on:
         type: boolean
         default: false
         required: true
-      inspect_test_artifact:
-        description: 'Inspect signed test artifact run ID'
-        type: string
-        default: ''
-        required: false
 
 permissions:
   contents: read
@@ -29,7 +24,6 @@ permissions:
 jobs:
   android:
     name: Build signed Android release APK
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.inspect_test_artifact == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -187,44 +181,3 @@ jobs:
             --notes "Public Android update ${RUN_VERSION}. Install over your existing i-tutor app to keep your data." \
             --latest
           echo "Published public Android update ${RUN_VERSION}." >> "$GITHUB_STEP_SUMMARY"
-
-  inspect-test:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.inspect_test_artifact != '' && !inputs.publish }}
-    permissions:
-      actions: read
-      contents: read
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify signed source run
-        id: source
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ inputs.inspect_test_artifact }}
-          EXPECTED_BRANCH: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || exit 1
-          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
-          jq -e --arg b "$EXPECTED_BRANCH" '.name == "Android APK" and .conclusion == "success" and .head_branch == $b' run.json >/dev/null
-          echo "version=$(jq -r .run_number run.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.inspect_test_artifact }}
-          name: itutor-android-release-${{ steps.source.outputs.version }}
-          path: apk
-      - name: Report signed test APK checksum
-        run: |
-          set -euo pipefail
-          sha256sum apk/app-release.apk > checksum.txt
-          printf '::notice::Test APK SHA256 %s bytes %s\n' "$(cut -d ' ' -f1 checksum.txt)" "$(wc -c < apk/app-release.apk)"
-      - name: Transfer the exact signed test APK
-        run: |
-          set -euo pipefail
-          echo '4d35a8ed1839e70ce7985d496bf410d460de13e9ede9066010ac27ad9e6144b1  apk/app-release.apk' | sha256sum -c -
-          curl --fail --show-error --silent --max-time 90 -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @apk/app-release.apk https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-test-upload-60
-          curl --fail --show-error --silent --max-time 90 -o downloaded.apk \
-            https://ymkeuxgiktvpdahvmczy.supabase.co/storage/v1/object/public/itutor-media/test-builds/itutor-android-test-60.apk
-          echo '4d35a8ed1839e70ce7985d496bf410d460de13e9ede9066010ac27ad9e6144b1  downloaded.apk' | sha256sum -c -
