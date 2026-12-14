@@ -58,6 +58,8 @@ The script prints four values. Add them to **GitHub → Settings → Secrets and
 | `ITUTOR_KEY_ALIAS` | `itutor` |
 | `ITUTOR_KEY_PASSWORD` | key password |
 
+The workflow's **Run summary** shows `SIGNING=stable (in-place updates enabled)` once the secrets are in place. If it instead says `SIGNING=ephemeral (not updatable)` (and a yellow warning appears), the APK will NOT install over a previous build — the secrets are still missing.
+
 The workflow restores the keystore (git-ignored, never committed) and signs every build with it. From then on, each new APK is a normal in-place update — **your local data is preserved**. Back up the `.jks` and passwords in a password manager; without them you can never update the installed app without uninstalling.
 
 > One subtlety: the very first *signed* build will not install over the *old debug-signed* build (different key). That is a one-time uninstall. If you want to avoid it entirely, keep using the browser/PWA version for day-to-day use and treat the APK as a test build.
