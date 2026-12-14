@@ -43,8 +43,10 @@ export function createNativePushService({ db, env = process.env, send: injectedS
         !/^[a-z0-9-]{6,30}@[a-z][a-z0-9-]{4,61}[a-z0-9]\.iam\.gserviceaccount\.com$/.test(email) ||
         !email.endsWith(`@${project}.iam.gserviceaccount.com`) ||
         !/^[a-z0-9-]{4,32}$/.test(pool) || !/^[a-z0-9-]{4,32}$/.test(provider)) return null;
-    const audience = `https://iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
-    return { project, email, audience };
+    // The STS request requires the provider's full resource name (//...),
+    // while the incoming OIDC JWT must use the HTTPS audience URL.
+    const audience = `//iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
+    return { project, email, audience, tokenAudience: `https:${audience}` };
   }
   const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   // Temporary, privacy-preserving delivery diagnostics for the ongoing phone test.
@@ -63,7 +65,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       token_url: 'https://sts.googleapis.com/v1/token',
       service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${fed.email}:generateAccessToken`,
       scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
-      subject_token_supplier: { getSubjectToken: async () => { try { return await getVercelOidcToken({ audience: fed.audience }); } catch (err) { await trace('oidc_error'); throw err; } } }
+      subject_token_supplier: { getSubjectToken: async () => { try { return await getVercelOidcToken({ audience: fed.tokenAudience }); } catch (err) { await trace('oidc_error'); throw err; } } }
     });
     if (!client) client = new GoogleAuth({ credentials: account, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
     let result;
