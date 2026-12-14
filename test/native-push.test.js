@@ -156,3 +156,10 @@ test('keyless FCM configuration accepts only valid workload identity settings', 
     assert.equal(createNativePushService({ db() {}, env: { ...keyless, ...patch } }).configured(), false);
   }
 });
+
+test('Google auth diagnostics retain only safe, predefined failure categories', async () => {
+  const { classifyGoogleAuthError } = await import('../src/nativePushService.js');
+  assert.equal(classifyGoogleAuthError({ config: { url: 'https://sts.googleapis.com/v1/token?token=secret' }, response: { status: 400, data: { error: 'invalid_target' } } }), 'google_auth_sts_400_invalid_target');
+  assert.equal(classifyGoogleAuthError({ config: { url: 'https://iamcredentials.googleapis.com/v1/secret' }, response: { status: 403, data: { error: { status: 'PERMISSION_DENIED' } } } }), 'google_auth_iam_403_permission_denied');
+  assert.equal(classifyGoogleAuthError({ config: { url: 'https://evil.example/secret' }, response: { status: 400, data: { error: 'secret' } } }), 'google_auth_unknown_400_other');
+});

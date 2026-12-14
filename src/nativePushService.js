@@ -7,6 +7,21 @@ const q = encodeURIComponent;
 const tokenValid = token => typeof token === 'string' && /^[\x21-\x7e]{20,4096}$/.test(token);
 const capabilityValid = token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
 
+// Classify provider failures without storing credentials, account IDs, URLs, or error text.
+export function classifyGoogleAuthError(err) {
+  const url = String(err?.config?.url || err?.response?.config?.url || '');
+  let host = '';
+  try { host = new URL(url).hostname; } catch { /* no transport metadata */ }
+  const service = host === 'sts.googleapis.com' ? 'sts' : host === 'iamcredentials.googleapis.com' ? 'iam' : 'unknown';
+  const status = Number(err?.response?.status || err?.status || err?.code);
+  const safeStatus = Number.isInteger(status) && status >= 400 && status <= 599 ? status : 0;
+  const raw = err?.response?.data?.error;
+  const reason = typeof raw === 'string' ? raw : raw?.status;
+  const allowed = ['invalid_grant', 'invalid_target', 'unauthorized_client', 'invalid_request', 'invalid_scope', 'permission_denied', 'unauthenticated', 'not_found'];
+  const normalized = String(reason || '').toLowerCase();
+  return `google_auth_${service}_${safeStatus}_${allowed.includes(normalized) ? normalized : 'other'}`;
+}
+
 // Only server-side service account credentials belong here; never ship them in an APK.
 export function createNativePushService({ db, env = process.env, send: injectedSend }) {
   function credentials() {
@@ -52,7 +67,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     });
     if (!client) client = new GoogleAuth({ credentials: account, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
     let result;
-    try { result = await client.getAccessToken(); } catch (err) { await trace('google_auth_error'); throw err; }
+    try { result = await client.getAccessToken(); } catch (err) { await trace(classifyGoogleAuthError(err)); throw err; }
     const accessToken = typeof result === 'string' ? result : result?.token;
     if (!accessToken) throw new Error('FCM authorization unavailable');
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fed?.project || account.project_id}/messages:send`, {
