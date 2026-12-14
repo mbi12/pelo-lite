@@ -17,11 +17,6 @@ on:
         type: boolean
         default: false
         required: true
-      test_source_run:
-        description: 'Optional: publish a successful signed build as a test-only pre-release (run ID)'
-        type: string
-        default: ''
-        required: false
 
 permissions:
   contents: read
@@ -29,7 +24,6 @@ permissions:
 jobs:
   android:
     name: Build signed Android release APK
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.test_source_run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -187,59 +181,3 @@ jobs:
             --notes "Public Android update ${RUN_VERSION}. Install over your existing i-tutor app to keep your data." \
             --latest
           echo "Published public Android update ${RUN_VERSION}." >> "$GITHUB_STEP_SUMMARY"
-
-  test-release:
-    name: Publish signed test APK without changing the public updater
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.test_source_run != '' && !inputs.publish }}
-    permissions:
-      actions: read
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify source build
-        id: source
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SOURCE_RUN: ${{ inputs.test_source_run }}
-          EXPECTED_BRANCH: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]] || { echo 'Invalid run ID'; exit 1; }
-          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > source-run.json
-          jq -e --arg branch "$EXPECTED_BRANCH" '.name == "Android APK" and .status == "completed" and .conclusion == "success" and .head_branch == $branch' source-run.json >/dev/null
-          SHA=$(jq -r '.head_sha' source-run.json)
-          VERSION=$(jq -r '.run_number' source-run.json)
-          [[ "$SHA" =~ ^[a-f0-9]{40}$ && "$VERSION" =~ ^[0-9]+$ ]] || exit 1
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-      - name: Download verified build artifact
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.test_source_run }}
-          name: itutor-android-release-${{ steps.source.outputs.version }}
-          path: apk
-      - name: Publish pre-release test APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SOURCE_SHA: ${{ steps.source.outputs.sha }}
-          VERSION: ${{ steps.source.outputs.version }}
-        run: |
-          set -euo pipefail
-          if [ ! -f apk/app-release.apk ]; then
-            echo '::error::The signed APK was not found in the downloaded artifact.'
-            ls -la apk
-            exit 1
-          fi
-          mv apk/app-release.apk apk/i-tutor.apk
-          if gh release create "itutor-android-test-v${VERSION}" apk/i-tutor.apk \
-            --target "$SOURCE_SHA" --prerelease --latest=false \
-            --title "i-tutor Android notification test ${VERSION}" \
-            --notes "Test build for Google-enabled Android phones only. This pre-release is not an in-app update. Install over the existing i-tutor app; do not uninstall. Notifications require permission and real-device testing." > release-output.txt 2>&1; then
-            cat release-output.txt
-          else
-            while IFS= read -r line; do printf '::error::%s\n' "$line"; done < release-output.txt
-            exit 1
-          fi

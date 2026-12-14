@@ -13,11 +13,3 @@ test('public Android releases must be non-debuggable and signed by the stable ke
   assert.match(workflow, /app\/build\/outputs\/apk\/release\/app-release\.apk/);
   assert.match(gradle, /release\s*\{\s*\/\/ Publicly distributed APKs must never be debuggable\.\s*debuggable false/);
 });
-
-test('test APK releases use only successful same-branch builds and cannot become latest updates', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/android-apk.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /\.conclusion == "success" and \.head_branch == \$branch/);
-  assert.match(workflow, /actions\/download-artifact@v4/);
-  assert.match(workflow, /itutor-android-test-v\$\{VERSION\}/);
-  assert.match(workflow, /--prerelease --latest=false/);
-});
