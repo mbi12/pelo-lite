@@ -1,9 +1,10 @@
-import { apiFetch, resolveApiUrl } from './nativeRuntime.js';
+import { apiFetch, resolveApiUrl, getAuthToken, setAuthToken } from './nativeRuntime.js';
 import { createDefaultSnapshot, SUBJECT_LIST } from './defaultSeed.js';
 
 const VAULT_KEY = 'itutor_offline_vault_v9';
 const PERSONAL_KEY = 'itutor_personal_study_v4';
 const OUTBOX_KEY = 'itutor_offline_outbox_v9';
+const OUTBOX_OWNER_KEY = 'itutor_offline_outbox_owner_v1';
 const SESSION_KEY = 'itutor_session_v4';
 
 const IDB_NAME = 'itutor_media_idb_v1';
@@ -339,11 +340,11 @@ export function loadVault() {
     return {
       ...seed,
       ...parsed,
-      profiles: parsed.profiles?.length ? parsed.profiles : seed.profiles,
-      notes: parsed.notes?.length ? parsed.notes : seed.notes,
-      quizzes: (parsed.quizzes?.length ? parsed.quizzes : seed.quizzes).map(normalizeQuiz),
-      flashcards: parsed.flashcards?.length ? parsed.flashcards : seed.flashcards,
-      attendance: parsed.attendance?.length ? parsed.attendance : seed.attendance,
+      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : seed.profiles,
+      notes: Array.isArray(parsed.notes) ? parsed.notes : seed.notes,
+      quizzes: (Array.isArray(parsed.quizzes) ? parsed.quizzes : seed.quizzes).map(normalizeQuiz),
+      flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : seed.flashcards,
+      attendance: Array.isArray(parsed.attendance) ? parsed.attendance : seed.attendance,
       tuitionInfo: {
         ...seed.tuitionInfo,
         ...(parsed.tuitionInfo || {})
@@ -360,6 +361,25 @@ export function saveVault(vault) {
   } catch {
     // Ignore quota errors (binary blobs live in IndexedDB)
   }
+}
+
+export async function clearPrivateWorkspace(vault = loadVault(), { preserveOutbox = false } = {}) {
+  const seed = createDefaultSnapshot();
+  const publicVault = {
+    profiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
+    flashcards: [], rooms: [], messages: [], broadcasts: [], enquiries: [],
+    tuitionInfo: { ...seed.tuitionInfo, ...(vault.tuitionInfo || {}) },
+    lastDownloadedAt: vault.lastDownloadedAt || new Date().toISOString()
+  };
+  saveVault(publicVault);
+  savePersonal(createDefaultPersonalState());
+  if (!preserveOutbox) saveOutbox([]);
+  if (!preserveOutbox) {
+    try {
+      if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase(IDB_NAME);
+    } catch { /* Private media cleanup is best effort. */ }
+  }
+  return publicVault;
 }
 
 export function loadPersonal() {
@@ -420,10 +440,34 @@ export function loadOutbox() {
 
 export function saveOutbox(queue) {
   try {
-    localStorage.setItem(OUTBOX_KEY, JSON.stringify(queue));
+    const next = Array.isArray(queue) ? queue : [];
+    localStorage.setItem(OUTBOX_KEY, JSON.stringify(next));
+    if (!next.length) {
+      localStorage.removeItem(OUTBOX_OWNER_KEY);
+    } else if (!localStorage.getItem(OUTBOX_OWNER_KEY)) {
+      const ownerId = String(loadSession().currentUserId || '');
+      if (ownerId && ownerId !== 'visitor') localStorage.setItem(OUTBOX_OWNER_KEY, ownerId);
+    }
   } catch {
     // Ignore
   }
+}
+
+export function prepareOutboxForUser(userId) {
+  const queue = loadOutbox();
+  if (!queue.length) return 0;
+  const cleanUserId = String(userId || '').trim();
+  let ownerId = '';
+  try { ownerId = localStorage.getItem(OUTBOX_OWNER_KEY) || ''; } catch { /* Ignore blocked storage. */ }
+  if (!cleanUserId || ownerId !== cleanUserId) {
+    const discarded = queue.length;
+    saveOutbox([]);
+    try {
+      if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase(IDB_NAME);
+    } catch { /* Unowned private media cleanup is best effort. */ }
+    return discarded;
+  }
+  return 0;
 }
 
 export function loadSession() {
@@ -454,48 +498,78 @@ export function saveSession(session) {
   }
 }
 
-export function authenticateAccount(vault, identifier, secret) {
-  const cleanId = String(identifier || '').trim().toLowerCase();
-  const cleanPin = String(secret || '').trim();
-  if (!cleanId) return { ok: false, error: 'Please enter your email, phone, name, or account ID.' };
+async function readApiResult(response, fallbackMessage) {
+  let data = {};
+  try { data = await response.json(); } catch { /* The server may be temporarily unavailable. */ }
+  if (!response.ok) throw new Error(data.error || fallbackMessage);
+  return data;
+}
 
-  const candidates = (vault.profiles || []).filter((p) => {
-    return (
-      (p.id || '').toLowerCase() === cleanId ||
-      (p.email || '').toLowerCase() === cleanId ||
-      (p.phone || '').replace(/\s+/g, '') === cleanId.replace(/\s+/g, '') ||
-      (p.name || '').toLowerCase() === cleanId
-    );
+export async function loginAccount(identifier, password) {
+  const response = await apiFetch('/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier, password }),
+    cache: 'no-store'
   });
+  const result = await readApiResult(response, 'Could not sign in. Please try again.');
+  setAuthToken(result.token);
+  return result;
+}
 
-  if (!candidates.length) {
-    return { ok: false, error: 'Account not found. Check your email/name or Apply to Join first.' };
+export async function submitPublicEnquiry(enquiry) {
+  const response = await apiFetch('/api/enquiries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(enquiry),
+    cache: 'no-store'
+  });
+  return readApiResult(response, 'Could not send this enquiry. Please try again.');
+}
+
+export async function registerAccountApplication(application) {
+  const response = await apiFetch('/api/auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(application),
+    cache: 'no-store'
+  });
+  return readApiResult(response, 'Could not submit this application. Please try again.');
+}
+
+export async function changeAccountPassword(currentPassword, newPassword) {
+  const response = await apiFetch('/api/auth/password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+    cache: 'no-store'
+  });
+  const result = await readApiResult(response, 'Could not change the password.');
+  if (result.token) setAuthToken(result.token);
+  return result;
+}
+
+export async function resetAccountPassword(userId, newPassword, profile = null) {
+  const response = await apiFetch('/api/auth/admin/password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId, newPassword, ...(profile ? { profile } : {}) }),
+    cache: 'no-store'
+  });
+  return readApiResult(response, 'Could not reset the password.');
+}
+
+export async function logoutAccount() {
+  if (getAuthToken()) {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST', cache: 'no-store' });
+    } catch { /* Local sign-out must still work without a connection. */ }
   }
+  setAuthToken('');
+}
 
-  const match = candidates.find((p) => String(p.pin || '1234') === cleanPin) || candidates[0];
-
-  if (String(match.pin || '1234') !== cleanPin) {
-    return { ok: false, error: 'Incorrect password. Please check your password and try again.' };
-  }
-
-  if (match.status === 'pending') {
-    return {
-      ok: false,
-      status: 'pending',
-      profile: match,
-      error: 'Your application is awaiting Admissions approval. Admissions can accept your account in 1 click!'
-    };
-  }
-
-  if (match.status === 'suspended' || match.status === 'declined') {
-    return {
-      ok: false,
-      status: match.status,
-      error: `This account is currently ${match.status}. Please contact Admissions.`
-    };
-  }
-
-  return { ok: true, profile: match };
+export function hasSecureSession() {
+  return Boolean(getAuthToken());
 }
 
 export function applyActionToVault(vault, action) {
@@ -702,16 +776,10 @@ export async function reportPresenceOffline(userId) {
   lastPresenceHeartbeatAt = 0;
   lastPresenceHeartbeatUid = null;
   try {
-    const payload = JSON.stringify({ userId: cleanId, offline: true });
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const blob = new Blob([payload], { type: 'application/json' });
-      navigator.sendBeacon(resolveApiUrl('/api/presence'), blob);
-      return;
-    }
     await apiFetch('/api/presence', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: payload,
+      body: JSON.stringify({ offline: true }),
       keepalive: true
     });
   } catch {
@@ -730,6 +798,9 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
     isVisible && session?.currentUserId && session.currentUserId !== 'visitor'
       ? String(session.currentUserId).trim()
       : '';
+  if (activeUid && !getAuthToken()) {
+    return { status: 'unauthorized', vault: loadVault(), pendingCount: loadOutbox().length };
+  }
 
   const outboxBatch = loadOutbox();
   const controller = new AbortController();
@@ -748,10 +819,7 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
       res = await apiFetch('/api/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          actions: outboxBatch,
-          ...(activeUid ? { presenceUserId: activeUid } : {})
-        }),
+        body: JSON.stringify({ actions: outboxBatch }),
         cache: 'no-store',
         signal: controller.signal
       });
@@ -765,12 +833,24 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
         lastPresenceHeartbeatAt = Date.now();
         lastPresenceHeartbeatUid = activeUid;
       }
-      const syncUrl = shouldSendHeartbeat
-        ? `/api/sync?uid=${encodeURIComponent(activeUid)}`
-        : '/api/sync';
+      const syncUrl = shouldSendHeartbeat ? '/api/sync?heartbeat=1' : '/api/sync';
       res = await apiFetch(syncUrl, { method: 'GET', cache: 'no-store', signal: controller.signal });
     }
 
+    if (res.status === 401) {
+      setAuthToken('');
+      const expiredSession = loadSession();
+      expiredSession.currentUserId = null;
+      saveSession(expiredSession);
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('itutor:session-expired'));
+      return { status: 'unauthorized', vault: loadVault(), pendingCount: loadOutbox().length };
+    }
+    if (res.status === 403) {
+      const sentQids = new Set(outboxBatch.map((item) => item._qid).filter(Boolean));
+      const remaining = loadOutbox().filter((item) => !sentQids.has(item._qid));
+      saveOutbox(remaining);
+      return { status: 'forbidden', vault: loadVault(), pendingCount: remaining.length };
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const remoteSnap = await res.json();
 
@@ -783,14 +863,14 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
 
     const seed = createDefaultSnapshot();
     const updatedVault = {
-      profiles: remoteSnap.profiles?.length ? remoteSnap.profiles : seed.profiles,
+      profiles: Array.isArray(remoteSnap.profiles) ? remoteSnap.profiles : [],
       timetables: remoteSnap.timetables || [],
       assignments: remoteSnap.assignments || [],
       submissions: remoteSnap.submissions || [],
       attendance: remoteSnap.attendance || [],
-      notes: remoteSnap.notes?.length ? remoteSnap.notes : seed.notes,
-      quizzes: (remoteSnap.quizzes?.length ? remoteSnap.quizzes : seed.quizzes).map(normalizeQuiz),
-      flashcards: remoteSnap.flashcards?.length ? remoteSnap.flashcards : seed.flashcards,
+      notes: Array.isArray(remoteSnap.notes) ? remoteSnap.notes : seed.notes,
+      quizzes: (Array.isArray(remoteSnap.quizzes) ? remoteSnap.quizzes : seed.quizzes).map(normalizeQuiz),
+      flashcards: Array.isArray(remoteSnap.flashcards) ? remoteSnap.flashcards : seed.flashcards,
       rooms: remoteSnap.rooms || [],
       messages: remoteSnap.messages || [],
       broadcasts: remoteSnap.broadcasts || [],

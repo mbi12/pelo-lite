@@ -2,7 +2,7 @@
   "name": "i-tutor-standalone",
   "version": "2.1.0",
   "type": "module",
-  "description": "i-tutor \u2014 Confidence in learning. Offline-first tuition app with media attachments & built-in PDF/Photo/Video opener.",
+  "description": "i-tutor — Confidence in learning. Offline-first tuition app with media attachments & built-in PDF/Photo/Video opener.",
   "main": "server.js",
   "scripts": {
     "start": "node scripts/prepare-vendor.mjs && node server.js",
@@ -21,6 +21,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
+    "bcryptjs": "^3.0.3",
     "express": "^4.21.2",
     "pdfjs-dist": "^5.0.0 || ^6.0.0",
     "web-push": "^4.0.0"

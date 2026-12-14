@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  syncWithServer, dispatchOfflineAction, loadVault, loadOutbox
+  syncWithServer, dispatchOfflineAction, loadVault, loadOutbox,
+  prepareOutboxForUser, saveSession
 } from '../public/js/offlineStore.js';
 
 function message(id) {
@@ -15,7 +16,8 @@ function storage() {
   const values = new Map();
   return {
     getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, String(value))
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key)
   };
 }
 
@@ -80,6 +82,18 @@ test('concurrent sync calls share one request and flush messages added in flight
   assert.equal(maxInFlight, 1);
   assert.equal(loadOutbox().length, 0);
   assert.ok(loadVault().messages.some((m) => m.id === 'during-request'));
+});
+
+test('queued changes remain scoped to the account that created them', (t) => {
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = storage();
+  t.after(() => { globalThis.localStorage = previous; });
+  saveSession({ currentUserId: 'student-a', theme: 'light', simulateOffline: false });
+  dispatchOfflineAction(loadVault(), message('owned-message'));
+  assert.equal(prepareOutboxForUser('student-a'), 0);
+  assert.equal(loadOutbox().length, 1);
+  assert.equal(prepareOutboxForUser('student-b'), 1);
+  assert.equal(loadOutbox().length, 0);
 });
 
 test('configured cloud outages and rejected writes must not acknowledge local delivery', async (t) => {

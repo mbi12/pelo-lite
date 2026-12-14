@@ -11,7 +11,15 @@ import {
   loadOutbox,
   loadSession,
   saveSession,
-  authenticateAccount,
+  clearPrivateWorkspace,
+  prepareOutboxForUser,
+  loginAccount,
+  submitPublicEnquiry,
+  registerAccountApplication,
+  changeAccountPassword,
+  resetAccountPassword,
+  logoutAccount,
+  hasSecureSession,
   dispatchOfflineAction,
   syncWithServer,
   reportPresenceOffline,
@@ -19,6 +27,7 @@ import {
 } from './offlineStore.js';
 import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer.js';
 import { getBotswanaContactNumbers } from './contactUtils.js';
+import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.
@@ -55,7 +64,8 @@ const ui = {
   authError: '',
   authSuccess: '',
   demoAccountsOpen: false,
-  view: 'tuition', // tuition (default on app open!) | overview | admissions | timetable | assignments | toolkit | messages | broadcasts | account
+  view: 'tuition', // tuition (default on app open!) | overview | progress | admissions | timetable | assignments | toolkit | messages | broadcasts | account
+  progressStudentId: '',
   searchQuery: '',
   roleFilter: 'all',
 
@@ -63,6 +73,7 @@ const ui = {
   editingAccountId: null,
   showNewAccountForm: false,
   editingEnquiryId: null,
+  temporaryCredential: null,
   directorySearch: '',
   showAddSubjectModal: false,
   joinDraft: null,
@@ -152,6 +163,13 @@ const ui = {
 let vaultState = loadVault();
 let personalState = loadPersonal();
 let sessionState = loadSession();
+if (sessionState.currentUserId && sessionState.currentUserId !== 'visitor' && !hasSecureSession()) {
+  sessionState.currentUserId = null;
+  saveSession(sessionState);
+  void clearPrivateWorkspace(vaultState, { preserveOutbox: true });
+  vaultState = loadVault();
+  personalState = loadPersonal();
+}
 if (typeof navigator !== 'undefined' && navigator.onLine !== false && sessionState.simulateOffline) {
   sessionState.simulateOffline = false;
   saveSession(sessionState);
@@ -166,6 +184,12 @@ function esc(str = '') {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function generateTemporaryPassword() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return `It!${Array.from(bytes, (value) => alphabet[value % alphabet.length]).join('')}`;
 }
 
 function initials(name = 'IT') {
@@ -1204,6 +1228,8 @@ async function performActionAndSync(type, payload, toastMessage) {
   }
   if (!isOfflineActive()) {
     const res = await syncWithServer({ simulateOffline: false });
+    if (res.status === 'unauthorized') throw new Error('Your secure session expired. Please sign in again.');
+    if (res.status === 'forbidden') throw new Error('This account is not allowed to make that change.');
     if (res.vault) vaultState = res.vault;
     updateActiveViewWithoutDroppingInput();
   }
@@ -1409,11 +1435,6 @@ function runAnimatedSplash(rootEl, onDone) {
 
 function renderAuthPortal(rootEl, { animateCard = true } = {}) {
   const plans = vaultState.tuitionInfo?.plans || [];
-  const quickAccounts = [
-    { id: 'stu-thabo', tag: 'Student · Grade 12', label: 'Thabo Mokoena' },
-    { id: 'tch-naledi', tag: 'Teacher · Maths', label: 'Ms. Naledi Khumalo' },
-    { id: 'par-grace', tag: 'Parent Account', label: 'Mrs. Grace Mokoena' }
-  ];
   const joinDraft = ui.joinDraft || {};
   const joinRole = joinDraft.role || 'student';
   const joinSubjects = String(joinDraft.subjectsRaw || '')
@@ -1482,28 +1503,14 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
               <label style="font-size:0.79rem;font-weight:750;">Email, Phone Number, or Full Name</label>
               <input class="field-input" name="identifier" placeholder="e.g. itutor@gmail.com" required />
               <label style="font-size:0.79rem;font-weight:750;">Password</label>
-              <input class="field-input" type="password" name="pin" placeholder="Enter your password" required />
+              <input class="field-input" type="password" name="pin" placeholder="Enter your password" autocomplete="current-password" required />
               <button class="dark-cta-btn" type="submit" style="padding:0.72rem;width:100%;">Sign In →</button>
             </form>
 
-            <details class="quiet-disclosure" id="demo-accounts-disclosure" ${ui.demoAccountsOpen ? 'open' : ''}>
-              <summary class="quiet-disclosure-summary">
-                <span>Sample Preview Accounts (Student, Teacher, Parent)</span>
-                <span class="muted-pill">3 Roles</span>
-              </summary>
-              <div class="demo-accounts-grid" style="margin-top:0.65rem;">
-                ${quickAccounts
-                  .map(
-                    (qa) => `
-                  <button class="demo-acc-btn" type="button" data-quick-login="${esc(qa.id)}">
-                    <span class="demo-acc-role">${esc(qa.tag)}</span>
-                    <span class="demo-acc-name">${esc(qa.label)}</span>
-                  </button>
-                `
-                  )
-                  .join('')}
-              </div>
-            </details>
+            <div class="auth-security-note">
+              <strong>Secure account access</strong>
+              <span>Your password is checked by the i-tutor server and is never downloaded to this device.</span>
+            </div>
           `
               : `
             <form class="form-stack animated-drop" id="account-join-form">
@@ -1523,7 +1530,7 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
               ${
                 joinRole === 'parent'
                   ? `
-                <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create Password / PIN" required />
+                <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create password (8+ characters)" minlength="8" autocomplete="new-password" required />
                 ${renderParentChildPickerHTML({
                   selectedChildId: joinDraft.linked_student_id || '',
                   unlistedChildName: joinDraft.child_unlisted_name || '',
@@ -1535,7 +1542,7 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
                   ? `
                 <div class="form-grid-2">
                   <input class="field-input" name="grade" value="${esc(joinDraft.grade || '')}" placeholder="Levels Taught (e.g. JCE & BGCSE)" required />
-                  <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create Password / PIN" required />
+                  <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create password (8+ characters)" minlength="8" autocomplete="new-password" required />
                 </div>
                 ${renderSubjectPickerBoxHTML({
                   currentSubjects: joinSubjects,
@@ -1548,7 +1555,7 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
                   : `
                 <div class="form-grid-2">
                   <input class="field-input" name="grade" value="${esc(joinDraft.grade || '')}" placeholder="Grade / Form (e.g. Form 5 / Grade 11)" required />
-                  <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create Password / PIN" required />
+                  <input class="field-input" type="password" name="pin" value="${esc(joinDraft.pin || '')}" placeholder="Create password (8+ characters)" minlength="8" autocomplete="new-password" required />
                 </div>
                 ${renderSubjectPickerBoxHTML({
                   currentSubjects: joinSubjects,
@@ -1582,13 +1589,6 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
     </div>
   `;
 
-  const disc = document.getElementById('demo-accounts-disclosure');
-  if (disc) {
-    disc.addEventListener('toggle', () => {
-      ui.demoAccountsOpen = disc.open;
-    });
-  }
-
   document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.authTab = btn.getAttribute('data-auth-tab');
@@ -1608,35 +1608,6 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
     });
   }
 
-  document.querySelectorAll('[data-quick-login]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const id = btn.getAttribute('data-quick-login');
-      const target = (vaultState.profiles || []).find((p) => p.id === id);
-      if (target) {
-        target.last_seen_at = new Date().toISOString();
-        sessionState.currentUserId = target.id;
-        saveSession(sessionState);
-        ui.showAuthPortal = false;
-        ui.authError = '';
-        ui.authSuccess = '';
-        ui.broadcastSubtab = target.role === 'parent' ? 'attendance' : 'announcements';
-        ui.view = getDefaultLandingView(target);
-        renderApp({ preserveScroll: false });
-        showToast(`Signed in as ${target.name} (${target.role.toUpperCase()})`);
-        if (!isOfflineActive()) {
-          syncWithServer({ simulateOffline: false, forcePresence: true })
-            .then((syncRes) => {
-              if (syncRes.vault) {
-                vaultState = syncRes.vault;
-                updateActiveViewWithoutDroppingInput();
-              }
-            })
-            .catch(() => {});
-        }
-      }
-    });
-  });
-
   const signinForm = document.getElementById('account-signin-form');
   if (signinForm) {
     signinForm.addEventListener('submit', async (e) => {
@@ -1646,44 +1617,47 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
       const pin = fd.get('pin');
       const submitBtn = signinForm.querySelector('button[type="submit"]');
 
-      let res = authenticateAccount(vaultState, identifier, pin);
-      if (!res.ok && !isOfflineActive()) {
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Checking account...';
-        }
-        const syncRes = await syncWithServer({ simulateOffline: false });
-        if (syncRes.vault) vaultState = syncRes.vault;
-        res = authenticateAccount(vaultState, identifier, pin);
-      }
-
-      if (!res.ok) {
-        ui.authError = res.error;
+      if (isOfflineActive()) {
+        ui.authError = 'Connect to the internet for a secure sign-in. Once signed in, your saved workspace remains available offline.';
         ui.authSuccess = '';
         renderApp({ preserveScroll: true });
         return;
       }
 
-      res.profile.last_seen_at = new Date().toISOString();
-      sessionState.currentUserId = res.profile.id;
-      saveSession(sessionState);
-      ui.showAuthPortal = false;
-      ui.authError = '';
-      ui.authSuccess = '';
-      ui.broadcastSubtab = res.profile.role === 'parent' ? 'attendance' : 'announcements';
-      ui.view = getDefaultLandingView(res.profile);
-      renderApp({ preserveScroll: false });
-      showToast(`Welcome back, ${res.profile.name}!`);
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Checking securely...';
+      }
+      try {
+        const res = await loginAccount(identifier, pin);
+        const discardedOutboxCount = prepareOutboxForUser(res.profile.id);
+        const existingIndex = (vaultState.profiles || []).findIndex((profile) => profile.id === res.profile.id);
+        if (existingIndex >= 0) vaultState.profiles[existingIndex] = { ...vaultState.profiles[existingIndex], ...res.profile };
+        else vaultState.profiles = [res.profile, ...(vaultState.profiles || [])];
+        saveVault(vaultState);
+        sessionState.currentUserId = res.profile.id;
+        saveSession(sessionState);
+        ui.showAuthPortal = false;
+        ui.authError = '';
+        ui.authSuccess = '';
+        ui.broadcastSubtab = res.profile.role === 'parent' ? 'attendance' : 'announcements';
+        ui.view = getDefaultLandingView(res.profile);
+        renderApp({ preserveScroll: false });
+        showToast(
+          discardedOutboxCount
+            ? `Welcome back, ${res.profile.name}. ${discardedOutboxCount} unowned queued change${discardedOutboxCount === 1 ? ' was' : 's were'} removed for account safety.`
+            : `Welcome back, ${res.profile.name}!`
+        );
 
-      if (!isOfflineActive()) {
-        syncWithServer({ simulateOffline: false, forcePresence: true })
-          .then((syncRes) => {
-            if (syncRes.vault) {
-              vaultState = syncRes.vault;
-              updateActiveViewWithoutDroppingInput();
-            }
-          })
-          .catch(() => {});
+        const syncRes = await syncWithServer({ simulateOffline: false, forcePresence: true });
+        if (syncRes.vault) {
+          vaultState = syncRes.vault;
+          updateActiveViewWithoutDroppingInput();
+        }
+      } catch (err) {
+        ui.authError = err.message || 'Could not sign in. Please try again.';
+        ui.authSuccess = '';
+        renderApp({ preserveScroll: true });
       }
     });
   }
@@ -1777,26 +1751,41 @@ function renderAuthPortal(rootEl, { animateCard = true } = {}) {
         resolvedSubtitle = `${resolvedGrade || 'Educator'} · Teacher`;
       }
 
-      const newProfile = {
-        id: `acc-${Date.now()}`,
+      if (isOfflineActive()) {
+        ui.authError = 'Connect to the internet to submit a secure account application.';
+        renderApp({ preserveScroll: true });
+        return;
+      }
+      const application = {
         name: String(fd.get('name') || '').trim(),
         role,
         subtitle: resolvedSubtitle,
         grade: resolvedGrade,
-        pin: String(fd.get('pin') || '1234'),
+        password: String(fd.get('pin') || ''),
         email: String(fd.get('email') || '').trim(),
         phone: String(fd.get('phone') || '').trim(),
-        status: 'pending',
         subjects: resolvedSubjects,
         selected_plan: resolvedPlan,
         linked_student_id: resolvedLinkedStudentId,
         notes: resolvedNotes
       };
-      ui.joinDraft = null;
-      ui.authError = '';
-      ui.authSuccess = `Application received for ${newProfile.name}! Status: Pending Admissions Approval.`;
-      ui.authTab = 'signin';
-      await performActionAndSync('UPSERT_ACCOUNT', newProfile, 'Join application sent to Admissions!');
+      const submitButton = joinForm.querySelector('button[type="submit"]');
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'Sending securely...';
+      }
+      try {
+        await registerAccountApplication(application);
+        ui.joinDraft = null;
+        ui.authError = '';
+        ui.authSuccess = `Application received for ${application.name}! Status: Pending Admissions Approval.`;
+        ui.authTab = 'signin';
+        renderApp({ preserveScroll: true });
+      } catch (err) {
+        ui.authError = err.message || 'Could not submit your application.';
+        ui.authSuccess = '';
+        renderApp({ preserveScroll: true });
+      }
     });
   }
 
@@ -1885,6 +1874,25 @@ function buildAdmissionsStage(user) {
     </div>
 
     ${
+      ui.temporaryCredential
+        ? `
+      <section class="panel-card secure-credential-card" role="status">
+        <div>
+          <span class="pill-badge">One-time credential</span>
+          <h2 class="panel-title">Share this temporary password with ${esc(ui.temporaryCredential.name)}</h2>
+          <p class="row-sub">It is shown only here. Ask the user to change it from My Account after signing in.</p>
+        </div>
+        <code class="temporary-password-value">${esc(ui.temporaryCredential.password)}</code>
+        <div class="action-cluster">
+          <button type="button" class="outline-btn" data-copy-temp-password="1">Copy password</button>
+          <button type="button" class="text-link-btn" data-dismiss-temp-password="1">Dismiss</button>
+        </div>
+      </section>
+    `
+        : ''
+    }
+
+    ${
       ui.showNewAccountForm || editingAcc
         ? `
       <form class="panel-card form-stack" id="upsert-account-form">
@@ -1914,7 +1922,7 @@ function buildAdmissionsStage(user) {
           <input class="field-input" name="phone" value="${esc(accDraft.phone || '')}" placeholder="Phone / WhatsApp" />
         </div>
         <div class="form-grid-2">
-          <input class="field-input" name="pin" value="${esc(accDraft.pin || '1234')}" placeholder="Password / PIN" required />
+          <input class="field-input" type="password" name="new_password" value="${esc(accDraft.new_password || '')}" minlength="8" autocomplete="new-password" placeholder="${editingAcc ? 'New password (leave blank to keep current)' : 'Temporary password (8+ characters)'}" ${editingAcc ? '' : 'required'} />
           <select class="field-input" name="status">
             ${['active', 'pending', 'suspended', 'declined']
               .map(
@@ -2195,15 +2203,9 @@ function buildMyAccountStage(user) {
         </div>
       </div>
 
-      <div class="form-grid-2">
-        <div>
-          <label class="row-sub">Phone / WhatsApp</label>
-          <input class="field-input" name="phone" value="${esc(user.phone || '')}" />
-        </div>
-        <div>
-          <label class="row-sub">Password / Sign-In PIN</label>
-          <input class="field-input" name="pin" value="${esc(user.pin || '1234')}" required />
-        </div>
+      <div>
+        <label class="row-sub">Phone / WhatsApp</label>
+        <input class="field-input" name="phone" value="${esc(user.phone || '')}" />
       </div>
 
       ${
@@ -2240,6 +2242,23 @@ function buildMyAccountStage(user) {
       }
 
       <button class="dark-cta-btn" type="submit" style="align-self:flex-start;">${ICONS.check} Save Changes</button>
+    </form>
+
+    <form class="panel-card form-stack" id="change-password-form">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title">Password & Security</h2>
+          <p class="row-sub">Passwords are checked securely on the server and are never included in workspace downloads.</p>
+        </div>
+        <span class="status-chip active">Protected</span>
+      </div>
+      ${user.must_change_password ? '<div class="worksheet-box security-warning">Please replace your temporary password now.</div>' : ''}
+      <input class="field-input" type="password" name="current_password" autocomplete="current-password" placeholder="Current password" required />
+      <div class="form-grid-2">
+        <input class="field-input" type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="New password (8+ characters)" required />
+        <input class="field-input" type="password" name="confirm_password" minlength="8" autocomplete="new-password" placeholder="Confirm new password" required />
+      </div>
+      <button class="dark-cta-btn" type="submit" style="align-self:flex-start;">Update Password</button>
     </form>
   `;
 }
@@ -2596,6 +2615,133 @@ function buildOverviewStage(user) {
 /* ==========================================================================
    6. TIMETABLE & EXAMS (CLEAN TOGGLES + QUIET ⋯ MENUS)
    ========================================================================== */
+
+function getProgressStudentForUser(user) {
+  if (user.role === 'student') return user;
+  if (user.role === 'parent') return getParentLinkedChild(user);
+  if (isStaff(user)) {
+    const eligible = (vaultState.profiles || []).filter((profile) => {
+      if (profile.role !== 'student' || profile.status !== 'active') return false;
+      if (canEditEverything(user)) return true;
+      return (profile.subjects || []).some((subject) => matchesUserSubject(user, subject));
+    });
+    const selected = eligible.find((profile) => profile.id === ui.progressStudentId) || eligible[0] || null;
+    if (selected && ui.progressStudentId !== selected.id) ui.progressStudentId = selected.id;
+    return selected;
+  }
+  return null;
+}
+
+function buildProgressStage(user) {
+  if (user.role === 'visitor') {
+    return `<section class="panel-card"><h2 class="panel-title">Progress Centre</h2><p class="row-sub">Sign in as a student, parent or staff member to view learning progress.</p></section>`;
+  }
+  const target = getProgressStudentForUser(user);
+  const staffStudents = isStaff(user)
+    ? (vaultState.profiles || []).filter((profile) =>
+        profile.role === 'student' &&
+        profile.status === 'active' &&
+        (canEditEverything(user) || (profile.subjects || []).some((subject) => matchesUserSubject(user, subject)))
+      )
+    : [];
+  if (!target) {
+    return `
+      <div class="page-header-row"><div><h1>Progress & Reminders</h1><p>Marks, attendance, homework and the next recommended action in one place.</p></div></div>
+      <section class="panel-card"><h2 class="panel-title">No linked student yet</h2><p class="row-sub">${user.role === 'parent' ? 'Choose your child from My Account first.' : 'No active student is available for your subjects.'}</p><button class="outline-btn" data-nav="${user.role === 'parent' ? 'account' : 'subjects'}">Open ${user.role === 'parent' ? 'My Account' : 'Subjects'} →</button></section>
+    `;
+  }
+  const summary = buildProgressSummary({
+    student: target,
+    assignments: vaultState.assignments || [],
+    submissions: vaultState.submissions || [],
+    attendance: vaultState.attendance || [],
+    timetables: vaultState.timetables || []
+  });
+  const averageLabel = summary.overallAverage === null ? '—' : `${summary.overallAverage}%`;
+  const attendanceLabel = summary.attendancePercent === null ? '—' : `${summary.attendancePercent}%`;
+  const dueSoonCount = summary.pending.filter((item) => item.daysUntil !== null && item.daysUntil >= 0 && item.daysUntil <= 7).length;
+
+  return `
+    <div class="page-header-row progress-page-header">
+      <div>
+        <span class="pill-badge">Learning snapshot</span>
+        <h1>Progress & Reminders</h1>
+        <p>Clear next steps for ${esc(target.name)}, calculated from saved marks, attendance and homework.</p>
+      </div>
+      <div class="action-cluster">
+        <button type="button" class="outline-btn" id="download-progress-report">${ICONS.download} Weekly Report</button>
+        <button type="button" class="dark-cta-btn" id="download-homework-calendar">${ICONS.timetable} Add Due Dates</button>
+      </div>
+    </div>
+
+    ${
+      staffStudents.length > 1
+        ? `<section class="progress-student-picker panel-card"><label class="row-sub" for="progress-student-select">Viewing student</label><select class="field-input" id="progress-student-select">${staffStudents.map((student) => `<option value="${esc(student.id)}" ${student.id === target.id ? 'selected' : ''}>${esc(student.name)} · ${esc(student.grade || 'Student')}</option>`).join('')}</select></section>`
+        : ''
+    }
+
+    <section class="progress-kpi-grid" aria-label="Progress summary">
+      <article class="progress-kpi-card">
+        <span>Graded Average</span><strong>${esc(averageLabel)}</strong><small>${summary.gradedTimeline.length ? `${summary.gradedTimeline.length} recent graded task${summary.gradedTimeline.length === 1 ? '' : 's'}` : 'Waiting for graded work'}</small>
+      </article>
+      <article class="progress-kpi-card">
+        <span>Attendance</span><strong>${esc(attendanceLabel)}</strong><small>${summary.attendanceCount ? `${summary.absentCount} absent · ${summary.lateCount} late` : 'No attendance recorded'}</small>
+      </article>
+      <article class="progress-kpi-card ${summary.overdueCount ? 'is-alert' : ''}">
+        <span>Outstanding</span><strong>${summary.pending.length}</strong><small>${summary.overdueCount ? `${summary.overdueCount} overdue` : `${dueSoonCount} due within 7 days`}</small>
+      </article>
+      <article class="progress-kpi-card">
+        <span>Next Class</span><strong class="is-text">${esc(summary.nextClass?.subject || '—')}</strong><small>${summary.nextClass ? `${esc(summary.nextClass.day_of_week)} · ${esc(summary.nextClass.start_time)}` : 'No upcoming class found'}</small>
+      </article>
+    </section>
+
+    <section class="progress-recommendation is-${esc(summary.recommendation.level)}">
+      <div class="progress-recommendation-icon" aria-hidden="true">${summary.recommendation.level === 'urgent' ? '!' : '✓'}</div>
+      <div>
+        <span class="progress-eyebrow">Recommended next step</span>
+        <h2>${esc(summary.recommendation.title)}</h2>
+        <p>${esc(summary.recommendation.detail)}</p>
+      </div>
+      <button type="button" class="outline-btn" data-nav="${summary.overdueCount ? 'assignments' : 'toolkit'}">Start now →</button>
+    </section>
+
+    <div class="progress-content-grid">
+      <section class="panel-card progress-subject-panel">
+        <div class="panel-head"><h2 class="panel-title">Subject Progress</h2><span class="pill-badge">Marks</span></div>
+        <div class="progress-subject-list">
+          ${summary.subjects.map((row) => `
+            <div class="progress-subject-row">
+              <div class="progress-subject-meta"><strong>${esc(row.subject)}</strong><span>${row.average === null ? 'No graded work yet' : `${row.average}% average · ${row.graded} graded`}</span></div>
+              <div class="progress-meter" role="progressbar" aria-label="${esc(row.subject)} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${row.average ?? 0}"><span style="width:${Math.max(0, Math.min(100, row.average ?? 0))}%"></span></div>
+            </div>
+          `).join('') || '<p class="row-sub">Subjects will appear after enrolment.</p>'}
+        </div>
+      </section>
+
+      <section class="panel-card progress-reminders-panel">
+        <div class="panel-head"><h2 class="panel-title">Upcoming & Overdue</h2><span class="pill-badge">${summary.reminders.length}</span></div>
+        <div class="progress-reminder-list">
+          ${summary.reminders.map((reminder) => `
+            <button type="button" class="progress-reminder-row ${reminder.priority === 'high' ? 'is-high' : ''}" data-nav="${reminder.kind === 'homework' ? 'assignments' : 'timetable'}">
+              <span class="progress-reminder-date">${reminder.kind === 'homework' ? 'HW' : 'CLASS'}</span>
+              <span><strong>${esc(reminder.title)}</strong><small>${esc(reminder.subject)} · ${esc(reminder.detail)}</small></span>
+              <span aria-hidden="true">→</span>
+            </button>
+          `).join('') || '<p class="row-sub">Nothing urgent—your homework list is clear.</p>'}
+        </div>
+      </section>
+    </div>
+
+    <section class="panel-card progress-trend-panel">
+      <div class="panel-head"><h2 class="panel-title">Recent Mark Trend</h2><span class="row-sub">Oldest → newest</span></div>
+      ${summary.gradedTimeline.length ? `
+        <div class="progress-trend-bars" aria-label="Recent graded marks">
+          ${summary.gradedTimeline.map((item) => `<div class="progress-trend-item" title="${esc(item.title)} · ${item.percent}%"><span class="progress-trend-value">${item.percent}%</span><div class="progress-trend-track"><span style="height:${Math.max(6, Math.min(100, item.percent))}%"></span></div><small>${esc(item.subject)}</small></div>`).join('')}
+        </div>
+      ` : '<p class="row-sub">The mark trend will appear after teachers grade submitted work.</p>'}
+    </section>
+  `;
+}
 
 function buildTimetableStage(user) {
   const days = ['All', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -3352,6 +3498,10 @@ function buildSubjectStudioStage(user) {
                 <div class="form-grid-2">
                   <input class="field-input" name="name" placeholder="Student Full Name" required />
                   <input class="field-input" name="grade" placeholder="Level (e.g. Std 6 / JCE / Form 4)" required />
+                </div>
+                <div class="form-grid-2">
+                  <input class="field-input" type="email" name="email" placeholder="Student email" required />
+                  <input class="field-input" type="password" name="new_password" minlength="8" autocomplete="new-password" placeholder="Temporary password (8+ characters)" required />
                 </div>
                 <div class="form-grid-2">
                   <input class="field-input" name="phone" placeholder="Phone / WhatsApp" />
@@ -5008,6 +5158,7 @@ function renderApp(opts = {}) {
   const navItems = isParent
     ? [
         { id: 'overview', label: 'Parent Hub', icon: ICONS.home, badge: '' },
+        { id: 'progress', label: "Child's Progress", icon: ICONS.progress, badge: '' },
         {
           id: 'broadcasts',
           label: 'Attendance & Notices',
@@ -5033,6 +5184,9 @@ function renderApp(opts = {}) {
     : [
         { id: 'tuition', label: 'Flyers & Prices', icon: ICONS.tuition, badge: '' },
         { id: 'overview', label: 'Overview Hub', icon: ICONS.home, badge: '' },
+        ...(user.role !== 'visitor'
+          ? [{ id: 'progress', label: 'Progress & Reminders', icon: ICONS.progress, badge: '' }]
+          : []),
         ...(isStaff(user)
           ? [
               {
@@ -5078,6 +5232,7 @@ function renderApp(opts = {}) {
 
   let centerHTML = '';
   if (ui.view === 'overview') centerHTML = buildOverviewStage(user);
+  else if (ui.view === 'progress') centerHTML = buildProgressStage(user);
   else if (ui.view === 'subjects') centerHTML = buildSubjectStudioStage(user);
   else if (ui.view === 'admissions') centerHTML = buildAdmissionsStage(user);
   else if (ui.view === 'timetable') centerHTML = buildTimetableStage(user);
@@ -5360,8 +5515,8 @@ function renderApp(opts = {}) {
         <button class="mob-tab-btn ${ui.view === 'overview' ? 'is-active' : ''}" data-nav="overview">
           ${ICONS.home}<span>Hub</span>
         </button>
-        <button class="mob-tab-btn ${ui.view === 'broadcasts' ? 'is-active' : ''}" data-nav="broadcasts">
-          ${ICONS.broadcast}<span>Attendance</span>
+        <button class="mob-tab-btn ${ui.view === 'progress' ? 'is-active' : ''}" data-nav="progress">
+          ${ICONS.progress}<span>Progress</span>
         </button>
         <button class="mob-tab-btn ${ui.view === 'assignments' ? 'is-active' : ''}" data-nav="assignments">
           ${ICONS.assignment}<span>Homework</span>
@@ -5371,8 +5526,8 @@ function renderApp(opts = {}) {
         </button>
       `
           : `
-        <button class="mob-tab-btn ${ui.view === 'tuition' ? 'is-active' : ''}" data-nav="tuition">
-          ${ICONS.tuition}<span>Prices</span>
+        <button class="mob-tab-btn ${ui.view === (user.role === 'visitor' ? 'tuition' : 'progress') ? 'is-active' : ''}" data-nav="${user.role === 'visitor' ? 'tuition' : 'progress'}">
+          ${user.role === 'visitor' ? ICONS.tuition : ICONS.progress}<span>${user.role === 'visitor' ? 'Prices' : 'Progress'}</span>
         </button>
         ${
           user.role === 'teacher'
@@ -5417,22 +5572,37 @@ function renderApp(opts = {}) {
 }
 
 async function signOutToPortal(defaultTab = 'signin') {
+  const prevUid = sessionState.currentUserId;
+  if (prevUid && prevUid !== 'visitor' && loadOutbox().length) {
+    if (isOfflineActive()) {
+      showToast('Reconnect and sync queued changes before signing out.');
+      return;
+    }
+    const syncResult = await syncWithServer({ simulateOffline: false });
+    if (syncResult.status !== 'synced' || syncResult.pendingCount) {
+      showToast('Queued changes could not sync yet. Please retry before signing out.');
+      return;
+    }
+    if (syncResult.vault) vaultState = syncResult.vault;
+  }
   try { await disableClosedAppNotifications(); }
   catch { showToast('Could not revoke device alerts. Please retry signing out.'); return; }
-  const prevUid = sessionState.currentUserId;
   if (prevUid && prevUid !== 'visitor') {
     const prevProfile = (vaultState.profiles || []).find((p) => p.id === prevUid);
-    if (prevProfile) {
-      prevProfile.last_seen_at = new Date(Date.now() - 120000).toISOString();
-    }
-    reportPresenceOffline(prevUid);
+    if (prevProfile) prevProfile.last_seen_at = new Date(Date.now() - 120000).toISOString();
+    await reportPresenceOffline(prevUid);
+    await logoutAccount();
   }
+  vaultState = await clearPrivateWorkspace(vaultState);
+  personalState = loadPersonal();
   sessionState.currentUserId = null;
+  sessionState.simulateOffline = false;
   saveSession(sessionState);
   ui.showAuthPortal = true;
   ui.authTab = defaultTab;
   ui.authError = '';
   ui.authSuccess = '';
+  ui.temporaryCredential = null;
   renderApp();
 }
 
@@ -5526,7 +5696,56 @@ function bindChatBubbleEventsOnly() {
   });
 }
 
+function downloadTextFile(fileName, content, mimeType = 'text/plain;charset=utf-8') {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function bindWorkspaceEvents(user) {
+  document.getElementById('progress-student-select')?.addEventListener('change', (event) => {
+    ui.progressStudentId = event.target.value;
+    renderApp({ preserveScroll: true });
+  });
+
+  const getCurrentProgressSummary = () => {
+    const student = getProgressStudentForUser(user);
+    return student
+      ? buildProgressSummary({
+          student,
+          assignments: vaultState.assignments || [],
+          submissions: vaultState.submissions || [],
+          attendance: vaultState.attendance || [],
+          timetables: vaultState.timetables || []
+        })
+      : null;
+  };
+
+  document.getElementById('download-progress-report')?.addEventListener('click', () => {
+    const summary = getCurrentProgressSummary();
+    if (!summary) return;
+    const safeName = summary.student.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'student';
+    downloadTextFile(`i-tutor-progress-${safeName}.txt`, buildProgressReportText(summary));
+    showToast('Weekly progress report downloaded.');
+  });
+
+  document.getElementById('download-homework-calendar')?.addEventListener('click', () => {
+    const summary = getCurrentProgressSummary();
+    if (!summary) return;
+    if (!summary.pending.some((item) => item.due_date)) {
+      showToast('There are no outstanding due dates to add.');
+      return;
+    }
+    downloadTextFile('i-tutor-homework-reminders.ics', buildHomeworkCalendar(summary), 'text/calendar;charset=utf-8');
+    showToast('Homework reminders downloaded. Open the file to add them to your phone calendar.');
+  });
+
   document.querySelectorAll('[data-alert-setting]').forEach((input) => {
     input.addEventListener('change', async () => {
       const settings = getAlertSettings(user.id);
@@ -6045,7 +6264,7 @@ function bindWorkspaceEvents(user) {
         role: String(fd.get('role') ?? 'student'),
         email: String(fd.get('email') ?? prev.email ?? ''),
         phone: String(fd.get('phone') ?? prev.phone ?? ''),
-        pin: String(fd.get('pin') ?? prev.pin ?? '1234'),
+        new_password: String(fd.get('new_password') ?? prev.new_password ?? ''),
         status: String(fd.get('status') ?? prev.status ?? 'active'),
         grade: fd.has('grade') ? String(fd.get('grade') || '') : String(prev.grade || ''),
         subtitle: String(fd.get('subtitle') ?? prev.subtitle ?? ''),
@@ -6109,6 +6328,11 @@ function bindWorkspaceEvents(user) {
         }
       }
 
+      if (isOfflineActive()) {
+        showToast('Connect to the internet to create or edit secure accounts.');
+        return;
+      }
+      const newPassword = String(fd.get('new_password') || '');
       const resolvedAvatar =
         ui.stagedAccAvatar !== null ? ui.stagedAccAvatar : String(prev?.avatar || '');
       const profile = {
@@ -6118,7 +6342,6 @@ function bindWorkspaceEvents(user) {
         role,
         email: fd.get('email'),
         phone: fd.get('phone'),
-        pin: fd.get('pin') || '1234',
         status: fd.get('status') || 'active',
         grade: resolvedGrade,
         subtitle: resolvedSubtitle,
@@ -6134,26 +6357,57 @@ function bindWorkspaceEvents(user) {
       ui.stagedAccAvatar = null;
       ui.stagedAccAvatarAttachment = null;
       ui.accFormDraft = null;
-      await performActionAndSync('UPSERT_ACCOUNT', profile);
-      if (profile.status === 'active') {
-        await enrollAcceptedUserInRooms(profile);
+      try {
+        if (!existingId) {
+          await resetAccountPassword(profile.id, newPassword, profile);
+          await performActionAndSync('UPSERT_ACCOUNT', profile);
+        } else {
+          await performActionAndSync('UPSERT_ACCOUNT', profile);
+          if (newPassword) await resetAccountPassword(profile.id, newPassword);
+        }
+        if (newPassword) ui.temporaryCredential = { name: profile.name, password: newPassword };
+        if (profile.status === 'active') {
+          await enrollAcceptedUserInRooms(profile);
+        }
+        showToast(`Account saved securely for ${profile.name}!`);
+      } catch (err) {
+        showToast(err.message || 'Account could not be saved.');
       }
-      showToast(`Account saved for ${profile.name}!`);
     });
   }
+
+  document.querySelector('[data-copy-temp-password]')?.addEventListener('click', async () => {
+    const password = ui.temporaryCredential?.password || '';
+    if (!password) return;
+    try {
+      await navigator.clipboard.writeText(password);
+      showToast('Temporary password copied.');
+    } catch {
+      showToast('Select and copy the temporary password shown above.');
+    }
+  });
+
+  document.querySelector('[data-dismiss-temp-password]')?.addEventListener('click', () => {
+    ui.temporaryCredential = null;
+    renderApp({ preserveScroll: true });
+  });
 
   document.querySelectorAll('[data-convert-eq]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const eq = (vaultState.enquiries || []).find((x) => x.id === btn.getAttribute('data-convert-eq'));
       if (!eq) return;
+      if (isOfflineActive()) {
+        showToast('Connect to the internet to create a secure account.');
+        return;
+      }
       const isEmail = (eq.contact_detail || '').includes('@');
+      const temporaryPassword = generateTemporaryPassword();
       const newAcc = {
         id: `acc-${Date.now()}`,
         name: eq.full_name,
         role: eq.role_requested || 'student',
         subtitle: `${eq.student_grade || 'Learner'} · Enrolled via Admissions`,
         grade: eq.student_grade || 'Grade 12',
-        pin: '1234',
         email: isEmail ? eq.contact_detail : `${eq.full_name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@student.i-tutor.academy`,
         phone: isEmail ? '' : eq.contact_detail,
         status: 'active',
@@ -6162,10 +6416,17 @@ function bindWorkspaceEvents(user) {
         linked_student_id: '',
         notes: eq.message || ''
       };
-      await performActionAndSync('UPSERT_ACCOUNT', newAcc);
-      await performActionAndSync('UPSERT_ENQUIRY', { ...eq, status: 'accepted' });
-      await enrollAcceptedUserInRooms(newAcc);
-      showToast(`Enrolled ${newAcc.name} (PIN: 1234)!`);
+      try {
+        await resetAccountPassword(newAcc.id, temporaryPassword, newAcc);
+        await performActionAndSync('UPSERT_ACCOUNT', newAcc);
+        await performActionAndSync('UPSERT_ENQUIRY', { ...eq, status: 'accepted' });
+        await enrollAcceptedUserInRooms(newAcc);
+        ui.temporaryCredential = { name: newAcc.name, password: temporaryPassword };
+        renderApp({ preserveScroll: false });
+        showToast(`Enrolled ${newAcc.name} securely.`);
+      } catch (err) {
+        showToast(err.message || 'Could not create this account.');
+      }
     });
   });
 
@@ -6252,7 +6513,6 @@ function bindWorkspaceEvents(user) {
           name: fd.get('name'),
           email: fd.get('email'),
           phone: fd.get('phone'),
-          pin: fd.get('pin') || '1234',
           grade: nextGrade,
           subtitle: nextSubtitle,
           subjects,
@@ -6262,6 +6522,38 @@ function bindWorkspaceEvents(user) {
         },
         'Profile & icon saved!'
       );
+    });
+  }
+
+  const changePasswordForm = document.getElementById('change-password-form');
+  if (changePasswordForm) {
+    changePasswordForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (isOfflineActive()) {
+        showToast('Connect to the internet to change your password securely.');
+        return;
+      }
+      const fd = new FormData(changePasswordForm);
+      const currentPassword = String(fd.get('current_password') || '');
+      const newPassword = String(fd.get('new_password') || '');
+      const confirmPassword = String(fd.get('confirm_password') || '');
+      if (newPassword !== confirmPassword) {
+        showToast('The new passwords do not match.');
+        return;
+      }
+      const submitButton = changePasswordForm.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      try {
+        await changeAccountPassword(currentPassword, newPassword);
+        const active = (vaultState.profiles || []).find((profile) => profile.id === user.id);
+        if (active) active.must_change_password = false;
+        saveVault(vaultState);
+        renderApp({ preserveScroll: true });
+        showToast('Password updated. Other signed-in devices were logged out.');
+      } catch (err) {
+        if (submitButton) submitButton.disabled = false;
+        showToast(err.message || 'Password could not be changed.');
+      }
     });
   }
 
@@ -6363,14 +6655,18 @@ function bindWorkspaceEvents(user) {
       const name = String(fd.get('name') || '').trim();
       const grade = String(fd.get('grade') || 'Student').trim();
       const groupTag = String(fd.get('group_tag') || '').trim();
+      if (isOfflineActive()) {
+        showToast('Connect to the internet to create a secure student account.');
+        return;
+      }
+      const newPassword = String(fd.get('new_password') || '');
       const newStu = {
         id: `stu-${Date.now()}`,
         name,
         role: 'student',
         subtitle: `${grade} · ${activeSubj}`,
         grade,
-        pin: '1234',
-        email: `${name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@student.i-tutor.academy`,
+        email: String(fd.get('email') || '').trim(),
         phone: String(fd.get('phone') || '').trim(),
         status: 'active',
         subjects: [activeSubj],
@@ -6381,9 +6677,17 @@ function bindWorkspaceEvents(user) {
         subject_notes: groupTag ? { [activeSubj]: { group: groupTag, note: '' } } : {}
       };
       ui.showEnrollStudentBar = false;
-      await performActionAndSync('UPSERT_ACCOUNT', newStu);
-      await enrollAcceptedUserInRooms(newStu);
-      showToast(`Created & added ${newStu.name} to ${activeSubj}!`);
+      try {
+        await resetAccountPassword(newStu.id, newPassword, newStu);
+        await performActionAndSync('UPSERT_ACCOUNT', newStu);
+        await enrollAcceptedUserInRooms(newStu);
+        ui.temporaryCredential = { name: newStu.name, password: newPassword };
+        ui.view = 'admissions';
+        renderApp({ preserveScroll: false });
+        showToast(`Created & added ${newStu.name} to ${activeSubj}!`);
+      } catch (err) {
+        showToast(err.message || 'Could not create this student account.');
+      }
     });
   }
 
@@ -7812,23 +8116,30 @@ function bindWorkspaceEvents(user) {
 
   const enquiryForm = document.getElementById('public-enquiry-form');
   if (enquiryForm) {
-    enquiryForm.addEventListener('submit', (e) => {
+    enquiryForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isOfflineActive()) {
+        showToast('Connect to the internet to send your enquiry.');
+        return;
+      }
       const fd = new FormData(enquiryForm);
-      performActionAndSync(
-        'SUBMIT_ENQUIRY',
-        {
-          id: `eq-${Date.now()}`,
+      const submitButton = enquiryForm.querySelector('button[type="submit"]');
+      if (submitButton) submitButton.disabled = true;
+      try {
+        await submitPublicEnquiry({
           full_name: fd.get('full_name'),
           contact_detail: fd.get('contact_detail'),
           student_grade: fd.get('student_grade'),
           selected_plan: fd.get('selected_plan'),
-          message: fd.get('message'),
-          status: 'pending',
-          created_at: new Date().toISOString()
-        },
-        'Enquiry sent!'
-      );
+          message: fd.get('message')
+        });
+        enquiryForm.reset();
+        showToast('Enquiry sent! Admissions will contact you.');
+      } catch (err) {
+        showToast(err.message || 'Could not send this enquiry.');
+      } finally {
+        if (submitButton) submitButton.disabled = false;
+      }
     });
   }
 }
@@ -8227,6 +8538,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (event.data?.type === 'OPEN_MESSAGES') openAlertChat();
   });
   if (new URLSearchParams(location.search).get('view') === 'messages') ui.view = 'messages';
+  window.addEventListener('itutor:session-expired', async () => {
+    sessionState = loadSession();
+    vaultState = await clearPrivateWorkspace(vaultState, { preserveOutbox: true });
+    personalState = loadPersonal();
+    ui.showAuthPortal = true;
+    ui.authTab = 'signin';
+    ui.authError = 'Your secure session expired. Please sign in again.';
+    ui.authSuccess = '';
+    renderApp({ preserveScroll: false });
+  });
+
   window.addEventListener('itutor:synced', (event) => {
     const snapshot = event.detail;
     const user = getActiveUser();

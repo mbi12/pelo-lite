@@ -24,7 +24,6 @@ function harness(send = async () => {}) {
     endpoint_hash: hash(id), user_id: id, subscription, sound: id !== 'parent'
   }));
   const db = async (path, options = {}) => {
-    if (path.startsWith('itutor_v2_profiles?')) return [{ id: 'student', pin: 'correct', status: 'active' }];
     if (path === 'itutor_push_subscriptions?on_conflict=endpoint_hash') { saved = options.body; return null; }
     if (path.startsWith('itutor_push_subscriptions?') && options.method === 'DELETE') { removed.push(path); return null; }
     if (path.startsWith('itutor_push_subscriptions?')) return endpoints;
@@ -52,8 +51,11 @@ function harness(send = async () => {}) {
 
 test('push subscription authorization rejects impersonation and invalid origins', async () => {
   const h = harness();
-  const request = { userId: 'student', pin: 'correct', deviceToken: 'a'.repeat(64), subscription, requestOrigin: 'https://example.com' };
-  await assert.rejects(h.service.subscribe({ ...request, pin: 'wrong' }), { status: 401 });
+  const request = {
+    profile: profile('student'), userId: 'student', deviceToken: 'a'.repeat(64),
+    subscription, requestOrigin: 'https://example.com'
+  };
+  await assert.rejects(h.service.subscribe({ ...request, profile: profile('other') }), { status: 401 });
   await assert.rejects(h.service.subscribe({ ...request, requestOrigin: 'https://evil.invalid' }), { status: 403 });
   await assert.rejects(h.service.subscribe({ ...request, deviceToken: 'bad' }), { status: 400 });
   await h.service.subscribe(request);

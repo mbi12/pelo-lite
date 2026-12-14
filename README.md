@@ -29,9 +29,24 @@ npm start
 4. Preview deployments deliberately do not share production push credentials. For a push-enabled staging environment, use its own keys/origin. `/api/push/config` returns only readiness and the public VAPID key; an unconfigured server explains that push setup is pending rather than pretending registration succeeded.
 5. Real-device acceptance test: sign in on two devices, enable push on the recipient, close its app/tab, send a message from the other device, verify the OS notification, tap it to open Messages. Verify muting, disabling, and signing out stop the corresponding alerts. Sending from an old deployment without this push integration does not trigger push.
 
-Subscription registration checks the app's current account PIN on the server and never stores it in the push tables. This integrates with the existing custom account system, **not Supabase Auth**; it does not replace a broader authentication/security review of the legacy sync API.
+Subscription registration uses the current secure server session; account passwords are never sent to or stored in the push tables.
 
-Run `npm test` for sync/retry, recipient filtering, duplicate prevention, endpoint validation, preference, and closed-window service-worker regression tests. Push-provider/network behaviour is mocked in automated tests; real phone delivery still needs the acceptance test above.
+Run `npm test` for authentication, role authorization, sync/retry, recipient filtering, duplicate prevention, endpoint validation, preferences, progress calculations, exports, and closed-window service-worker regression tests. Push-provider/network behaviour is mocked in automated tests; real phone delivery still needs the acceptance test above.
+
+## Secure accounts
+
+- Passwords are verified only by the server and stored as adaptive bcrypt hashes. Password fields and hashes are never included in sync snapshots, offline backups, push records, or bundled Android assets.
+- Successful sign-in creates an opaque, revocable 30-day session. Signing out revokes that session, removes cached private workspace data and private media from the device, and keeps public tuition information available.
+- The sync, upload and presence APIs require a valid session. Server-side role policies prevent students or parents from impersonating another sender, editing other accounts, changing fees, or performing staff actions.
+- Public visitors receive only public tuition/contact data. Account applications and enquiries use narrow public endpoints instead of the private sync API.
+- The first sign-in requires internet access. Once signed in, the cached workspace remains usable offline; queued changes sync after reconnection. The app refuses to sign out while unsynced changes remain so work is not silently lost.
+- Admissions/Admin can issue a one-time temporary password. Users can replace it from **My Account → Password & Security**, which revokes their other sessions.
+
+This remains the app's own email/password system backed by Supabase; it does not use Google sign-in.
+
+## Progress & reminders
+
+The **Progress & Reminders** centre combines graded assignment marks, attendance, outstanding homework and the next scheduled class. It provides subject averages, recent mark trends, an explainable recommended next step, a downloadable weekly report, and an `.ics` homework calendar with one-day reminders. Parents see their linked child; teachers see students in their subjects; Admissions/Admin can select any active student.
 
 ## Android app
 

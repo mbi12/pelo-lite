@@ -59,6 +59,10 @@ async function detectMode() {
   return resolvedMode;
 }
 
+export async function getBackendMode() {
+  return detectMode();
+}
+
 function normalizeQuiz(q) {
   const ci = Number(q.correct_index ?? q.correctIndex ?? 0);
   return {
@@ -108,6 +112,123 @@ function upsertInArray(arr, item, prepend = false) {
   } else {
     arr.push(item);
   }
+}
+
+function normalizeIdentifier(value = '') {
+  return String(value).trim().toLowerCase();
+}
+
+function matchesProfileIdentifier(profile, identifier) {
+  const clean = normalizeIdentifier(identifier);
+  const compact = clean.replace(/\s+/g, '');
+  return Boolean(
+    clean &&
+      (normalizeIdentifier(profile.id) === clean ||
+        normalizeIdentifier(profile.email) === clean ||
+        normalizeIdentifier(profile.name) === clean ||
+        normalizeIdentifier(profile.phone).replace(/\s+/g, '') === compact)
+  );
+}
+
+export async function findProfilesForLogin(identifier) {
+  const mode = await detectMode();
+  const profiles =
+    mode === 'supabase'
+      ? await sbFetch('itutor_v2_profiles?select=*')
+      : readLocalDb().profiles || [];
+  return (profiles || []).filter((profile) => matchesProfileIdentifier(profile, identifier));
+}
+
+export async function getProfileById(profileId) {
+  const cleanId = String(profileId || '').trim();
+  if (!cleanId) return null;
+  const mode = await detectMode();
+  if (mode === 'supabase') {
+    const rows = await sbFetch(`itutor_v2_profiles?id=eq.${encodeURIComponent(cleanId)}&select=*&limit=1`);
+    return rows?.[0] || null;
+  }
+  return (readLocalDb().profiles || []).find((profile) => profile.id === cleanId) || null;
+}
+
+export async function setProfilePasswordHash(profileId, passwordHash, { mustChangePassword = false } = {}) {
+  const cleanId = String(profileId || '').trim();
+  if (!cleanId || !passwordHash) throw new Error('Account password could not be saved.');
+  const changedAt = new Date().toISOString();
+  const mode = await detectMode();
+  if (mode === 'supabase') {
+    await sbFetch(`itutor_v2_profiles?id=eq.${encodeURIComponent(cleanId)}`, {
+      method: 'PATCH',
+      prefer: 'return=minimal',
+      body: {
+        pin_hash: passwordHash,
+        pin: '__secured__',
+        password_changed_at: changedAt,
+        must_change_password: Boolean(mustChangePassword)
+      }
+    });
+    return;
+  }
+  const db = readLocalDb();
+  const profile = (db.profiles || []).find((item) => item.id === cleanId);
+  if (!profile) throw new Error('Account not found.');
+  profile.pin_hash = passwordHash;
+  delete profile.pin;
+  profile.password_changed_at = changedAt;
+  profile.must_change_password = Boolean(mustChangePassword);
+  writeLocalDb(db);
+}
+
+function profileRowFromPayload(profile, passwordHash, existingProfile = null) {
+  const row = {
+    id: profile.id,
+    name: profile.name,
+    role: ['student', 'parent', 'teacher', 'admissions', 'admin'].includes(profile.role) ? profile.role : 'student',
+    subtitle: profile.subtitle || '',
+    grade: profile.grade || '',
+    email: profile.email || '',
+    phone: profile.phone || '',
+    status: ['active', 'pending', 'suspended', 'declined'].includes(profile.status) ? profile.status : 'pending',
+    subjects: Array.isArray(profile.subjects) ? profile.subjects : [],
+    selected_plan: profile.selected_plan || '',
+    linked_student_id: profile.linked_student_id || '',
+    notes: profile.notes || '',
+    avatar: profile.avatar || '',
+    subject_notes: profile.subject_notes && typeof profile.subject_notes === 'object' ? profile.subject_notes : {},
+    ...(profile.last_seen_at ? { last_seen_at: profile.last_seen_at } : {})
+  };
+  if (passwordHash) {
+    row.pin_hash = passwordHash;
+    row.pin = '__secured__';
+    row.password_changed_at = new Date().toISOString();
+    row.must_change_password = Boolean(profile.must_change_password);
+  } else if (existingProfile) {
+    if (existingProfile.pin_hash) row.pin_hash = existingProfile.pin_hash;
+    row.pin = existingProfile.pin || '__secured__';
+    if (existingProfile.password_changed_at) row.password_changed_at = existingProfile.password_changed_at;
+    row.must_change_password = Boolean(existingProfile.must_change_password);
+  }
+  return row;
+}
+
+export async function upsertProfileSecure(profile, passwordHash) {
+  if (!profile?.id || !profile?.name || !passwordHash) throw new Error('Account details are incomplete.');
+  const row = profileRowFromPayload(profile, passwordHash);
+  const mode = await detectMode();
+  if (mode === 'supabase') {
+    await sbFetch('itutor_v2_profiles', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: row
+    });
+    return getProfileById(profile.id);
+  }
+  const db = readLocalDb();
+  db.profiles = db.profiles || [];
+  upsertInArray(db.profiles, { ...row, pin: undefined }, false);
+  const saved = db.profiles.find((item) => item.id === profile.id);
+  if (saved) delete saved.pin;
+  writeLocalDb(db);
+  return saved || null;
 }
 
 const lastPresenceWriteByUser = new Map();
@@ -239,30 +360,16 @@ export async function applyOutboxActions(actions = []) {
       const p = act?.payload || {};
       try {
         switch (act?.type) {
-        case 'UPSERT_ACCOUNT':
+        case 'UPSERT_ACCOUNT': {
+          const existingProfile = await getProfileById(p.id);
+          if (!existingProfile?.pin_hash) throw new Error('Set a secure password before creating this account.');
           await sbFetch('itutor_v2_profiles', {
             method: 'POST',
             prefer: 'resolution=merge-duplicates,return=minimal',
-            body: {
-              id: p.id,
-              name: p.name,
-              role: ['student', 'parent', 'teacher', 'admissions', 'admin'].includes(p.role) ? p.role : 'student',
-              subtitle: p.subtitle || '',
-              grade: p.grade || '',
-              pin: p.pin || '1234',
-              email: p.email || '',
-              phone: p.phone || '',
-              status: ['active', 'pending', 'suspended', 'declined'].includes(p.status) ? p.status : 'active',
-              subjects: Array.isArray(p.subjects) ? p.subjects : [],
-              selected_plan: p.selected_plan || '',
-              linked_student_id: p.linked_student_id || '',
-              notes: p.notes || '',
-              avatar: p.avatar || '',
-              subject_notes: p.subject_notes && typeof p.subject_notes === 'object' ? p.subject_notes : {},
-              ...(p.last_seen_at ? { last_seen_at: p.last_seen_at } : {})
-            }
+            body: profileRowFromPayload(p, null, existingProfile)
           });
           break;
+        }
 
         case 'DELETE_ACCOUNT':
           if (p.id) {
@@ -664,10 +771,13 @@ export async function applyOutboxActions(actions = []) {
   for (const act of actions) {
     const p = act?.payload || {};
     switch (act?.type) {
-      case 'UPSERT_ACCOUNT':
+      case 'UPSERT_ACCOUNT': {
         db.profiles = db.profiles || [];
-        upsertInArray(db.profiles, p, false);
+        const existingProfile = db.profiles.find((profile) => profile.id === p.id);
+        if (!existingProfile?.pin_hash) throw new Error('Set a secure password before creating this account.');
+        upsertInArray(db.profiles, profileRowFromPayload(p, null, existingProfile), false);
         break;
+      }
       case 'DELETE_ACCOUNT':
         db.profiles = (db.profiles || []).filter((u) => u.id !== p.id);
         break;

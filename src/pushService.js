@@ -1,5 +1,5 @@
 import * as webpush from 'web-push';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -43,16 +43,14 @@ export function createPushService({ db, send = webpush.sendNotification.bind(web
   const origin = () => new URL(env.PUSH_APP_ORIGIN).origin;
   const query = (value) => encodeURIComponent(value);
 
-  async function subscribe({ userId, pin, subscription, deviceToken, sound = true, requestOrigin }) {
+  async function subscribe({ profile, userId, subscription, deviceToken, sound = true, requestOrigin }) {
     if (!configured()) throw fail(503, 'Push notifications are not configured on the server yet.');
     if (requestOrigin !== origin()) throw fail(403, 'Enable notifications on the main i-tutor site.');
-    if (typeof userId !== 'string' || !userId || typeof pin !== 'string' || pin.length > 256) throw fail(401, 'Sign in again.');
+    if (!profile || profile.status !== 'active' || profile.id !== userId) {
+      throw fail(401, 'Sign in to an active account before enabling notifications.');
+    }
     if (typeof deviceToken !== 'string' || !/^[a-f0-9]{64}$/.test(deviceToken)) throw fail(400, 'Invalid device token');
     const clean = validateSubscription(subscription);
-    const profiles = await db(`itutor_v2_profiles?id=eq.${query(userId)}&select=id,pin,status&limit=1`);
-    const profile = profiles?.[0];
-    const valid = profile && timingSafeEqual(Buffer.from(hash(String(profile.pin || ''))), Buffer.from(hash(pin)));
-    if (!valid || profile.status !== 'active') throw fail(401, 'Sign in to an active account before enabling notifications.');
     // An endpoint belongs to one account at a time, so shared devices do not leak alerts.
     await db('itutor_push_subscriptions?on_conflict=endpoint_hash', {
       method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',

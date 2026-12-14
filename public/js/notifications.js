@@ -1,4 +1,4 @@
-import { isNativeApp } from './nativeRuntime.js';
+import { apiFetch, isNativeApp } from './nativeRuntime.js';
 const KEY = 'itutor_message_alerts_v1';
 
 export function getAlertSettings(userId) {
@@ -81,7 +81,7 @@ export function getPushDevice() {
 }
 
 async function pushRequest(path, body) {
-  const response = await fetch(path, {
+  const response = await apiFetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body), signal: AbortSignal.timeout(15000)
   });
@@ -114,7 +114,7 @@ export async function enableClosedAppNotifications(user, { sound = true } = {}) 
   // Request while the user gesture is still active (especially important on iOS).
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Allow notifications in your browser or phone settings, then retry.');
-  const response = await fetch('/api/push/config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const response = await apiFetch('/api/push/config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
   const config = await response.json();
   if (!response.ok || !config.enabled) throw new Error('Closed-app notifications need server setup before they can be enabled.');
   const previous = getPushDevice();
@@ -135,7 +135,7 @@ export async function enableClosedAppNotifications(user, { sound = true } = {}) 
     // Require durable local capability storage before binding a shared device.
     localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
     await pushRequest('/api/push/subscribe', {
-      userId: user.id, pin: String(user.pin || ''), subscription: subscription.toJSON(), deviceToken, sound
+      userId: user.id, subscription: subscription.toJSON(), deviceToken, sound
     });
   } catch (err) {
     await disableClosedAppNotifications().catch(() => {});

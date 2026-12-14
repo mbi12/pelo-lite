@@ -188,6 +188,12 @@ export const ICONS = {
       <path d="M5.5 9.5V20h13V9.5" />
     </svg>
   `,
+  progress: `
+    <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true">
+      <path d="M4 19V10M10 19V5M16 19v-7M3 19.5h18" />
+      <path d="M4 8l5-4 6 5 5-6" />
+    </svg>
+  `,
   timetable: `
     <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true">
       <rect x="3.5" y="4.5" width="17" height="16" rx="2.6" />
