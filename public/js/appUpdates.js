@@ -56,7 +56,18 @@ export async function checkForAndroidUpdate({
   }
 }
 
-export async function installAndroidUpdate(versionCode) {
-  const { plugin } = await loadAndroidUpdatePlugin();
-  return plugin.install({ versionCode });
+export async function installAndroidUpdate(versionCode, onProgress = () => {}, loadPlugin = loadAndroidUpdatePlugin) {
+  const { plugin } = await loadPlugin();
+  let listener;
+  try {
+    // Register before starting the download so the first event is not missed.
+    try {
+      listener = await plugin.addListener('downloadProgress', (progress) => {
+        if (progress?.versionCode === versionCode) onProgress(progress);
+      });
+    } catch { /* Older native versions can still install without a progress bar. */ }
+    return await plugin.install({ versionCode });
+  } finally {
+    try { await listener?.remove(); } catch { /* Do not hide the install result. */ }
+  }
 }

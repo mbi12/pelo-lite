@@ -43,3 +43,27 @@ test('entire update check times out even if the native bridge never responds', a
     loadPlugin: () => new Promise(() => {}), timeoutMs: 20
   }), /timed out/);
 });
+
+test('install subscribes to progress, ignores other versions, and removes listener', async () => {
+  const { installAndroidUpdate } = await import('../public/js/appUpdates.js');
+  const events = [];
+  let callback;
+  let removed = false;
+  const plugin = {
+    addListener: async (event, fn) => {
+      assert.equal(event, 'downloadProgress');
+      callback = fn;
+      return { remove: async () => { removed = true; } };
+    },
+    install: async ({ versionCode }) => {
+      assert.equal(versionCode, 42);
+      callback({ versionCode: 41, downloadedBytes: 1 });
+      callback({ versionCode: 42, downloadedBytes: 2 });
+      return { installerOpened: true };
+    }
+  };
+  const result = await installAndroidUpdate(42, progress => events.push(progress), async () => ({ plugin }));
+  assert.equal(result.installerOpened, true);
+  assert.deepEqual(events.map(event => event.downloadedBytes), [2]);
+  assert.equal(removed, true);
+});

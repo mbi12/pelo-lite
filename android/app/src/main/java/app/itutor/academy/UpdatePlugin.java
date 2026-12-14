@@ -5,6 +5,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
@@ -22,6 +23,15 @@ import java.net.URL;
 @CapacitorPlugin(name = "AppUpdate")
 public class UpdatePlugin extends Plugin {
     private static final long MAX_APK_BYTES = 150L * 1024 * 1024;
+
+    private void sendProgress(int version, String phase, long downloaded, long total) {
+        JSObject progress = new JSObject();
+        progress.put("versionCode", version);
+        progress.put("phase", phase);
+        progress.put("downloadedBytes", downloaded);
+        progress.put("totalBytes", total);
+        getActivity().runOnUiThread(() -> notifyListeners("downloadProgress", progress));
+    }
 
     @PluginMethod
     public void getVersion(PluginCall call) {
@@ -82,15 +92,26 @@ public class UpdatePlugin extends Plugin {
                 File dir = new File(getContext().getCacheDir(), "updates");
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not prepare update storage.");
                 temp = new File(dir, "i-tutor-download.tmp");
+                long totalBytes = conn.getContentLengthLong();
+                long count = 0;
+                long lastReport = 0;
+                sendProgress(version, "downloading", 0, totalBytes);
                 try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
-                    byte[] buffer = new byte[16384]; long count = 0; int n;
+                    byte[] buffer = new byte[16384]; int n;
                     while ((n = in.read(buffer)) != -1) {
                         count += n;
                         if (count > MAX_APK_BYTES) throw new Exception("Update is too large.");
                         out.write(buffer, 0, n);
+                        long now = SystemClock.elapsedRealtime();
+                        if (now - lastReport >= 500) {
+                            sendProgress(version, "downloading", count, totalBytes);
+                            lastReport = now;
+                        }
                     }
                     if (count == 0) throw new Exception("Update is empty.");
+                    if (totalBytes > 0 && count != totalBytes) throw new Exception("Update download was incomplete.");
                 } finally { conn.disconnect(); }
+                sendProgress(version, "verifying", count, totalBytes);
                 PackageInfo archive = getContext().getPackageManager().getPackageArchiveInfo(temp.getAbsolutePath(), 0);
                 long archiveVersion = archive == null ? 0 : (Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode);
                 if (archive == null || !getContext().getPackageName().equals(archive.packageName) || archiveVersion != version)

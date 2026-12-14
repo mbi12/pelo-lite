@@ -2188,7 +2188,13 @@ function refreshAndroidUpdateControls(state) {
   const status = document.getElementById('app-update-status');
   const check = document.getElementById('check-app-update');
   const install = document.getElementById('install-app-update');
+  const progress = document.getElementById('app-update-progress');
   if (status) status.textContent = state.status;
+  if (progress) {
+    progress.hidden = !state.progressVisible;
+    if (state.progressPercent === null) progress.removeAttribute('value');
+    else progress.value = state.progressPercent;
+  }
   if (check) check.disabled = state.checking || state.installing;
   if (install) {
     install.hidden = !state.availableVersion;
@@ -2208,6 +2214,7 @@ function renderAndroidUpdates() {
   return `<section class="panel-card form-stack" aria-label="App updates">
     <h2 class="panel-title">App updates</h2>
     <p class="row-sub" id="app-update-status" aria-live="polite">${esc(state.status)}</p>
+    <progress id="app-update-progress" class="app-update-progress" aria-label="Update download progress" max="100" ${state.progressVisible ? '' : 'hidden'} ${state.progressPercent === null ? '' : `value="${state.progressPercent}"`}></progress>
     <button class="outline-btn" type="button" id="check-app-update" ${state.checking || state.installing ? 'disabled' : ''}>Check for updates</button>
     <button class="dark-cta-btn" type="button" id="install-app-update" ${state.availableVersion ? '' : 'hidden'} ${state.checking || state.installing ? 'disabled' : ''}>Download and install update</button>
   </section>`;

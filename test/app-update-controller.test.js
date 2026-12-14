@@ -47,3 +47,46 @@ test('errors and up-to-date results clear any previous update', async () => {
   assert.match(updater.state.status, /1\.0\.50/);
   await updater.installNow();
 });
+
+test('shows download progress and verification until the installer opens', async () => {
+  let sendProgress, finish;
+  const updater = createAndroidUpdateController({
+    check: async () => ({ available: true, versionCode: 60 }),
+    install: (_version, progress) => {
+      sendProgress = progress;
+      return new Promise(resolve => { finish = resolve; });
+    }
+  });
+  await updater.checkNow();
+  const pending = updater.installNow();
+  sendProgress({ phase: 'downloading', downloadedBytes: 524288, totalBytes: 1048576 });
+  assert.equal(updater.state.progressVisible, true);
+  assert.equal(updater.state.progressPercent, 50);
+  assert.match(updater.state.status, /50%/);
+  sendProgress({ phase: 'downloading', downloadedBytes: 1048576, totalBytes: -1 });
+  assert.equal(updater.state.progressPercent, null);
+  assert.match(updater.state.status, /1\.0 MB downloaded/);
+  sendProgress({ phase: 'verifying', downloadedBytes: 1048576, totalBytes: 1048576 });
+  assert.equal(updater.state.progressPercent, 100);
+  assert.match(updater.state.status, /Checking the update/);
+  finish({ installerOpened: true });
+  await pending;
+  assert.equal(updater.state.progressVisible, false);
+  assert.match(updater.state.status, /Confirm the update/);
+});
+
+test('download error hides progress and permits retry', async () => {
+  const updater = createAndroidUpdateController({
+    check: async () => ({ available: true, versionCode: 61 }),
+    install: async (_version, progress) => {
+      progress({ phase: 'downloading', downloadedBytes: 10, totalBytes: 100 });
+      throw new Error('Download failed');
+    }
+  });
+  await updater.checkNow();
+  await updater.installNow();
+  assert.equal(updater.state.progressVisible, false);
+  assert.equal(updater.state.installing, false);
+  assert.equal(updater.state.availableVersion, 61);
+  assert.equal(updater.state.status, 'Download failed');
+});

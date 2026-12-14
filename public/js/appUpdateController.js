@@ -5,7 +5,9 @@ export function createAndroidUpdateController({ check, install, onChange = () =>
     status: 'Check for a newer version of i-tutor.',
     availableVersion: null,
     checking: false,
-    installing: false
+    installing: false,
+    progressVisible: false,
+    progressPercent: null
   };
   const notify = () => onChange(state);
 
@@ -33,9 +35,26 @@ export function createAndroidUpdateController({ check, install, onChange = () =>
     if (!state.availableVersion || state.checking || state.installing) return;
     state.installing = true;
     state.status = 'Preparing your update…';
+    state.progressVisible = false;
+    state.progressPercent = null;
     notify();
     try {
-      const result = await install(state.availableVersion);
+      const result = await install(state.availableVersion, (progress) => {
+        if (!state.installing) return;
+        const bytes = Number(progress?.downloadedBytes);
+        const total = Number(progress?.totalBytes);
+        if (!Number.isFinite(bytes) || bytes < 0) return;
+        state.progressVisible = true;
+        state.progressPercent = Number.isFinite(total) && total > 0
+          ? Math.max(0, Math.min(100, Math.floor((bytes / total) * 100))) : null;
+        const size = `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        state.status = progress.phase === 'verifying'
+          ? 'Download complete. Checking the update…'
+          : state.progressPercent === null
+            ? `Downloading update… ${size} downloaded`
+            : `Downloading update… ${state.progressPercent}%`;
+        notify();
+      });
       state.status = result.permissionRequired
         ? 'Allow i-tutor to install apps in Android settings, then return here and tap Download and install update again.'
         : 'Confirm the update in the Android installer. Do not uninstall i-tutor.';
@@ -43,6 +62,8 @@ export function createAndroidUpdateController({ check, install, onChange = () =>
       state.status = error?.message || 'Could not install the update.';
     } finally {
       state.installing = false;
+      state.progressVisible = false;
+      state.progressPercent = null;
       notify();
     }
   }
