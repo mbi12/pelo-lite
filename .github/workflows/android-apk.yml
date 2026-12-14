@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: ['arena/325ef2cf-pelo-lite']
+    branches: ['arena/fe639199-pelo-lite', 'arena/325ef2cf-pelo-lite']
     paths:
       - 'android/**'
       - 'public/**'
@@ -42,10 +42,31 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run android:sync
+      - name: Restore stable signing keystore
+        working-directory: android
+        env:
+          ITUTOR_KEYSTORE_BASE64: ${{ secrets.ITUTOR_KEYSTORE_BASE64 }}
+          ITUTOR_KEYSTORE_PASSWORD: ${{ secrets.ITUTOR_KEYSTORE_PASSWORD }}
+          ITUTOR_KEY_ALIAS: ${{ secrets.ITUTOR_KEY_ALIAS }}
+          ITUTOR_KEY_PASSWORD: ${{ secrets.ITUTOR_KEY_PASSWORD }}
+        run: |
+          if [ -z "${ITUTOR_KEYSTORE_BASE64:-}" ]; then
+            echo "No stable signing key configured; building with the runner's ephemeral debug key."
+            echo "See docs/ANDROID.md to set up in-place updates."
+            exit 0
+          fi
+          echo "$ITUTOR_KEYSTORE_BASE64" | base64 -d > itutor-release.jks
+          cat > keystore.properties <<EOF
+          ITUTOR_KEYSTORE_FILE=../itutor-release.jks
+          ITUTOR_KEYSTORE_PASSWORD=$ITUTOR_KEYSTORE_PASSWORD
+          ITUTOR_KEY_ALIAS=$ITUTOR_KEY_ALIAS
+          ITUTOR_KEY_PASSWORD=$ITUTOR_KEY_PASSWORD
+          EOF
+
       - name: Compile debug APK
         working-directory: android
         run: |
-          if ! ./gradlew assembleDebug --no-daemon > gradle-build.log 2>&1; then
+          if ! ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName="1.0.${{ github.run_number }}" > gradle-build.log 2>&1; then
             tail -n 45 gradle-build.log | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
             exit 1
           fi

@@ -32,7 +32,48 @@ The **Android APK** workflow runs when Android/app code is pushed to this sessio
 
 Artifacts expire after 14 days. This is a **debug-signed test app**, not a Play Store release. Debug builds from different clean runners may use different signing keys; Android may require uninstalling an older test build before installing another, which deletes that build's local offline data. Export a backup first. Use a stable, privately held signing key for real releases.
 
-### Android Studio / local build
+### Updating the installed app WITHOUT losing your data
+
+There are two different ways to update; pick the one that matches what you installed.
+
+### If you installed the APK (from GitHub Actions)
+
+Android only installs a new APK **over** an existing app when three things match:
+
+1. **Same application ID** — `app.itutor.academy` (already fixed in `build.gradle`).
+2. **A higher `versionCode`** — the workflow now passes `-PversionCode=<run number>` so every new build is higher than the last.
+3. **Same signing key** — a debug build from a *fresh* CI runner gets a *new* random key, so Android refuses to update and asks you to uninstall (which deletes local data). To keep the key stable, create it once and store it in GitHub secrets:
+
+```sh
+# once, on any machine with Java (Android Studio is fine)
+bash scripts/create-keystore.sh
+```
+
+The script prints four values. Add them to **GitHub → Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+|---|---|
+| `ITUTOR_KEYSTORE_BASE64` | base64 of `itutor-release.jks` |
+| `ITUTOR_KEYSTORE_PASSWORD` | keystore password |
+| `ITUTOR_KEY_ALIAS` | `itutor` |
+| `ITUTOR_KEY_PASSWORD` | key password |
+
+The workflow restores the keystore (git-ignored, never committed) and signs every build with it. From then on, each new APK is a normal in-place update — **your local data is preserved**. Back up the `.jks` and passwords in a password manager; without them you can never update the installed app without uninstalling.
+
+> One subtlety: the very first *signed* build will not install over the *old debug-signed* build (different key). That is a one-time uninstall. If you want to avoid it entirely, keep using the browser/PWA version for day-to-day use and treat the APK as a test build.
+
+### If you use the website / home-screen PWA (i-tutor-alpha.vercel.app)
+
+Just deploy — no reinstall at all. The service worker serves the new version automatically:
+- `index.html` and `sw.js` are sent `no-cache`, so the browser picks up a deploy immediately.
+- The asset query strings (`?v=39`) and the SW cache name (`itutor-standalone-v39`) are bumped together on release, so stale CSS/JS is never served from cache.
+- Local data lives in the browser and is unaffected by a deploy.
+
+### Side-by-side test build (optional)
+
+To keep your current installed app untouched while trying a new build, a second application ID can be built without replacing the first. Change `applicationId` (e.g. `app.itutor.academy.test`) in a throwaway branch/workflow input — the two apps install side by side and neither overwrites the other.
+
+## Android Studio / local build
 
 Install Node **22+**, Java **21**, and Android Studio with SDK platform **36** and Build Tools **36.0.0**. Set `ANDROID_HOME` or configure the SDK location in Android Studio. Then:
 
