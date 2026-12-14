@@ -3,6 +3,7 @@ package app.itutor.academy;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -39,7 +40,8 @@ public class NotificationReplyReceiver extends BroadcastReceiver {
             NotificationManagerCompat.from(context).cancel(originalId);
             String channel = prefs.getBoolean(NativePushPlugin.SOUND, true) ? ItutorMessagingService.CHANNEL : ItutorMessagingService.SILENT_CHANNEL;
             NotificationManagerCompat.from(context).notify(notificationId, new NotificationCompat.Builder(context, channel)
-                .setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("i-tutor")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_notification_logo)).setContentTitle("i-tutor")
                 .setContentText("Sending reply…").setOnlyAlertOnce(true).setOngoing(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build());
         } catch (SecurityException ignored) { }

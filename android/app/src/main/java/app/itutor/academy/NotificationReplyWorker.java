@@ -3,6 +3,7 @@ package app.itutor.academy;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -59,7 +60,8 @@ public class NotificationReplyWorker extends Worker {
         PendingIntent open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             NotificationManagerCompat.from(context).notify(notificationId, new NotificationCompat.Builder(context, context.getSharedPreferences(NativePushPlugin.PREFS, 0).getBoolean(NativePushPlugin.SOUND, true) ? ItutorMessagingService.CHANNEL : ItutorMessagingService.SILENT_CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Reply not sent — open i-tutor")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.drawable.ic_notification_logo)).setContentTitle("Reply not sent — open i-tutor")
                 .setContentText(text).setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build());
         } catch (SecurityException ignored) { }

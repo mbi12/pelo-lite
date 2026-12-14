@@ -33,3 +33,15 @@ test('notification reply is explicit, queued and tied to the signed-in session',
   assert.match(worker, /setInstanceFollowRedirects\(false\)/);
   assert.match(plugin, /cancelAllWorkByTag\("itutor-reply"\)/);
 });
+
+test('Android notifications use the i-tutor status icon and branded artwork', () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const icon = read('android/app/src/main/res/drawable/ic_notification.xml');
+  assert.match(icon, /<vector/);
+  for (const name of ['ItutorMessagingService', 'NotificationReplyReceiver', 'NotificationReplyWorker']) {
+    const code = read(`android/app/src/main/java/app/itutor/academy/${name}.java`);
+    assert.match(code, /setSmallIcon\(R\.drawable\.ic_notification\)/);
+    assert.match(code, /setLargeIcon\(BitmapFactory\.decodeResource/);
+    assert.doesNotMatch(code, /android\.R\.drawable\.ic_dialog_email/);
+  }
+});
