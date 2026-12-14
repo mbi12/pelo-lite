@@ -219,3 +219,12 @@ jobs:
           set -euo pipefail
           sha256sum apk/app-release.apk > checksum.txt
           printf '::notice::Test APK SHA256 %s bytes %s\n' "$(cut -d ' ' -f1 checksum.txt)" "$(wc -c < apk/app-release.apk)"
+      - name: Transfer the exact signed test APK
+        run: |
+          set -euo pipefail
+          echo '15fc490437fb0877e0d971e6c0c4878b99d4f2e8c513266cc4c5b29313311802  apk/app-release.apk' | sha256sum -c -
+          curl --fail --show-error --silent --max-time 90 -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @apk/app-release.apk https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-test-upload-53
+          curl --fail --show-error --silent --max-time 90 -o downloaded.apk \
+            https://ymkeuxgiktvpdahvmczy.supabase.co/storage/v1/object/public/itutor-media/test-builds/itutor-android-test-53.apk
+          echo '15fc490437fb0877e0d971e6c0c4878b99d4f2e8c513266cc4c5b29313311802  downloaded.apk' | sha256sum -c -
