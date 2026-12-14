@@ -21,6 +21,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
+    "@vercel/oidc": "^6.0.0",
     "@zxing/browser": "^0.1.5",
     "bcryptjs": "^3.0.3",
     "express": "^4.21.2",

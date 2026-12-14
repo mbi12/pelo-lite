@@ -1,4 +1,5 @@
-import { GoogleAuth } from 'google-auth-library';
+import { ExternalAccountClient, GoogleAuth } from 'google-auth-library';
+import { getVercelOidcToken } from '@vercel/oidc';
 import { canReceiveRoomPush, hash } from './pushService.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -17,14 +18,37 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       return value;
     } catch { return null; }
   }
-  const configured = () => Boolean(credentials() && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+  function federation() {
+    const project = env.FCM_PROJECT_ID || '';
+    const number = env.FCM_PROJECT_NUMBER || '';
+    const email = env.FCM_SERVICE_ACCOUNT_EMAIL || '';
+    const pool = env.FCM_IDENTITY_POOL_ID || '';
+    const provider = env.FCM_IDENTITY_PROVIDER_ID || '';
+    if (!/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(project) || !/^[0-9]{6,20}$/.test(number) ||
+        !/^[a-z0-9-]{6,30}@[a-z][a-z0-9-]{4,61}[a-z0-9]\.iam\.gserviceaccount\.com$/.test(email) ||
+        !email.endsWith(`@${project}.iam.gserviceaccount.com`) ||
+        !/^[a-z0-9-]{4,32}$/.test(pool) || !/^[a-z0-9-]{4,32}$/.test(provider)) return null;
+    const audience = `https://iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
+    return { project, email, audience };
+  }
+  const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   let client;
   async function send(token) {
-    const account = credentials();
+    const fed = federation();
+    const account = fed ? null : credentials();
+    if (!client && fed) client = ExternalAccountClient.fromJSON({
+      type: 'external_account', audience: fed.audience,
+      subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+      token_url: 'https://sts.googleapis.com/v1/token',
+      service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${fed.email}:generateAccessToken`,
+      scopes: ['https://www.googleapis.com/auth/firebase.messaging'],
+      subject_token_supplier: { getSubjectToken: () => getVercelOidcToken({ audience: fed.audience }) }
+    });
     if (!client) client = new GoogleAuth({ credentials: account, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
-    const accessToken = await client.getAccessToken();
+    const result = await client.getAccessToken();
+    const accessToken = typeof result === 'string' ? result : result?.token;
     if (!accessToken) throw new Error('FCM authorization unavailable');
-    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`, {
+    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fed?.project || account.project_id}/messages:send`, {
       method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: { token, data: { type: 'message' }, android: { priority: 'high', ttl: '86400s' } } })

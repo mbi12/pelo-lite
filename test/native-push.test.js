@@ -142,3 +142,17 @@ test('a sign-out queued during a pending native opt-in revokes the device after 
   assert.equal(getPushDevice(), null);
   assert.deepEqual(events.slice(-3), ['enabled:true', 'enabled:false', 'unsubscribe']);
 });
+
+test('keyless FCM configuration accepts only valid workload identity settings', () => {
+  const keyless = {
+    SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'fake',
+    FCM_PROJECT_ID: 'example-project', FCM_PROJECT_NUMBER: '123456789012',
+    FCM_SERVICE_ACCOUNT_EMAIL: 'notifications@example-project.iam.gserviceaccount.com',
+    FCM_IDENTITY_POOL_ID: 'vercel-pool', FCM_IDENTITY_PROVIDER_ID: 'vercel-provider'
+  };
+  assert.equal(createNativePushService({ db() {}, env: keyless }).configured(), true);
+  for (const patch of [{ FCM_PROJECT_NUMBER: 'not-a-number' }, { FCM_IDENTITY_POOL_ID: '../../bad' },
+    { FCM_SERVICE_ACCOUNT_EMAIL: 'fake@example.com' }, { FCM_PROJECT_ID: 'evil/invalid' }]) {
+    assert.equal(createNativePushService({ db() {}, env: { ...keyless, ...patch } }).configured(), false);
+  }
+});
