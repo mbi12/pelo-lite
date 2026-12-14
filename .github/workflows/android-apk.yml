@@ -48,17 +48,24 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run android:sync
-      - name: Optional Firebase Android client configuration
+      - name: Restore and validate Firebase Android client configuration
         env:
           FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+          ITUTOR_KEYSTORE_PASSWORD: ${{ secrets.ITUTOR_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$FIREBASE_ANDROID_CONFIG" ]; then
-            echo "Firebase Android client configuration is not set; native push remains unavailable."
-            exit 0
+            if [ -z "$ITUTOR_KEYSTORE_PASSWORD" ]; then
+              echo "::error::Signing secret required to restore Firebase client configuration."
+              exit 1
+            fi
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+              -in android/signing/firebase-client-config.enc -out android/app/google-services.json \
+              -pass env:ITUTOR_KEYSTORE_PASSWORD
           fi
           python3 - <<'PYCONFIG'
           import json, os
-          data = json.loads(os.environ['FIREBASE_ANDROID_CONFIG'])
+          text = os.environ.get('FIREBASE_ANDROID_CONFIG') or open('android/app/google-services.json').read()
+          data = json.loads(text)
           if 'private_key' in data or 'client_email' in data:
               raise SystemExit('Expected Android client configuration, not a service-account key')
           clients = data.get('client', [])
@@ -67,6 +74,7 @@ jobs:
           with open('android/app/google-services.json', 'w') as f:
               json.dump(data, f)
           PYCONFIG
+          echo 'Firebase Android client configuration validated.' >> "$GITHUB_STEP_SUMMARY"
       - name: Restore stable signing keystore
         working-directory: android
         env:
@@ -110,6 +118,11 @@ jobs:
             exit 1
           fi
           cat gradle-build.log
+          FIREBASE_VALUES=app/build/generated/res/google-services/release/values/values.xml
+          if [ ! -f "$FIREBASE_VALUES" ] || ! grep -q 'name="google_app_id"' "$FIREBASE_VALUES"; then
+            echo "::error::Firebase resources missing from release build."
+            exit 1
+          fi
       - name: Verify APK security and signing
         env:
           ITUTOR_KEYSTORE_PASSWORD: ${{ secrets.ITUTOR_KEYSTORE_PASSWORD }}

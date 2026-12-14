@@ -45,7 +45,7 @@ test('native notification controls never pretend browser Web Push works inside t
   const previous = globalThis.Capacitor;
   globalThis.Capacitor = { isNativePlatform: () => true };
   t.after(() => { globalThis.Capacitor = previous; });
-  await assert.rejects(enableClosedAppNotifications({ id: 'student' }), /Firebase/);
+  await assert.rejects(enableClosedAppNotifications({ id: 'student' }), /Native notifications are not available/);
   await disableClosedAppNotifications();
 });
 

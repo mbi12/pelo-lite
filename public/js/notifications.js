@@ -90,9 +90,38 @@ async function pushRequest(path, body) {
   return result;
 }
 
+let nativeOperation = Promise.resolve();
+function queueNativeOperation(operation) {
+  const result = nativeOperation.catch(() => {}).then(operation);
+  nativeOperation = result.catch(() => {});
+  return result;
+}
+
+function nativePushPlugin() {
+  const plugin = globalThis.Capacitor?.Plugins?.NativePush;
+  if (!plugin) throw new Error('Native notifications are not available in this app.');
+  return plugin;
+}
+
+async function disableNativeNotifications(device) {
+  // Disable display first, including when the server is temporarily unreachable.
+  await nativePushPlugin().setEnabled({ enabled: false });
+  if (device?.platform === 'android') {
+    // Keep the capability on failure, so sign-out can retry securely.
+    await pushRequest('/api/native-push/unsubscribe', { token: device.token, deviceToken: device.deviceToken });
+  }
+  localStorage.removeItem(DEVICE_KEY);
+}
+
 export async function disableClosedAppNotifications() {
   const device = getPushDevice();
-  if (isNativeApp()) return;
+  if (isNativeApp()) {
+    await queueNativeOperation(async () => {
+      const current = getPushDevice();
+      if (current?.platform === 'android') await disableNativeNotifications(current);
+    });
+    return;
+  }
   if (!('serviceWorker' in navigator)) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager?.getSubscription();
@@ -106,8 +135,48 @@ export async function disableClosedAppNotifications() {
   try { localStorage.removeItem(DEVICE_KEY); } catch { /* Optional storage. */ }
 }
 
+async function enableNativeNotifications(user, { sound, refresh = false }) {
+  const plugin = nativePushPlugin();
+  const response = await apiFetch('/api/native-push/config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const config = await response.json();
+  if (!response.ok || !config.enabled) throw new Error('Android notifications need server setup before they can be enabled.');
+  let previous = getPushDevice();
+  if (previous && previous.userId !== user.id) {
+    await disableNativeNotifications(previous);
+    previous = null;
+  }
+  const { token } = await plugin.getToken({ noPrompt: refresh });
+  const deviceToken = previous?.userId === user.id && previous.platform === 'android' ? previous.deviceToken :
+    Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+  const device = { platform: 'android', userId: user.id, token, deviceToken };
+  // Retain the old capability until its binding is removed when FCM rotates tokens.
+  if (previous?.platform === 'android' && previous.token !== token) {
+    await pushRequest('/api/native-push/unsubscribe', { token: previous.token, deviceToken: previous.deviceToken });
+  }
+  // Persist the revocation capability before asking the server to bind the device.
+  localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
+  try {
+    await pushRequest('/api/native-push/subscribe', { token, deviceToken, sound });
+    await plugin.setEnabled({ enabled: true, sound });
+  } catch (err) {
+    await plugin.setEnabled({ enabled: false }).catch(() => {});
+    // The request may have succeeded despite a network timeout. Preserve the capability for retry.
+    throw err;
+  }
+  return device;
+}
+
+export async function refreshNativeNotifications(user) {
+  if (!isNativeApp() || !user) return;
+  await queueNativeOperation(async () => {
+    const device = getPushDevice();
+    if (device?.platform !== 'android' || device.userId !== user.id) return;
+    await enableNativeNotifications(user, { sound: getAlertSettings(user.id).sound, refresh: true });
+  });
+}
+
 export async function enableClosedAppNotifications(user, { sound = true } = {}) {
-  if (isNativeApp()) throw new Error('Android push needs Firebase configuration. Browser push is available on the website.');
+  if (isNativeApp()) return queueNativeOperation(() => enableNativeNotifications(user, { sound }));
   if (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     throw new Error('Push is not supported here. On iPhone/iPad, add i-tutor to the Home Screen and open it there (iOS 16.4+).');
   }

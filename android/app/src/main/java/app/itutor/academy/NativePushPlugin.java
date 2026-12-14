@@ -21,6 +21,7 @@ import com.google.firebase.messaging.FirebaseMessaging;
 public class NativePushPlugin extends Plugin {
     static final String PREFS = "itutor_native_push";
     static final String ENABLED = "enabled";
+    static final String SOUND = "sound";
 
     @PluginMethod
     public void getToken(PluginCall call) {
@@ -28,6 +29,7 @@ public class NativePushPlugin extends Plugin {
             call.reject("Allow i-tutor notifications in your phone settings."); return;
         }
         if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+            if (Boolean.TRUE.equals(call.getBoolean("noPrompt", false))) { call.reject("Notification permission is not granted."); return; }
             requestPermissionForAlias("notifications", call, "notificationPermissionResult");
             return;
         }
@@ -61,7 +63,9 @@ public class NativePushPlugin extends Plugin {
     @PluginMethod
     public void setEnabled(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
-        getContext().getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).apply();
+        boolean sound = Boolean.TRUE.equals(call.getBoolean("sound", true));
+        getContext().getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).putBoolean(SOUND, sound).apply();
+        if (!FirebaseApp.getApps(getContext()).isEmpty()) FirebaseMessaging.getInstance().setAutoInitEnabled(enabled);
         call.resolve();
     }
 }

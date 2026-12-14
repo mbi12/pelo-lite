@@ -3,7 +3,7 @@ import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
 import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
 import { makeStudyBackup, readStudyBackup, saveStudyBackupFile } from './studyBackup.js';
-import { getAlertSettings, saveAlertSettings, createMessageTracker, unlockNotificationAudio, playNotificationSound, showBrowserMessageAlert, getPushDevice, enableClosedAppNotifications, disableClosedAppNotifications } from './notifications.js';
+import { getAlertSettings, saveAlertSettings, createMessageTracker, unlockNotificationAudio, playNotificationSound, showBrowserMessageAlert, getPushDevice, enableClosedAppNotifications, disableClosedAppNotifications, refreshNativeNotifications } from './notifications.js';
 import { renderEmblemSVG, renderSunriseGaugeSVG, ICONS } from './emblem.js';
 import {
   SUBJECT_LIST,
@@ -2318,10 +2318,10 @@ function buildMyAccountStage(user) {
     <details class="panel-card account-disclosure" data-account-panel="notifications" ${ui.accountPanels.notifications ? 'open' : ''}>
       <summary><span><strong>Notifications & sounds</strong><small>Choose how i-tutor alerts you</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
     <section class="form-stack account-panel-content" aria-label="Notification preferences">
-      <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds work while the app is open. Closed-app Android message notifications are not configured yet. As an alternative, sign in on the website in a browser that supports notifications and enable alerts there.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
+      <p class="row-sub">${isNativeApp() ? 'Closed-app message alerts require Google Play services and server setup. Phones without Google services need a different notification solution.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
       <label><input type="checkbox" data-alert-setting="enabled" ${getAlertSettings(user.id).enabled ? 'checked' : ''} /> New-message alerts</label>
       <label><input type="checkbox" data-alert-setting="sound" ${getAlertSettings(user.id).sound ? 'checked' : ''} /> Message sounds</label>
-      <label><input type="checkbox" ${isNativeApp() ? 'disabled' : ''} data-alert-setting="browser" ${getAlertSettings(user.id).browser && getPushDevice()?.userId === user.id ? 'checked' : ''} /> Notify me when the app is closed (permission required)</label>
+      <label><input type="checkbox" data-alert-setting="browser" ${getAlertSettings(user.id).browser && getPushDevice()?.userId === user.id ? 'checked' : ''} /> Notify me when the app is closed (permission required)</label>
       <button class="outline-btn" type="button" id="test-notification-sound">Test sound</button>
       <p class="row-sub">Lock-screen alerts hide message text. Your phone controls notification sounds; Silent Mode, Do Not Disturb, and browser restrictions still apply.</p>
     </section>
@@ -9279,7 +9279,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('pointerdown', unlockNotificationAudio, { passive: true });
   document.addEventListener('keydown', unlockNotificationAudio);
   const device = getPushDevice();
-  if (!isNativeApp() && device && device.userId !== sessionState.currentUserId) {
+  if (device && device.userId !== sessionState.currentUserId) {
     void disableClosedAppNotifications().catch(() => {});
   }
   const trackMessages = createMessageTracker();
@@ -9431,7 +9431,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   void initializeNativeApp({
-    onResume: () => runLiveBackgroundSync(true),
+    onResume: () => {
+      runLiveBackgroundSync(true);
+      void refreshNativeNotifications(getActiveUser()).catch(() => {});
+    },
     onBack: (minimize) => {
       if (ui.mobileChatThreadOpen && ui.view === 'messages') {
         ui.mobileChatThreadOpen = false;
@@ -9445,7 +9448,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }).catch(() => {});
 
+  void refreshNativeNotifications(getActiveUser()).catch(() => {});
   window.addEventListener('online', () => {
+    void refreshNativeNotifications(getActiveUser()).catch(() => {});
     runLiveBackgroundSync(true);
   });
 

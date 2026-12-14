@@ -1,5 +1,6 @@
 import express from 'express';
 import { createPushService } from './src/pushService.js';
+import { createNativePushService } from './src/nativePushService.js';
 import { createAttendanceService } from './src/attendanceService.js';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -53,6 +54,7 @@ function sendError(res, err, fallback, fallbackStatus = 500) {
 export function createApp() {
   const app = express();
   const push = createPushService({ db: sbFetch });
+  const nativePush = createNativePushService({ db: sbFetch });
   const attendance = createAttendanceService({ db: sbFetch });
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -196,6 +198,23 @@ export function createApp() {
   app.get('/api/push/config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json(push.publicConfig());
+  });
+
+  app.get('/api/native-push/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ enabled: nativePush.configured() });
+  });
+
+  app.post('/api/native-push/subscribe', requireAuth, async (req, res) => {
+    try {
+      await nativePush.subscribe({ ...req.body, profile: req.auth, requestOrigin: req.headers.origin });
+      res.json({ ok: true });
+    } catch (err) { sendError(res, err, 'Could not register this device.', 503); }
+  });
+
+  app.post('/api/native-push/unsubscribe', async (req, res) => {
+    try { await nativePush.unsubscribe(req.body || {}); res.json({ ok: true }); }
+    catch (err) { sendError(res, err, 'Could not remove this device.', 503); }
   });
 
   app.post('/api/push/subscribe', requireAuth, async (req, res) => {
@@ -358,6 +377,8 @@ export function createApp() {
         // A push-provider outage must not turn a saved message into a failed send.
         console.warn('Push notification dispatch unavailable.');
       }
+      try { await nativePush.notifyMessages(authorizedActions, snapshot); }
+      catch { console.warn('Native push notification dispatch unavailable.'); }
       res.json(filterSnapshotForActor(snapshot, req.auth));
     } catch (err) {
       sendError(res, err, 'Sync push failed', 500);
