@@ -48,6 +48,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run android:sync
+      - name: Optional Firebase Android client configuration
+        env:
+          FIREBASE_ANDROID_CONFIG: ${{ secrets.FIREBASE_ANDROID_CONFIG }}
+        run: |
+          if [ -z "$FIREBASE_ANDROID_CONFIG" ]; then
+            echo "Firebase Android client configuration is not set; native push remains unavailable."
+            exit 0
+          fi
+          python3 - <<'PYCONFIG'
+          import json, os
+          data = json.loads(os.environ['FIREBASE_ANDROID_CONFIG'])
+          if 'private_key' in data or 'client_email' in data:
+              raise SystemExit('Expected Android client configuration, not a service-account key')
+          clients = data.get('client', [])
+          if not any(c.get('client_info', {}).get('android_client_info', {}).get('package_name') == 'app.itutor.academy' for c in clients):
+              raise SystemExit('Firebase config does not match app.itutor.academy')
+          with open('android/app/google-services.json', 'w') as f:
+              json.dump(data, f)
+          PYCONFIG
       - name: Restore stable signing keystore
         working-directory: android
         env:
