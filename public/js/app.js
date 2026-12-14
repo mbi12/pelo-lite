@@ -163,10 +163,12 @@ const ui = {
 let vaultState = loadVault();
 let personalState = loadPersonal();
 let sessionState = loadSession();
-if (sessionState.currentUserId && sessionState.currentUserId !== 'visitor' && !hasSecureSession()) {
-  sessionState.currentUserId = null;
-  saveSession(sessionState);
-  void clearPrivateWorkspace(vaultState, { preserveOutbox: true });
+if (!hasSecureSession()) {
+  if (sessionState.currentUserId && sessionState.currentUserId !== 'visitor') {
+    sessionState.currentUserId = null;
+    saveSession(sessionState);
+  }
+  void clearPrivateWorkspace(vaultState, { preserveOutbox: loadOutbox().length > 0 });
   vaultState = loadVault();
   personalState = loadPersonal();
 }
@@ -2670,7 +2672,7 @@ function buildProgressStage(user) {
       </div>
       <div class="action-cluster">
         <button type="button" class="outline-btn" id="download-progress-report">${ICONS.download} Weekly Report</button>
-        <button type="button" class="dark-cta-btn" id="download-homework-calendar">${ICONS.timetable} Add Due Dates</button>
+        <button type="button" class="dark-cta-btn" id="download-homework-calendar">${ICONS.timetable} Add Reminders</button>
       </div>
     </div>
 
@@ -5744,12 +5746,12 @@ function bindWorkspaceEvents(user) {
   document.getElementById('download-homework-calendar')?.addEventListener('click', () => {
     const summary = getCurrentProgressSummary();
     if (!summary) return;
-    if (!summary.pending.some((item) => item.due_date)) {
-      showToast('There are no outstanding due dates to add.');
+    if (!summary.pending.some((item) => item.due_date) && !summary.nextClass) {
+      showToast('There are no class or homework dates to add yet.');
       return;
     }
-    downloadTextFile('i-tutor-homework-reminders.ics', buildHomeworkCalendar(summary), 'text/calendar;charset=utf-8');
-    showToast('Homework reminders downloaded. Open the file to add them to your phone calendar.');
+    downloadTextFile('i-tutor-study-reminders.ics', buildHomeworkCalendar(summary), 'text/calendar;charset=utf-8');
+    showToast('Class and homework reminders downloaded. Open the file to add them to your phone calendar.');
   });
 
   document.querySelectorAll('[data-alert-setting]').forEach((input) => {
@@ -8546,7 +8548,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (new URLSearchParams(location.search).get('view') === 'messages') ui.view = 'messages';
   window.addEventListener('itutor:session-expired', async () => {
     sessionState = loadSession();
-    vaultState = await clearPrivateWorkspace(vaultState, { preserveOutbox: true });
+    vaultState = await clearPrivateWorkspace(vaultState, { preserveOutbox: loadOutbox().length > 0 });
     personalState = loadPersonal();
     ui.showAuthPortal = true;
     ui.authTab = 'signin';

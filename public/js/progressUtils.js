@@ -185,6 +185,11 @@ function icsEscape(value) {
   return String(value || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
 
+function localIcsDateTime(date) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(date.getHours())}${pad(date.getMinutes())}00`;
+}
+
 export function buildHomeworkCalendar(summary) {
   if (!summary) return '';
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -205,5 +210,29 @@ export function buildHomeworkCalendar(summary) {
       'END:VEVENT'
     ].join('\r\n');
   });
+  if (summary.nextClass?.startsAt) {
+    const startsAt = new Date(summary.nextClass.startsAt);
+    const endsAt = new Date(startsAt);
+    const endMatch = String(summary.nextClass.end_time || '').match(/^(\d{1,2}):(\d{2})$/);
+    const endHour = endMatch ? Number(endMatch[1]) : startsAt.getHours() + 1;
+    const endMinute = endMatch ? Number(endMatch[2]) : startsAt.getMinutes();
+    endsAt.setHours(endHour, endMinute, 0, 0);
+    if (endsAt <= startsAt) endsAt.setDate(endsAt.getDate() + 1);
+    events.push([
+      'BEGIN:VEVENT',
+      `UID:class-${icsEscape(summary.nextClass.id)}-${localIcsDateTime(startsAt)}@i-tutor`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${localIcsDateTime(startsAt)}`,
+      `DTEND:${localIcsDateTime(endsAt)}`,
+      `SUMMARY:${icsEscape(`i-tutor class: ${summary.nextClass.subject || 'Class'}`)}`,
+      `DESCRIPTION:${icsEscape(`${summary.nextClass.topic || 'Scheduled class'} · ${summary.nextClass.location_mode || 'See i-tutor for details'}`)}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT2H',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:i-tutor class starts in 2 hours',
+      'END:VALARM',
+      'END:VEVENT'
+    ].join('\r\n'));
+  }
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//i-tutor//Progress Centre//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR', ''].join('\r\n');
 }

@@ -13,6 +13,9 @@ const submissions = [
   { id: 'sub-math', assignment_id: 'math-old', student_id: 'student-1', status: 'graded', marks_awarded: 10, graded_at: '2026-12-11T12:00:00Z' },
   { id: 'sub-english', assignment_id: 'english-done', student_id: 'student-1', status: 'graded', marks_awarded: 32, graded_at: '2026-12-13T12:00:00Z' }
 ];
+const timetables = [
+  { id: 'math-class', day_of_week: 'Monday', start_time: '15:30', end_time: '17:00', subject: 'Mathematics', topic: 'Geometry', location_mode: 'Room A' }
+];
 const attendance = [
   { student_id: 'student-1', status: 'present' },
   { student_id: 'student-1', status: 'late' },
@@ -21,7 +24,7 @@ const attendance = [
 ];
 
 test('progress summary combines marks, attendance and outstanding homework for one student', () => {
-  const summary = buildProgressSummary({ student, assignments, submissions, attendance, now: new Date('2026-12-14T08:00:00Z') });
+  const summary = buildProgressSummary({ student, assignments, submissions, attendance, timetables, now: new Date('2026-12-14T08:00:00Z') });
   assert.equal(summary.overallAverage, 70);
   assert.equal(summary.attendancePercent, 67);
   assert.equal(summary.absentCount, 1);
@@ -42,7 +45,7 @@ test('overdue work becomes the first recommended action', () => {
 });
 
 test('weekly report and calendar exports contain useful student data without other learners', () => {
-  const summary = buildProgressSummary({ student, assignments, submissions, attendance, now: new Date('2026-12-14T08:00:00Z') });
+  const summary = buildProgressSummary({ student, assignments, submissions, attendance, timetables, now: new Date('2026-12-14T08:00:00Z') });
   const report = buildProgressReportText(summary, new Date('2026-12-14T09:00:00Z'));
   assert.match(report, /Kagiso/);
   assert.match(report, /70%/);
@@ -53,5 +56,7 @@ test('weekly report and calendar exports contain useful student data without oth
   assert.match(calendar, /BEGIN:VCALENDAR/);
   assert.match(calendar, /Geometry pack/);
   assert.match(calendar, /TRIGGER:-P1D/);
+  assert.match(calendar, /i-tutor class: Mathematics/);
+  assert.match(calendar, /TRIGGER:-PT2H/);
   assert.doesNotMatch(calendar, /science-hidden/);
 });

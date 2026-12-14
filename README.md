@@ -46,7 +46,7 @@ This remains the app's own email/password system backed by Supabase; it does not
 
 ## Progress & reminders
 
-The **Progress & Reminders** centre combines graded assignment marks, attendance, outstanding homework and the next scheduled class. It provides subject averages, recent mark trends, an explainable recommended next step, a downloadable weekly report, and an `.ics` homework calendar with one-day reminders. Parents see their linked child; teachers see students in their subjects; Admissions/Admin can select any active student.
+The **Progress & Reminders** centre combines graded assignment marks, attendance, outstanding homework and the next scheduled class. It provides subject averages, strongest/focus subject highlights, recent mark trends, an explainable recommended next step, a downloadable weekly report, and a free `.ics` calendar with one-day homework and two-hour class reminders. Parents see their linked child; teachers see students in their subjects; Admissions/Admin can select any active student.
 
 ## Android app
 
