@@ -60,7 +60,7 @@ test('i-tutor v5: accounts, admissions, homework & chat media uploads (PDF/Photo
     assert.ok(snap1.assignments.length >= 3);
     assert.equal(snap1.tuitionInfo.registration_fee, 'P100');
     assert.ok(snap1.tuitionInfo.contacts.address.includes('Francistown, Minestone Plot No. 1589'));
-    assert.equal(snap1.tuitionInfo.contacts.phone, '77 329 788');
+    assert.equal(snap1.tuitionInfo.contacts.phone, '74 465 610 · 71 749 829');
     assert.equal(snap1.tuitionInfo.contacts.email, 'i-tutor@gmail.com');
     assert.ok(snap1.tuitionInfo.plans.some((pl) => pl.name.includes('Breakthrough Classes') && pl.price.includes('P500')));
     assert.ok(snap1.tuitionInfo.plans.some((pl) => pl.name.includes('JCE Level')));

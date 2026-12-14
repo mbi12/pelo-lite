@@ -4796,8 +4796,8 @@ function buildTuitionContactsStage(user) {
         <input class="field-input" name="promo_banner" value="${esc(promoBanner)}" placeholder="Highlight Banner (e.g. WE OFFER FREE EXTRA LESSONS!)" required />
         <textarea class="field-input" name="intro" rows="2" placeholder="Intro description..." required>${esc(info.intro || '')}</textarea>
         <div class="form-grid-2">
-          <input class="field-input" name="phone" value="${esc(contacts.phone)}" placeholder="Phone (e.g. 77 329 788)" required />
-          <input class="field-input" name="whatsapp" value="${esc(contacts.whatsapp)}" placeholder="WhatsApp (e.g. +267 77 329 788)" required />
+          <input class="field-input" name="phone" value="${esc(contacts.phone)}" placeholder="Phone (e.g. 74 465 610 · 71 749 829)" required />
+          <input class="field-input" name="whatsapp" value="${esc(contacts.whatsapp)}" placeholder="WhatsApp (e.g. +267 74 465 610 · +267 71 749 829)" required />
         </div>
         <div class="form-grid-2">
           <input class="field-input" name="email" value="${esc(contacts.email)}" placeholder="Email (e.g. i-tutor@gmail.com)" required />
@@ -4883,7 +4883,7 @@ function buildTuitionContactsStage(user) {
 
         <div style="border-top:1px solid var(--border-warm);padding-top:0.8rem;display:flex;flex-direction:column;gap:0.36rem;font-size:0.84rem;">
           <div>📍 <strong>${esc(contacts.address || 'Francistown, Minestone Plot No. 1589, Botswana')}</strong></div>
-          <div>📞 Contact Us: <strong>${esc(contacts.phone || '77 329 788')}</strong></div>
+          <div>📞 Contact Us: <strong>${esc(contacts.phone || '74 465 610 · 71 749 829')}</strong></div>
           <div>✉️ Email: <strong>${esc(contacts.email || 'i-tutor@gmail.com')}</strong></div>
         </div>
       </section>
@@ -4893,7 +4893,7 @@ function buildTuitionContactsStage(user) {
         <p class="row-sub">Select your level (Breakthrough Std 4–6, JCE, or BGCSE / IGCSE) — Admissions responds promptly.</p>
         <form class="form-stack" id="public-enquiry-form">
           <input class="field-input" name="full_name" placeholder="Student or Parent Full Name" required />
-          <input class="field-input" name="contact_detail" placeholder="Phone / WhatsApp (e.g. 77 329 788) or Email" required />
+          <input class="field-input" name="contact_detail" placeholder="Phone / WhatsApp (e.g. 74 465 610 · 71 749 829) or Email" required />
           <div class="form-grid-2">
             <input class="field-input" name="student_grade" placeholder="Level (e.g. Std 5 / JCE / Form 4)" required />
             <select class="field-input" name="selected_plan">
@@ -8225,7 +8225,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=29', { updateViaCache: 'none' })
+      .register('/sw.js?v=30', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

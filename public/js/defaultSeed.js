@@ -19,7 +19,7 @@ export function createDefaultSnapshot() {
         grade: 'All Levels',
         pin: 'vinny@123',
         email: 'itutor@gmail.com',
-        phone: '77 329 788',
+        phone: '74 465 610 · 71 749 829',
         status: 'active',
         subjects: ['All Subjects'],
         selected_plan: 'Executive Admin',
@@ -183,7 +183,7 @@ export function createDefaultSnapshot() {
         grade: 'All Levels',
         pin: '1234',
         email: 'i-tutor@gmail.com',
-        phone: '77 329 788',
+        phone: '74 465 610 · 71 749 829',
         status: 'active',
         subjects: ['All Subjects'],
         selected_plan: 'Executive Admin',
@@ -870,15 +870,15 @@ export function createDefaultSnapshot() {
             name: 'i-tutor-Official-Prices-Flyer.jpg',
             kind: 'image',
             mime: 'image/jpeg',
-            size: 166700,
+            size: 254881,
             url: '/assets/itutor-official-flyer.jpg'
           },
           created_at: '2026-11-26T04:32:00.000Z'
         }
       ],
       contacts: {
-        phone: '77 329 788',
-        whatsapp: '+267 77 329 788',
+        phone: '74 465 610 · 71 749 829',
+        whatsapp: '+267 74 465 610 · +267 71 749 829',
         email: 'i-tutor@gmail.com',
         address: 'Francistown, Minestone Plot No. 1589, Botswana',
         hours: 'Mon – Fri: Afternoon & Extra Lessons  |  Sat: Revision Sessions'
