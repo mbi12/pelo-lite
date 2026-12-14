@@ -44,10 +44,12 @@ EOF
 echo
 echo "Created $JKS and $PROPS"
 echo
-echo "Add these four GitHub repository secrets (Settings -> Secrets and variables -> Actions):"
-echo "  ITUTOR_KEYSTORE_BASE64   = $(base64 -w0 "$JKS" 2>/dev/null || base64 < "$JKS" | tr -d '\n')"
+echo "The CI build expects the key ENCRYPTED at android/signing/itutor-keystore.enc."
+echo "To replace it with this new key, run from the repo root:"
+echo "  openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt \\"
+echo "    -in $JKS -out android/signing/itutor-keystore.enc -pass pass:$KEYSTORE_PASSWORD"
+echo
+echo "Add ONE GitHub repository secret (Settings -> Secrets and variables -> Actions):"
 echo "  ITUTOR_KEYSTORE_PASSWORD = $KEYSTORE_PASSWORD"
-echo "  ITUTOR_KEY_ALIAS         = $KEY_ALIAS"
-echo "  ITUTOR_KEY_PASSWORD      = $KEY_PASSWORD"
 echo
 echo "Keep $JKS and $PROPS in a password manager. They are git-ignored."

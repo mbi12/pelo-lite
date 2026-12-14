@@ -42,27 +42,19 @@ Android only installs a new APK **over** an existing app when three things match
 
 1. **Same application ID** — `app.itutor.academy` (already fixed in `build.gradle`).
 2. **A higher `versionCode`** — the workflow now passes `-PversionCode=<run number>` so every new build is higher than the last.
-3. **Same signing key** — a debug build from a *fresh* CI runner gets a *new* random key, so Android refuses to update and asks you to uninstall (which deletes local data). To keep the key stable, create it once and store it in GitHub secrets:
+3. **Same signing key** — a debug build from a *fresh* CI runner gets a *new* random key, so Android refuses to update and asks you to uninstall (which deletes local data). The project therefore ships a stable signing key, **encrypted**, at `android/signing/itutor-keystore.enc` (AES-256-CBC/PBKDF2; safe to keep in git — it cannot be used without the password).
 
-```sh
-# once, on any machine with Java (Android Studio is fine)
-bash scripts/create-keystore.sh
-```
-
-The script prints four values. Add them to **GitHub → Settings → Secrets and variables → Actions**:
+To turn it on, add **one** GitHub repository secret (Settings → Secrets and variables → Actions → *New repository secret*):
 
 | Secret | Value |
 |---|---|
-| `ITUTOR_KEYSTORE_BASE64` | base64 of `itutor-release.jks` |
-| `ITUTOR_KEYSTORE_PASSWORD` | keystore password |
-| `ITUTOR_KEY_ALIAS` | `itutor` |
-| `ITUTOR_KEY_PASSWORD` | key password |
+| `ITUTOR_KEYSTORE_PASSWORD` | the keystore password (in `SIGNING-SECRETS.txt` / your password manager) |
 
-The keystore may be either format: the build reads it as **PKCS12** by default (`ITUTOR_KEYSTORE_TYPE=PKCS12` in `keystore.properties` or the workflow), which is what OpenSSL and modern `keytool` produce.
+That's it — no base64 blob to paste. On every build the workflow unlocks the key with that password:
+- Run summary shows `SIGNING=stable (in-place updates enabled)` → the APK installs over the previous build and **your local data is preserved**.
+- If the password secret is missing you get a clear error in the build log; if it's wrong the build stops with "ITUTOR_KEYSTORE_PASSWORD is wrong".
 
-The workflow's **Run summary** shows `SIGNING=stable (in-place updates enabled)` once the secrets are in place. If it instead says `SIGNING=ephemeral (not updatable)` (and a yellow warning appears), the APK will NOT install over a previous build — the secrets are still missing.
-
-The workflow restores the keystore (git-ignored, never committed) and signs every build with it. From then on, each new APK is a normal in-place update — **your local data is preserved**. Back up the `.jks` and passwords in a password manager; without them you can never update the installed app without uninstalling.
+Key alias is `itutor`, key password equals the store password. Back up the password (and the original `android/itutor-release.p12`, git-ignored) in a password manager — without them you can never update the installed app without uninstalling.
 
 > One subtlety: the very first *signed* build will not install over the *old debug-signed* build (different key). That is a one-time uninstall. If you want to avoid it entirely, keep using the browser/PWA version for day-to-day use and treat the APK as a test build.
 
