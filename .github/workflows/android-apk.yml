@@ -118,9 +118,10 @@ jobs:
             exit 1
           fi
           cat gradle-build.log
-          FIREBASE_VALUES=app/build/generated/res/google-services/release/values/values.xml
-          if [ ! -f "$FIREBASE_VALUES" ] || ! grep -q 'name="google_app_id"' "$FIREBASE_VALUES"; then
-            echo "::error::Firebase resources missing from release build."
+          # Check the packaged APK rather than depending on Gradle's generated-file layout.
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump resources app/build/outputs/apk/release/app-release.apk > apk-resources.txt
+          if ! grep -q 'string/google_app_id' apk-resources.txt; then
+            echo "::error::Firebase resources missing from release APK."
             exit 1
           fi
       - name: Verify APK security and signing
