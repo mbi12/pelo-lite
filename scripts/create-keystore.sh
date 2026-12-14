@@ -4,6 +4,10 @@
 # Android Studio is fine). Keep itutor-release.jks and the passwords safe in a
 # password manager — if you lose this key you can never update the installed app
 # without uninstalling (which wipes local data).
+#
+# NOTE: a ready-made PKCS12 key is already in the repo workspace as
+# android/itutor-release.p12 (git-ignored) with its values in
+# SIGNING-SECRETS.txt — you only need this script if you want a fresh key.
 set -euo pipefail
 
 OUT_DIR="${1:-.}"
@@ -21,6 +25,7 @@ KEY_ALIAS="itutor"
 
 keytool -genkeypair \
   -keystore "$JKS" \
+  -storetype PKCS12 \
   -alias "$KEY_ALIAS" \
   -keyalg RSA -keysize 4096 \
   -validity 10000 \
@@ -30,6 +35,7 @@ keytool -genkeypair \
 
 cat > "$PROPS" <<EOF
 ITUTOR_KEYSTORE_FILE=../itutor-release.jks
+ITUTOR_KEYSTORE_TYPE=PKCS12
 ITUTOR_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD
 ITUTOR_KEY_ALIAS=$KEY_ALIAS
 ITUTOR_KEY_PASSWORD=$KEY_PASSWORD

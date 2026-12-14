@@ -58,6 +58,8 @@ The script prints four values. Add them to **GitHub → Settings → Secrets and
 | `ITUTOR_KEY_ALIAS` | `itutor` |
 | `ITUTOR_KEY_PASSWORD` | key password |
 
+The keystore may be either format: the build reads it as **PKCS12** by default (`ITUTOR_KEYSTORE_TYPE=PKCS12` in `keystore.properties` or the workflow), which is what OpenSSL and modern `keytool` produce.
+
 The workflow's **Run summary** shows `SIGNING=stable (in-place updates enabled)` once the secrets are in place. If it instead says `SIGNING=ephemeral (not updatable)` (and a yellow warning appears), the APK will NOT install over a previous build — the secrets are still missing.
 
 The workflow restores the keystore (git-ignored, never committed) and signs every build with it. From then on, each new APK is a normal in-place update — **your local data is preserved**. Back up the `.jks` and passwords in a password manager; without them you can never update the installed app without uninstalling.

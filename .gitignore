@@ -23,3 +23,7 @@ android/app/google-services.json
 # Android stable signing (never commit)
 keystore.properties
 itutor-release.jks
+
+# OpenSSL-generated PKCS12 keystore and the secrets note
+*.p12
+SIGNING-SECRETS.txt

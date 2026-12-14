@@ -57,13 +57,19 @@ jobs:
             echo "SIGNING=ephemeral (not updatable)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          echo "$ITUTOR_KEYSTORE_BASE64" | base64 -d > itutor-release.jks
+          echo "$ITUTOR_KEYSTORE_BASE64" | base64 -d > itutor-release.p12
+          if ! head -c 4 itutor-release.p12 | od -An -tx1 | tr -d ' \n' | grep -q '^3082'; then
+            echo "::error::ITUTOR_KEYSTORE_BASE64 is not a valid PKCS12 keystore."
+            exit 1
+          fi
           cat > keystore.properties <<EOF
-          ITUTOR_KEYSTORE_FILE=../itutor-release.jks
+          ITUTOR_KEYSTORE_FILE=../itutor-release.p12
+          ITUTOR_KEYSTORE_TYPE=PKCS12
           ITUTOR_KEYSTORE_PASSWORD=$ITUTOR_KEYSTORE_PASSWORD
           ITUTOR_KEY_ALIAS=$ITUTOR_KEY_ALIAS
           ITUTOR_KEY_PASSWORD=$ITUTOR_KEY_PASSWORD
           EOF
+          echo "Keystore decoded: $(wc -c < itutor-release.p12) bytes, SHA-256 $(sha256sum itutor-release.p12 | cut -c1-16)… (must match across builds for in-place updates)."
           echo "SIGNING=stable (in-place updates enabled)" >> "$GITHUB_STEP_SUMMARY"
           echo "Stable signing key restored; this APK can update a previously installed build."
 

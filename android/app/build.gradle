@@ -41,6 +41,9 @@ android {
         release {
             if (project.hasProperty('ITUTOR_KEYSTORE_FILE')) {
                 storeFile file(project.property('ITUTOR_KEYSTORE_FILE'))
+                // Accept either a classic JKS keystore or a PKCS12 (.p12) one.
+                // The key is generated with OpenSSL in PKCS12 format; AGP reads both.
+                storeType project.findProperty('ITUTOR_KEYSTORE_TYPE') ? project.property('ITUTOR_KEYSTORE_TYPE').toString() : 'PKCS12'
                 storePassword project.property('ITUTOR_KEYSTORE_PASSWORD')
                 keyAlias project.property('ITUTOR_KEY_ALIAS')
                 keyPassword project.property('ITUTOR_KEY_PASSWORD')
