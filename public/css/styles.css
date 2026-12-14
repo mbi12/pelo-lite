@@ -149,6 +149,33 @@ a {
   pointer-events: none;
 }
 
+.splash-skip-btn {
+  position: absolute;
+  z-index: 4;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 40px;
+  border: 1px solid rgba(30, 31, 29, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 254, 250, 0.82);
+  color: #1E1F1D;
+  padding: 0.5rem 0.86rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 16px rgba(30, 31, 29, 0.1);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  animation: splashSkipReveal 0.35s ease 1.2s forwards;
+}
+
+.splash-skip-btn:hover,
+.splash-skip-btn:focus-visible {
+  border-color: #B57A0D;
+  background: #FFFEFA;
+  outline: 3px solid rgba(242, 183, 40, 0.22);
+}
+
 .splash-centerpiece {
   width: 100%;
   max-width: 460px;
@@ -2511,6 +2538,7 @@ a {
   100% { transform: translateX(120%); }
 }
 @keyframes loaderAppear { to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes splashSkipReveal { to { opacity: 1; } }
 @keyframes barShimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(180%); }
@@ -3373,9 +3401,9 @@ a {
   position: relative;
   cursor: pointer;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  max-height: 460px;
   overflow: hidden;
 }
 
@@ -3401,18 +3429,18 @@ a {
 }
 
 .flyer-zoom-hint {
-  position: absolute;
-  right: 0.65rem;
-  bottom: 0.65rem;
-  background: rgba(20, 21, 19, 0.88);
+  position: static;
+  width: 100%;
+  min-height: 40px;
+  background: rgba(20, 21, 19, 0.96);
   color: var(--gold);
-  border: 1px solid rgba(242, 183, 40, 0.45);
-  border-radius: 999px;
-  padding: 0.28rem 0.62rem;
-  font-size: 0.7rem;
+  border-top: 1px solid rgba(242, 183, 40, 0.45);
+  padding: 0.46rem 0.62rem;
+  font-size: 0.72rem;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
 }
 
@@ -3422,6 +3450,75 @@ a {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.contact-action-section {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-warm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+}
+
+.contact-action-heading {
+  font-size: 0.82rem;
+  color: var(--charcoal);
+}
+
+.contact-number-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.58rem;
+}
+
+.contact-number-card {
+  border: 1px solid var(--border-warm);
+  background: var(--surface-recessed);
+  border-radius: 13px;
+  padding: 0.66rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.contact-number-card > strong {
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+}
+
+.contact-number-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  gap: 0.38rem;
+}
+
+.contact-mini-action {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(181, 122, 13, 0.45);
+  background: var(--gold-tint);
+  color: var(--charcoal);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.contact-mini-action.is-whatsapp {
+  border-color: rgba(28, 150, 76, 0.42);
+  background: rgba(37, 211, 102, 0.14);
+}
+
+.contact-mini-action:hover,
+.contact-mini-action:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+  outline: 2px solid transparent;
 }
 
 @media (max-width: 540px) {

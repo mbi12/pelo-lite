@@ -15,7 +15,7 @@
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -28,5 +28,8 @@
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
     "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }

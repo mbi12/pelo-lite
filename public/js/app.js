@@ -18,6 +18,7 @@ import {
   uploadAndCacheMediaFile
 } from './offlineStore.js';
 import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer.js';
+import { getBotswanaContactNumbers } from './contactUtils.js';
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.
@@ -1299,6 +1300,7 @@ function runAnimatedSplash(rootEl, onDone) {
 
   rootEl.innerHTML = `
     <main class="splash-screen" id="splash-screen" aria-label="i-tutor loading screen">
+      <button type="button" class="splash-skip-btn" id="splash-skip-btn" aria-label="Skip introduction and open i-tutor">Skip intro</button>
       <div class="splash-centerpiece">
         <div class="emblem-stage">
           <div class="emblem-aura"></div>
@@ -1343,13 +1345,18 @@ function runAnimatedSplash(rootEl, onDone) {
   const capEl = document.getElementById('loader-caption');
   const barEl = document.getElementById('loader-bar');
   const splashEl = document.getElementById('splash-screen');
+  const skipEl = document.getElementById('splash-skip-btn');
+  const durationMs = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    ? 700
+    : SPLASH_DURATION_MS;
 
   const start = performance.now();
+  let animationFrameId = 0;
+  let finishTimerId = 0;
+  let didFinish = false;
 
-  function frame(now) {
-    const ratio = Math.min((now - start) / SPLASH_DURATION_MS, 1);
+  function updateProgress(ratio) {
     const pct = Math.floor(ratio * 100);
-
     if (fillEl) fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
     if (pctEl) pctEl.textContent = `${pct}%`;
     if (barEl) barEl.setAttribute('aria-valuenow', String(pct));
@@ -1358,21 +1365,34 @@ function runAnimatedSplash(rootEl, onDone) {
     for (const item of LOADING_CAPTIONS) {
       if (pct >= item.threshold) currentCaption = item.text;
     }
-    if (capEl && capEl.textContent !== currentCaption) {
-      capEl.textContent = currentCaption;
-    }
+    if (capEl && capEl.textContent !== currentCaption) capEl.textContent = currentCaption;
+  }
+
+  function finishSplash() {
+    if (didFinish) return;
+    didFinish = true;
+    cancelAnimationFrame(animationFrameId);
+    clearTimeout(finishTimerId);
+    updateProgress(1);
+    if (splashEl) splashEl.classList.add('is-exiting');
+    setTimeout(onDone, 560);
+  }
+
+  skipEl?.addEventListener('click', finishSplash, { once: true });
+
+  function frame(now) {
+    if (didFinish) return;
+    const ratio = Math.min((now - start) / durationMs, 1);
+    updateProgress(ratio);
 
     if (ratio < 1) {
-      requestAnimationFrame(frame);
+      animationFrameId = requestAnimationFrame(frame);
     } else {
-      setTimeout(() => {
-        if (splashEl) splashEl.classList.add('is-exiting');
-        setTimeout(onDone, 560);
-      }, 150);
+      finishTimerId = setTimeout(finishSplash, 150);
     }
   }
 
-  requestAnimationFrame(frame);
+  animationFrameId = requestAnimationFrame(frame);
 }
 
 /* ==========================================================================
@@ -4566,6 +4586,7 @@ function buildTuitionContactsStage(user) {
   const contacts = info.contacts || {};
   const plans = info.plans || [];
   const flyers = Array.isArray(info.flyers) ? info.flyers : [];
+  const contactNumbers = getBotswanaContactNumbers(contacts);
   const regFeeLabel = info.registration_fee || 'P100';
   const regFeeAmount = parseRegFeeNumeric(regFeeLabel);
   const promoBanner =
@@ -4886,6 +4907,31 @@ function buildTuitionContactsStage(user) {
           <div>📞 Contact Us: <strong>${esc(contacts.phone || '74 465 610 · 71 749 829')}</strong></div>
           <div>✉️ Email: <strong>${esc(contacts.email || 'i-tutor@gmail.com')}</strong></div>
         </div>
+
+        ${
+          contactNumbers.length
+            ? `
+          <div class="contact-action-section" aria-label="Call or WhatsApp i-tutor">
+            <strong class="contact-action-heading">Call or WhatsApp us</strong>
+            <div class="contact-number-grid">
+              ${contactNumbers
+                .map(
+                  (number) => `
+                <div class="contact-number-card">
+                  <strong>${esc(number.display)}</strong>
+                  <div class="contact-number-actions">
+                    <a class="contact-mini-action" href="tel:${number.e164}" aria-label="Call ${esc(number.display)}">📞 Call</a>
+                    <a class="contact-mini-action is-whatsapp" href="https://wa.me/${number.whatsapp}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp ${esc(number.display)}">💬 WhatsApp</a>
+                  </div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
       </section>
 
       <section class="panel-card" id="enquiry-form-card">
@@ -8225,7 +8271,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=31', { updateViaCache: 'none' })
+      .register('/sw.js?v=32', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
