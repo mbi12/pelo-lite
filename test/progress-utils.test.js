@@ -60,3 +60,16 @@ test('weekly report and calendar exports contain useful student data without oth
   assert.match(calendar, /TRIGGER:-PT2H/);
   assert.doesNotMatch(calendar, /science-hidden/);
 });
+
+test('homework is overdue as soon as its due date passes, and missing dates are not urgent', () => {
+  const summary = buildProgressSummary({ student, assignments: [
+    { id: 'late', subject: 'Mathematics', title: 'Late', due_date: '2026-12-13' },
+    { id: 'today', subject: 'Mathematics', title: 'Today', due_date: '2026-12-14' },
+    { id: 'no-date', subject: 'Mathematics', title: 'No date' },
+    { id: 'invalid', subject: 'Mathematics', title: 'Invalid', due_date: '2026-02-30' }
+  ], now: new Date(2026, 11, 14, 8) });
+  assert.equal(summary.overdueCount, 1);
+  assert.equal(summary.pending.find(a => a.id === 'today').daysUntil, 0);
+  assert.equal(summary.reminders.find(a => a.id === 'no-date').priority, 'normal');
+  assert.equal(summary.pending.find(a => a.id === 'invalid').daysUntil, null);
+});

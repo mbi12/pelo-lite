@@ -1,6 +1,8 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
+import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
+import { makeStudyBackup, readStudyBackup, saveStudyBackupFile } from './studyBackup.js';
 import { getAlertSettings, saveAlertSettings, createMessageTracker, unlockNotificationAudio, playNotificationSound, showBrowserMessageAlert, getPushDevice, enableClosedAppNotifications, disableClosedAppNotifications } from './notifications.js';
 import { renderEmblemSVG, renderSunriseGaugeSVG, ICONS } from './emblem.js';
 import {
@@ -9,6 +11,7 @@ import {
   saveVault,
   loadPersonal,
   savePersonal,
+  savePersonalChecked,
   getOverallConfidence,
   getWeakestSubject,
   loadOutbox,
@@ -80,7 +83,7 @@ const ui = {
   temporaryCredential: null,
   directorySearch: '',
   showAddSubjectModal: false,
-  accountPanels: { profile: false, notifications: false, security: null },
+  accountPanels: { profile: false, notifications: false, backup: false, security: null },
   joinDraft: null,
   accFormDraft: null,
 
@@ -2223,7 +2226,7 @@ function renderAndroidUpdates() {
 function buildMyAccountStage(user) {
   if (ui.accountPanelUserId !== user.id) {
     ui.accountPanelUserId = user.id;
-    ui.accountPanels = { profile: false, notifications: false, security: null };
+    ui.accountPanels = { profile: false, notifications: false, backup: false, security: null };
   }
   if (user.role === 'visitor') {
     return `
@@ -2315,13 +2318,23 @@ function buildMyAccountStage(user) {
     <details class="panel-card account-disclosure" data-account-panel="notifications" ${ui.accountPanels.notifications ? 'open' : ''}>
       <summary><span><strong>Notifications & sounds</strong><small>Choose how i-tutor alerts you</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
     <section class="form-stack account-panel-content" aria-label="Notification preferences">
-      <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds are available. Closed-app Android push is not configured yet; it requires Firebase setup.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
+      <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds work while the app is open. Closed-app Android message notifications are not configured yet. As an alternative, sign in on the website in a browser that supports notifications and enable alerts there.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
       <label><input type="checkbox" data-alert-setting="enabled" ${getAlertSettings(user.id).enabled ? 'checked' : ''} /> New-message alerts</label>
       <label><input type="checkbox" data-alert-setting="sound" ${getAlertSettings(user.id).sound ? 'checked' : ''} /> Message sounds</label>
       <label><input type="checkbox" ${isNativeApp() ? 'disabled' : ''} data-alert-setting="browser" ${getAlertSettings(user.id).browser && getPushDevice()?.userId === user.id ? 'checked' : ''} /> Notify me when the app is closed (permission required)</label>
       <button class="outline-btn" type="button" id="test-notification-sound">Test sound</button>
       <p class="row-sub">Lock-screen alerts hide message text. Your phone controls notification sounds; Silent Mode, Do Not Disturb, and browser restrictions still apply.</p>
     </section>
+    </details>
+
+    <details class="panel-card account-disclosure" data-account-panel="backup" ${ui.accountPanels.backup ? 'open' : ''}>
+      <summary><span><strong>Study backup</strong><small>Save or restore this account’s study notes and drafts</small></span><span class="account-chevron" aria-hidden="true">⌄</span></summary>
+      <section class="form-stack account-panel-content">
+        <p class="row-sub">Save your private study notes, drafts and checklist to a file. This file is not encrypted: keep it somewhere private.</p>
+        <p class="row-sub">Cloud records, messages, attachments and unsynced changes are not included. Sync those separately; this is not a full app backup.</p>
+        <button class="outline-btn" type="button" data-study-backup-save>Save study backup</button>
+        <label class="outline-btn upload-picker-label">Restore study backup<input type="file" id="study-backup-restore" accept="application/json,.json" hidden /></label>
+      </section>
     </details>
 
     <details class="panel-card account-disclosure" data-account-panel="security" ${(ui.accountPanels.security ?? user.must_change_password) ? 'open' : ''}>
@@ -2350,6 +2363,29 @@ function buildMyAccountStage(user) {
 /* ==========================================================================
    5. OVERVIEW HUB (CALM, BREATHABLE, ZERO REDUNDANT BUTTONS)
    ========================================================================== */
+
+function renderHomeworkReminderCard(student, assignments, submissions) {
+  if (!student) return '';
+  const summary = buildProgressSummary({ student, assignments, submissions });
+  const reminders = summary.reminders.filter(item => item.kind === 'homework').slice(0, 3);
+  return `<section class="panel-card">
+    <div class="panel-head"><h2 class="panel-title">Homework reminders</h2><button type="button" class="text-link-btn" data-nav="progress">See all →</button></div>
+    ${reminders.length ? reminders.map(item => `<button type="button" class="list-row clickable-list-row" data-jump-assign="${esc(item.id)}"><span class="list-row-col"><strong class="row-title">${esc(item.title)}</strong><span class="row-sub">${esc(item.subject)} · ${esc(item.detail)}</span></span><span class="pill-badge">Open →</span></button>`).join('') : '<p class="row-sub">No outstanding homework in this view.</p>'}
+    <p class="row-sub">For phone calendar alerts, open Progress & Reminders and tap Add Reminders.</p>
+  </section>`;
+}
+
+function renderMarkingQueue(assignments, submissions) {
+  const queue = buildMarkingQueue(assignments, submissions);
+  const homework = upcomingTeacherHomework(assignments);
+  return `<section class="panel-card">
+    <div class="panel-head"><h2 class="panel-title">Teacher dashboard · To mark</h2><span class="pill-badge">${queue.length}</span></div>
+    ${queue.length ? queue.slice(0, 6).map(({ assignment, submission }) => `<button type="button" class="list-row clickable-list-row" data-jump-assign="${esc(assignment.id)}"><span class="list-row-col"><strong class="row-title">${esc(submission.student_name || 'Student')} · ${esc(assignment.title)}</strong><span class="row-sub">${esc(assignment.subject || 'General')} · Awaiting marking</span></span><span class="pill-badge">Mark →</span></button>`).join('') : '<p class="row-sub">No submissions are waiting for marking.</p>'}
+    ${queue.length > 6 ? '<button type="button" class="text-link-btn" data-nav="assignments">See all submissions →</button>' : ''}
+    <div class="panel-head"><h3 class="panel-title">Homework by due date</h3><button type="button" class="text-link-btn" data-nav="assignments">See all →</button></div>
+    ${homework.length ? homework.slice(0, 3).map(assignment => `<button type="button" class="list-row clickable-list-row" data-jump-assign="${esc(assignment.id)}"><span class="list-row-col"><strong class="row-title">${esc(assignment.title)}</strong><span class="row-sub">${esc(assignment.subject || 'General')} · Due ${esc(assignment.due_date)}</span></span><span class="pill-badge">Open →</span></button>`).join('') : '<p class="row-sub">No dated homework to show.</p>'}
+  </section>`;
+}
 
 function buildOverviewStage(user) {
   if (user.role === 'visitor') {
@@ -2506,6 +2542,7 @@ function buildOverviewStage(user) {
           .join('')}
       </section>
 
+      ${renderHomeworkReminderCard(child, visibleAssignments, childSubs)}
       <div class="two-col-grid">
         <section class="panel-card">
           <div class="panel-head">
@@ -2641,6 +2678,8 @@ function buildOverviewStage(user) {
         .join('')}
     </section>
 
+    ${user.role === 'student' ? renderHomeworkReminderCard(user, visibleAssignments, mySubs) : ''}
+    ${isStaff(user) ? renderMarkingQueue(visibleAssignments, vaultState.submissions || []) : ''}
     <div class="two-col-grid">
       <section class="panel-card">
         <div class="panel-head">
@@ -5574,7 +5613,7 @@ function renderApp(opts = {}) {
       ]
     : [
         { id: 'tuition', label: 'Flyers & Prices', icon: ICONS.tuition, badge: '' },
-        { id: 'overview', label: 'Overview Hub', icon: ICONS.home, badge: '' },
+        { id: 'overview', label: isStaff(user) ? 'Teacher Dashboard' : 'Overview Hub', icon: ICONS.home, badge: '' },
         ...(user.role !== 'visitor'
           ? [{ id: 'progress', label: 'Progress & Reminders', icon: ICONS.progress, badge: '' }]
           : []),
@@ -5888,7 +5927,7 @@ function renderApp(opts = {}) {
           </div>
           <div class="mini-btn-row">
             <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
-            <button class="rail-mini-btn" data-action-export="1">⬇ Backup</button>
+            <button class="rail-mini-btn" data-study-backup-save>⬇ Study backup</button>
           </div>
           <div class="mini-btn-row">
             <button class="rail-mini-btn" data-action-replay="1">↻ 10s Intro</button>
@@ -6435,6 +6474,7 @@ function bindWorkspaceEvents(user) {
   document.querySelectorAll('[data-jump-assign]').forEach((el) => {
     el.addEventListener('click', () => {
       ui.view = 'assignments';
+      ui.searchQuery = '';
       ui.expandedAssignmentId = el.getAttribute('data-jump-assign');
       ui.mobileDrawerOpen = false;
       renderApp({ preserveScroll: false });
@@ -6657,19 +6697,36 @@ function bindWorkspaceEvents(user) {
     });
   });
 
-  document.querySelectorAll('[data-action-export]').forEach((exportBtn) => {
-    exportBtn.addEventListener('click', () => {
-      ui.mobileDrawerOpen = false;
-      const payload = JSON.stringify({ vault: vaultState, personal: personalState }, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'i-tutor-offline-vault.json';
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Offline backup downloaded!');
+  document.querySelectorAll('[data-study-backup-save]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const active = getActiveUser();
+      if (!active || active.role === 'visitor' || !hasSecureSession()) { showToast('Sign in to save a study backup.'); return; }
+      if (!window.confirm('This unencrypted file contains your private study notes and drafts. It does not include messages, attachments, cloud records or unsynced changes. Save it somewhere private?')) return;
+      try {
+        const text = makeStudyBackup(active.id, personalState);
+        const result = await saveStudyBackupFile(text, isNativeApp());
+        if (result.saved) showToast('Study backup saved to your chosen file.');
+        else if (result.started) showToast('Save the study backup file somewhere private.');
+        else showToast('Study backup was not saved.');
+      } catch (error) { showToast(error.message || 'Could not save your study backup.'); }
     });
+  });
+  document.getElementById('study-backup-restore')?.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const active = getActiveUser();
+    try {
+      if (!active || active.role === 'visitor' || !hasSecureSession()) throw new Error('Sign in before restoring a study backup.');
+      if (file.size > 2 * 1024 * 1024) throw new Error('Study backup exceeds 2 MB.');
+      const personal = readStudyBackup(await file.text(), active.id);
+      if (getActiveUser()?.id !== active.id || !hasSecureSession()) throw new Error('Account changed. Sign in again before restoring.');
+      if (!window.confirm('Replace your current local study notes, drafts and checklist with this backup? Messages, attachments and unsynced changes will not be changed.')) return;
+      savePersonalChecked(personal);
+      personalState = personal;
+      renderApp({ preserveScroll: true });
+      showToast('Study data restored on this device.');
+    } catch (error) { showToast(error.message || 'Could not restore this study backup.'); }
   });
 
   // --- PROFILE ICON / AVATAR PICKER EVENTS (SELF & ADMIN) ---

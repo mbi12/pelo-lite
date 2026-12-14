@@ -62,7 +62,7 @@ Key alias is `itutor`, key password equals the store password. Back up the passw
 
 Just deploy — no reinstall at all. The service worker serves the new version automatically:
 - `index.html` and `sw.js` are sent `no-cache`, so the browser picks up a deploy immediately.
-- The asset query strings (`?v=44`) and the SW cache name (`itutor-standalone-v44`) are bumped together on release, so stale CSS/JS is never served from cache.
+- The asset query strings (`?v=45`) and the SW cache name (`itutor-standalone-v45`) are bumped together on release, so stale CSS/JS is never served from cache.
 - Local data lives in the browser and is unaffected by a deploy.
 
 ### Side-by-side test build (optional)
@@ -114,3 +114,9 @@ A production release needs your confirmed application ID, versioning, a stable u
 The installed app must first contain the Android updater (install that bootstrap APK manually once). Users then open **My Account → App updates → Check for updates**, and tap **Download and install update**. The APK is downloaded by i-tutor itself, not as a ZIP. The account page shows download progress (a percentage when the server reports the size, otherwise downloaded megabytes) and then a verification status. Android may first ask the user to permit i-tutor to install apps; after returning, tap the install button again. Android always asks for installation confirmation. Do not uninstall the old app: Android verifies that the signing certificate matches and updates in place.
 
 To release a version to **everyone**, open **Actions → Android APK → Run workflow**, choose the intended branch and select **publish**. The workflow runs tests, signs an APK with the stable key, and creates a **public GitHub release** named `itutor-android-v<run number>` with asset `i-tutor.apk`. Ordinary push builds and manual runs without publish are test builds and do not become public updates. Make sure the chosen branch contains the exact code you intend to release. An internet connection is needed to check and download updates. GitHub's public API may rate-limit requests; users can retry later. The signing password and key must remain backed up; replacing the key prevents existing installations from updating.
+
+### Study backups, reminders and teacher dashboard
+
+Signed-in users can open **My Account → Study backup** to save or restore their local study notes, homework drafts, checklist, confidence and exam reminders. Android opens the system file picker for saving. The file is **not encrypted**; keep it private. It deliberately excludes passwords, sessions, cloud records, messages, queued changes and cached attachments. It is not a complete device backup. Restore only accepts the same account ID, asks before replacing local study data, and never writes server records or the sync queue. Sync pending work separately before switching devices.
+
+Students and linked parents see upcoming and overdue homework in their overview; **Progress & Reminders → Add Reminders** exports calendar events, which must be imported and depend on the phone's calendar app for alerts. Teachers and staff can open **Teacher Dashboard** to find visible ungraded submissions. No closed-app Android message push is enabled by these changes: native remote push still requires a configured service (and Huawei devices without Google services need a compatible alternative). Browser push remains separately available where supported.

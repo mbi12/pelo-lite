@@ -413,6 +413,12 @@ export function savePersonal(personal) {
   }
 }
 
+// Used by explicit restore: unlike savePersonal, report quota/storage failures.
+export function savePersonalChecked(personal) {
+  const serialized = JSON.stringify(personal);
+  localStorage.setItem(PERSONAL_KEY, serialized);
+}
+
 export function getOverallConfidence(personal) {
   const vals = Object.values(personal.subjectConfidence || {});
   if (!vals.length) return 78;

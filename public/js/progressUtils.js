@@ -4,12 +4,14 @@ const normalize = (value) => String(value || '').trim().toLowerCase();
 function parseDueDate(value) {
   const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const date = new Date(year, month - 1, day, 23, 59, 59, 999);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 
 function daysBetween(from, to) {
-  return Math.ceil((to.getTime() - from.getTime()) / 86400000);
+  const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return dayNumber(to) - dayNumber(from);
 }
 
 function isVisibleAssignment(student, assignment) {
@@ -120,7 +122,7 @@ export function buildProgressSummary({ student, assignments = [], submissions = 
   const reminders = pending.slice(0, 6).map((item) => ({
     id: item.id,
     kind: 'homework',
-    priority: item.overdue || item.daysUntil <= 1 ? 'high' : 'normal',
+    priority: item.overdue || (item.daysUntil !== null && item.daysUntil <= 1) ? 'high' : 'normal',
     title: item.title,
     detail: item.overdue ? `${Math.abs(item.daysUntil)} day${Math.abs(item.daysUntil) === 1 ? '' : 's'} overdue` : item.daysUntil === null ? 'Due date not recorded' : item.daysUntil === 0 ? 'Due today' : `Due in ${item.daysUntil} days`,
     date: item.due_date,
@@ -194,7 +196,7 @@ export function buildHomeworkCalendar(summary) {
   if (!summary) return '';
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const events = summary.pending.filter((item) => parseDueDate(item.due_date)).map((item) => {
-    const date = String(item.due_date).replace(/-/g, '');
+    const date = String(item.due_date).slice(0, 10).replace(/-/g, '');
     return [
       'BEGIN:VEVENT',
       `UID:${icsEscape(item.id)}@i-tutor`,
