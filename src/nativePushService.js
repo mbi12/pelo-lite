@@ -22,6 +22,22 @@ export function classifyGoogleAuthError(err) {
   return `google_auth_${service}_${safeStatus}_${allowed.includes(normalized) ? normalized : 'other'}`;
 }
 
+export function nativePushFederation(env) {
+  const project = env.FCM_PROJECT_ID || '';
+  const number = env.FCM_PROJECT_NUMBER || '';
+  const email = env.FCM_SERVICE_ACCOUNT_EMAIL || '';
+  const pool = env.FCM_IDENTITY_POOL_ID || '';
+  const provider = env.FCM_IDENTITY_PROVIDER_ID || '';
+  if (!/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(project) || !/^[0-9]{6,20}$/.test(number) ||
+      !/^[a-z0-9-]{6,30}@[a-z][a-z0-9-]{4,61}[a-z0-9]\.iam\.gserviceaccount\.com$/.test(email) ||
+      !email.endsWith(`@${project}.iam.gserviceaccount.com`) ||
+      !/^[a-z0-9-]{4,32}$/.test(pool) || !/^[a-z0-9-]{4,32}$/.test(provider)) return null;
+  // The STS request requires the provider's full resource name (//...),
+  // while the incoming OIDC JWT must use the HTTPS audience URL.
+  const audience = `//iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
+  return { project, email, audience, tokenAudience: `https:${audience}` };
+}
+
 // Only server-side service account credentials belong here; never ship them in an APK.
 export function createNativePushService({ db, env = process.env, send: injectedSend }) {
   function credentials() {
@@ -33,21 +49,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       return value;
     } catch { return null; }
   }
-  function federation() {
-    const project = env.FCM_PROJECT_ID || '';
-    const number = env.FCM_PROJECT_NUMBER || '';
-    const email = env.FCM_SERVICE_ACCOUNT_EMAIL || '';
-    const pool = env.FCM_IDENTITY_POOL_ID || '';
-    const provider = env.FCM_IDENTITY_PROVIDER_ID || '';
-    if (!/^[a-z][a-z0-9-]{4,61}[a-z0-9]$/.test(project) || !/^[0-9]{6,20}$/.test(number) ||
-        !/^[a-z0-9-]{6,30}@[a-z][a-z0-9-]{4,61}[a-z0-9]\.iam\.gserviceaccount\.com$/.test(email) ||
-        !email.endsWith(`@${project}.iam.gserviceaccount.com`) ||
-        !/^[a-z0-9-]{4,32}$/.test(pool) || !/^[a-z0-9-]{4,32}$/.test(provider)) return null;
-    // The STS request requires the provider's full resource name (//...),
-    // while the incoming OIDC JWT must use the HTTPS audience URL.
-    const audience = `//iam.googleapis.com/projects/${number}/locations/global/workloadIdentityPools/${pool}/providers/${provider}`;
-    return { project, email, audience, tokenAudience: `https:${audience}` };
-  }
+  const federation = () => nativePushFederation(env);
   const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   // Temporary, privacy-preserving delivery diagnostics for the ongoing phone test.
   // This records stages only, never tokens, account IDs, messages or provider errors.

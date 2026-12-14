@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePushService } from '../src/nativePushService.js';
+import { createNativePushService, nativePushFederation } from '../src/nativePushService.js';
 import { hash } from '../src/pushService.js';
 
 const token = 'some_FCM_registration_token_0123456789';
@@ -151,6 +151,9 @@ test('keyless FCM configuration accepts only valid workload identity settings', 
     FCM_IDENTITY_POOL_ID: 'vercel-pool', FCM_IDENTITY_PROVIDER_ID: 'vercel-provider'
   };
   assert.equal(createNativePushService({ db() {}, env: keyless }).configured(), true);
+  const fed = nativePushFederation(keyless);
+  assert.equal(fed.audience, '//iam.googleapis.com/projects/123456789012/locations/global/workloadIdentityPools/vercel-pool/providers/vercel-provider');
+  assert.equal(fed.tokenAudience, `https:${fed.audience}`);
   for (const patch of [{ FCM_PROJECT_NUMBER: 'not-a-number' }, { FCM_IDENTITY_POOL_ID: '../../bad' },
     { FCM_SERVICE_ACCOUNT_EMAIL: 'fake@example.com' }, { FCM_PROJECT_ID: 'evil/invalid' }]) {
     assert.equal(createNativePushService({ db() {}, env: { ...keyless, ...patch } }).configured(), false);
