@@ -1,4 +1,5 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
+import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { getAlertSettings, saveAlertSettings, createMessageTracker, unlockNotificationAudio, playNotificationSound, showBrowserMessageAlert, getPushDevice, enableClosedAppNotifications, disableClosedAppNotifications } from './notifications.js';
 import { renderEmblemSVG, renderSunriseGaugeSVG, ICONS } from './emblem.js';
 import {
@@ -2181,6 +2182,16 @@ function buildAdmissionsStage(user) {
    4. MY ACCOUNT SETTINGS VIEW
    ========================================================================== */
 
+function renderAndroidUpdates() {
+  if (!isNativeApp()) return '';
+  return `<section class="panel-card form-stack" aria-label="App updates">
+    <h2 class="panel-title">App updates</h2>
+    <p class="row-sub" id="app-update-status" aria-live="polite">Check for a newer version of i-tutor.</p>
+    <button class="outline-btn" type="button" id="check-app-update">Check for updates</button>
+    <button class="dark-cta-btn" type="button" id="install-app-update" hidden>Download and install update</button>
+  </section>`;
+}
+
 function buildMyAccountStage(user) {
   if (user.role === 'visitor') {
     return `
@@ -2192,6 +2203,7 @@ function buildMyAccountStage(user) {
           <button class="outline-btn" id="btn-go-signin-portal">Sign In</button>
         </div>
       </section>
+      ${renderAndroidUpdates()}
     `;
   }
 
@@ -2204,6 +2216,7 @@ function buildMyAccountStage(user) {
       <button class="outline-btn" id="btn-signout-main">${ICONS.logout} Switch Account</button>
     </div>
 
+    ${renderAndroidUpdates()}
     <section class="panel-card form-stack" aria-label="Notification preferences">
       <h2 class="panel-title">Notifications & Sounds</h2>
       <p class="row-sub">${isNativeApp() ? 'In-app alerts and sounds are available. Closed-app Android push is not configured yet; it requires Firebase setup.' : 'Get message alerts even when i-tutor is closed. On iPhone/iPad (iOS 16.4+), add i-tutor to your Home Screen and open it there first.'}</p>
@@ -6202,6 +6215,36 @@ function startAttendanceCameraForView(user) {
 }
 
 function bindWorkspaceEvents(user) {
+  let availableUpdateVersion = null;
+  const updateStatus = document.getElementById('app-update-status');
+  const updateCheck = document.getElementById('check-app-update');
+  const updateInstall = document.getElementById('install-app-update');
+  updateCheck?.addEventListener('click', async () => {
+    updateCheck.disabled = true;
+    updateInstall.hidden = true;
+    updateStatus.textContent = 'Checking for updates…';
+    try {
+      const result = await checkForAndroidUpdate();
+      availableUpdateVersion = result.available ? result.versionCode : null;
+      updateStatus.textContent = result.available
+        ? `A new version is available (version ${result.versionCode}). Your current data will stay on your device.`
+        : `You have the latest published version (${result.versionName}).`;
+      updateInstall.hidden = !result.available;
+    } catch (error) { updateStatus.textContent = error.message || 'Could not check for updates.'; }
+    finally { updateCheck.disabled = false; }
+  });
+  updateInstall?.addEventListener('click', async () => {
+    if (!availableUpdateVersion) return;
+    updateInstall.disabled = true;
+    updateStatus.textContent = 'Preparing your update…';
+    try {
+      const result = await installAndroidUpdate(availableUpdateVersion);
+      updateStatus.textContent = result.permissionRequired
+        ? 'Allow i-tutor to install apps in Android settings, then return here and tap Download and install update again.'
+        : 'Confirm the update in the Android installer. Do not uninstall i-tutor.';
+    } catch (error) { updateStatus.textContent = error.message || 'Could not install the update.'; }
+    finally { updateInstall.disabled = false; }
+  });
   document.getElementById('progress-student-select')?.addEventListener('change', (event) => {
     ui.progressStudentId = event.target.value;
     renderApp({ preserveScroll: true });

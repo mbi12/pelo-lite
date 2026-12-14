@@ -11,6 +11,12 @@ on:
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish this build as a public in-app update (everyone can download it)'
+        type: boolean
+        default: false
+        required: true
 
 permissions:
   contents: read
@@ -93,3 +99,30 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+  publish:
+    name: Publish public Android update
+    needs: android
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested APK
+        uses: actions/download-artifact@v4
+        with:
+          name: itutor-android-debug-${{ github.run_number }}
+      - name: Create public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_VERSION: ${{ github.run_number }}
+          SOURCE_COMMIT: ${{ github.sha }}
+        run: |
+          # Publishing is explicitly selected, not automatic on every build.
+          mv app-debug.apk i-tutor.apk
+          gh release create "itutor-android-v${RUN_VERSION}" i-tutor.apk \
+            --target "$SOURCE_COMMIT" \
+            --title "i-tutor Android update ${RUN_VERSION}" \
+            --notes "Public Android update ${RUN_VERSION}. Install over your existing i-tutor app to keep your data." \
+            --latest
+          echo "Published public Android update ${RUN_VERSION}." >> "$GITHUB_STEP_SUMMARY"
