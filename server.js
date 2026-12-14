@@ -2,6 +2,7 @@ import express from 'express';
 import { createPushService } from './src/pushService.js';
 import { createAttendanceService } from './src/attendanceService.js';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   sbFetch,
@@ -316,10 +317,29 @@ export function createApp() {
       const bearerToken = readBearerToken(req);
       const actor = await authenticateRequest(req);
       if (bearerToken && !actor) throw authError(401, 'Your secure session expired. Please sign in again.');
-      if (actor && req.query.heartbeat === '1') await touchUserPresence(actor.id, { force: false });
+      const heartbeat = req.query.heartbeat === '1';
+      if (actor && heartbeat) await touchUserPresence(actor.id, { force: false });
       const snapshot = await getFullSnapshot();
+      const filtered = filterSnapshotForActor(snapshot, actor);
+      // Conditional GET: the poll runs every 1.5s in chat, so let an unchanged
+      // snapshot answer with 304 Not Modified instead of re-sending the payload.
+      // Heartbeat ticks stay unconditional because they update presence.
+      if (!heartbeat) {
+        // syncedAt changes on every read; keep it out of the hash so an
+        // unchanged snapshot produces a stable ETag.
+        const { syncedAt: _syncedAt, ...hashable } = filtered;
+        const etag = `W/"${createHash('sha1').update(JSON.stringify(hashable)).digest('base64url')}"`;
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('ETag', etag);
+        if (req.headers['if-none-match'] === etag) {
+          res.status(304).end();
+          return;
+        }
+        res.json(filtered);
+        return;
+      }
       res.setHeader('Cache-Control', 'no-store');
-      res.json(filterSnapshotForActor(snapshot, actor));
+      res.json(filtered);
     } catch (err) {
       sendError(res, err, 'Sync fetch failed', 503);
     }
@@ -345,7 +365,23 @@ export function createApp() {
   });
 
   const publicDir = path.join(__dirname, 'public');
-  app.use(express.static(publicDir, { extensions: ['html'] }));
+  app.use(express.static(publicDir, {
+    extensions: ['html'],
+    setHeaders(res, filePath) {
+      const name = path.basename(filePath);
+      const isHtml = name.endsWith('.html');
+      const isServiceWorker = name === 'sw.js';
+      if (isServiceWorker || isHtml) {
+        // The shell and the service worker must always revalidate so a new
+        // deploy reaches clients promptly.
+        res.setHeader('Cache-Control', 'no-cache');
+        return;
+      }
+      // CSS/JS ship with a ?v=N query string that is bumped on release; images
+      // and vendor files are effectively immutable, so cache them for a year.
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  }));
 
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();

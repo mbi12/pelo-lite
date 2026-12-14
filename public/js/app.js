@@ -730,9 +730,19 @@ function isOfflineActive() {
 function applyTheme() {
   if (sessionState.theme === 'night') {
     document.documentElement.setAttribute('data-theme', 'night');
+  } else if (sessionState.theme === 'light') {
+    document.documentElement.setAttribute('data-theme', 'light');
   } else {
+    // 'system' (or unset): the CSS follows prefers-color-scheme until the user
+    // picks Night or Light explicitly.
     document.documentElement.removeAttribute('data-theme');
   }
+}
+
+function isNightActive() {
+  if (sessionState.theme === 'night') return true;
+  if (sessionState.theme === 'light') return false;
+  return Boolean(globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
 }
 
 function renderToastOnly() {
@@ -5623,7 +5633,7 @@ function renderApp(opts = {}) {
               </div>
             </div>
             <div class="mini-btn-row">
-              <button class="rail-mini-btn" data-action-night="1">${sessionState.theme === 'night' ? '☀ Light' : '☾ Night'}</button>
+              <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
               <button class="rail-mini-btn" data-action-signout="1">${user.role === 'visitor' ? 'Sign In' : 'Switch'}</button>
             </div>
           </div>
@@ -5828,7 +5838,7 @@ function renderApp(opts = {}) {
             <button class="rail-mini-btn" data-action-toggle-offline="1">${offline ? 'Go Online' : 'Test Offline'}</button>
           </div>
           <div class="mini-btn-row">
-            <button class="rail-mini-btn" data-action-night="1">${sessionState.theme === 'night' ? '☀ Light' : '☾ Night'}</button>
+            <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
             <button class="rail-mini-btn" data-action-export="1">⬇ Backup</button>
           </div>
           <div class="mini-btn-row">
@@ -6579,7 +6589,7 @@ function bindWorkspaceEvents(user) {
 
   document.querySelectorAll('[data-action-night]').forEach((nightBtn) => {
     nightBtn.addEventListener('click', () => {
-      sessionState.theme = sessionState.theme === 'night' ? 'light' : 'night';
+      sessionState.theme = isNightActive() ? 'light' : 'night';
       saveSession(sessionState);
       renderApp({ preserveScroll: true });
     });

@@ -5283,3 +5283,80 @@ button:disabled { cursor: wait; opacity: 0.58; }
   .attendance-decision-actions > button { flex: 1; }
   .attendance-camera-preview { min-height: 220px; }
 }
+
+/* ==========================================================================
+   ACCESSIBILITY: visible keyboard focus ring on every interactive control
+   ========================================================================== */
+
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ==========================================================================
+   RESPONSIVE: phone held sideways — the viewport is wide but short
+   ========================================================================== */
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage-topbar {
+    padding: 0.4rem 1rem;
+    min-height: 46px;
+  }
+  .main-stage {
+    padding-bottom: 3.4rem;
+  }
+  .mobile-tabbar {
+    padding: 0.22rem 0.25rem calc(0.22rem + env(safe-area-inset-bottom));
+  }
+  .mobile-tabbar .mob-tab-btn {
+    padding: 0.14rem 0.1rem;
+    font-size: 0.6rem;
+  }
+  .splash-centerpiece {
+    transform: scale(0.86);
+  }
+  .sidebar-rail,
+  .context-rail {
+    overflow-y: auto;
+  }
+}
+
+/* ==========================================================================
+   RESPONSIVE: tablet landscape — let the rails shrink with the viewport
+   ========================================================================== */
+
+@media (min-width: 921px) and (max-width: 1220px) {
+  .workspace-shell {
+    grid-template-columns: clamp(196px, 22vw, 248px) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1221px) {
+  .workspace-shell {
+    grid-template-columns: clamp(220px, 18vw, 262px) minmax(0, 1fr) clamp(244px, 20vw, 296px);
+  }
+}
+
+/* ==========================================================================
+   THEME: follow the operating system until the user picks night/light
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='night']) {
+    --bg-cream: #141513;
+    --bg-cream-light: #1B1D1A;
+    --bg-cream-deep: #0F100E;
+    --surface-ivory: #1E201D;
+    --surface-recessed: #272A26;
+    --surface-hover: #30332E;
+    --sidebar-bg: #10110F;
+    --sidebar-card: #1A1C19;
+    --charcoal: #F6F1E7;
+    --charcoal-soft: #D6CFC2;
+    --charcoal-muted: #9B968B;
+    --border-warm: rgba(246, 241, 231, 0.09);
+    --border-strong: rgba(246, 241, 231, 0.18);
+    --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.36);
+  }
+}

@@ -21,6 +21,7 @@ npm start
 - Sign-out revokes the browser subscription first, even offline. Switching accounts requires opting in again. Turning off alerts also removes the device subscription. Expired provider endpoints are removed automatically on 404/410 responses.
 - Push targets active, eligible room recipients, never the sender. Atomic server-side claims prevent duplicate alerts when the offline send queue retries. Push-provider errors do not undo a saved chat message. Delivery is best effort: temporary provider failures release the claim for a future resend, but there is no scheduled retry worker, delivery receipt, or exactly-once guarantee.
 - While visible, chats poll every 1.5 seconds, other views every 5 seconds, plus network time. Hidden tabs may poll every 15 seconds when allowed. Push itself does not need these timers.
+- Polls are conditional: the client sends `If-None-Match` with the last snapshot ETag and an unchanged snapshot answers `304 Not Modified`, so idle polling costs no payload. Heartbeat (`?heartbeat=1`) and write (`POST /api/sync`) requests stay unconditional.
 
 ### Push server configuration
 1. Apply `supabase/migrations/20261126_web_push.sql` to the app's Supabase project. Both tables have RLS enabled and no browser access; only the server service role can read/write subscriptions and delivery claims.
@@ -56,6 +57,13 @@ The **Progress & Reminders** centre combines graded assignment marks, attendance
 - Linked parents see pending, confirmed or rejected state through the same authenticated attendance API. Confirmed check-ins are also mirrored into the established attendance collection for progress reporting. Scan, rotation, confirmation, rejection and closure events remain in a security audit trail.
 - Apply the three `supabase/migrations/2026121406*_qr_attendance*.sql` migrations before deploying. The QR tables use RLS and grant no browser access; the service role has only the minimum reads/inserts and can append but cannot rewrite/delete audit events. The server uses `ATTENDANCE_QR_SECRET` when configured, or the existing `SUPABASE_SERVICE_ROLE_KEY` as a server-only signing fallback. Never put either secret in browser or Android assets.
 - QR check-in requires a live connection so the database can reject expired/replayed codes atomically. Learners can use the rear camera, choose a current QR photo, or paste output from another scanner. The Android manifest includes optional camera permission; devices without a camera can use the fallback.
+
+## Appearance, accessibility & caching
+
+- **Theme**: the app follows the device's light/dark preference (`prefers-color-scheme`) until the user taps **Night** or **Light**, which pins an explicit choice. The choice is stored per session; clearing it returns to the system preference.
+- **Keyboard focus**: every interactive control shows a visible gold focus ring on `:focus-visible`.
+- **Landscape phones**: a short-viewport landscape rule compacts the top bar, tab bar and splash so rotating a phone keeps the layout usable. Tablet/desktop rails use `clamp()` so they shrink with the viewport instead of overflowing.
+- **Caching**: CSS/JS/images/vendor files are served `Cache-Control: public, max-age=31536000, immutable`; `index.html` and `sw.js` are served `no-cache` so a deploy reaches clients. Asset query strings (`?v=39`) and the service-worker cache name are bumped together on release.
 
 ## Android app
 

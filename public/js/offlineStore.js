@@ -364,6 +364,8 @@ export function saveVault(vault) {
 }
 
 export async function clearPrivateWorkspace(vault = loadVault(), { preserveOutbox = false } = {}) {
+  lastSyncEtag = '';
+  lastSyncEtagUid = null;
   const seed = createDefaultSnapshot();
   const publicVault = {
     profiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
@@ -476,7 +478,7 @@ export function loadSession() {
     if (!raw) {
       return {
         currentUserId: null,
-        theme: 'light',
+        theme: 'system',
         simulateOffline: false
       };
     }
@@ -484,7 +486,7 @@ export function loadSession() {
   } catch {
     return {
       currentUserId: null,
-      theme: 'light',
+      theme: 'system',
       simulateOffline: false
     };
   }
@@ -769,6 +771,8 @@ async function flushQueuedBlobsInOutbox(outbox) {
 let activeSyncPromise = null;
 let lastPresenceHeartbeatAt = 0;
 let lastPresenceHeartbeatUid = null;
+let lastSyncEtag = '';
+let lastSyncEtagUid = null;
 
 export async function reportPresenceOffline(userId) {
   const cleanId = String(userId || '').trim();
@@ -834,7 +838,13 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
         lastPresenceHeartbeatUid = activeUid;
       }
       const syncUrl = shouldSendHeartbeat ? '/api/sync?heartbeat=1' : '/api/sync';
-      res = await apiFetch(syncUrl, { method: 'GET', cache: 'no-store', signal: controller.signal });
+      const useEtag = !shouldSendHeartbeat && lastSyncEtag && lastSyncEtagUid === activeUid;
+      res = await apiFetch(syncUrl, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: useEtag ? { 'If-None-Match': lastSyncEtag } : undefined,
+        signal: controller.signal
+      });
     }
 
     if (res.status === 401) {
@@ -851,8 +861,21 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
       saveOutbox(remaining);
       return { status: 'forbidden', vault: loadVault(), pendingCount: remaining.length };
     }
+    if (res.status === 304) {
+      // Nothing changed on the server since the last poll. Keep the local vault
+      // as-is; the caller already holds the same data.
+      return { status: 'synced', vault: loadVault(), pendingCount: loadOutbox().length, unchanged: true };
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const remoteSnap = await res.json();
+    if (outboxBatch.length === 0) {
+      const etag = res.headers?.get?.('ETag') || '';
+      lastSyncEtag = etag;
+      lastSyncEtagUid = activeUid;
+    } else {
+      lastSyncEtag = '';
+      lastSyncEtagUid = null;
+    }
 
     let remainingOutbox = loadOutbox();
     if (outboxBatch.length > 0) {
