@@ -48,6 +48,15 @@ This remains the app's own email/password system backed by Supabase; it does not
 
 The **Progress & Reminders** centre combines graded assignment marks, attendance, outstanding homework and the next scheduled class. It provides subject averages, strongest/focus subject highlights, recent mark trends, an explainable recommended next step, a downloadable weekly report, and a free `.ics` calendar with one-day homework and two-hour class reminders. Parents see their linked child; teachers see students in their subjects; Admissions/Admin can select any active student.
 
+## Secure QR attendance
+
+- Open **Notices & Attendance → Attendance**. Staff can start either a **Normal school** session or an **i-tutor lesson** session; those record types remain distinct in Supabase and in the interface.
+- The host QR is HMAC-signed and rotates every 15 seconds. Only the current, unexpired database challenge is accepted. Learner identity comes from the signed-in server session, and a database uniqueness constraint rejects a second check-in for the same learner/session.
+- A successful learner scan is stored immediately as **pending**. It does not count as presence until authorised staff see the learner and tap **See learner · Confirm**. This physical check is what prevents a remotely shared live screenshot from becoming verified attendance; an image itself cannot be made impossible to photograph.
+- Linked parents see pending, confirmed or rejected state through the same authenticated attendance API. Confirmed check-ins are also mirrored into the established attendance collection for progress reporting. Scan, rotation, confirmation, rejection and closure events remain in a security audit trail.
+- Apply the three `supabase/migrations/2026121406*_qr_attendance*.sql` migrations before deploying. The QR tables use RLS and grant no browser access; the service role has only the minimum reads/inserts and can append but cannot rewrite/delete audit events. The server uses `ATTENDANCE_QR_SECRET` when configured, or the existing `SUPABASE_SERVICE_ROLE_KEY` as a server-only signing fallback. Never put either secret in browser or Android assets.
+- QR check-in requires a live connection so the database can reject expired/replayed codes atomically. Learners can use the rear camera, choose a current QR photo, or paste output from another scanner. The Android manifest includes optional camera permission; devices without a camera can use the fallback.
+
 ## Android app
 
 The native Android project is in `android/`, with bundled offline web assets and live HTTPS API sync. See **[Android build and installation guide](docs/ANDROID.md)** for APK downloads, local builds, device checks, and native-push/Play Store limitations.

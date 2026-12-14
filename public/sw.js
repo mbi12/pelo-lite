@@ -1,11 +1,12 @@
-const CACHE_NAME = 'itutor-standalone-v36';
+const CACHE_NAME = 'itutor-standalone-v37';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-  '/css/styles.css?v=36',
+  '/css/styles.css?v=37',
   '/css/styles.css',
-  '/js/app.js?v=36',
+  '/js/app.js?v=37',
   '/js/app.js',
+  '/js/attendanceClient.js',
   '/js/emblem.js',
   '/js/mediaViewer.js',
   '/js/offlineStore.js',
@@ -16,6 +17,7 @@ const OFFLINE_ASSETS = [
   '/js/defaultSeed.js',
   '/vendor/pdfjs/pdf.min.js',
   '/vendor/pdfjs/pdf.worker.min.js',
+  '/vendor/zxing/qr-reader.js',
   '/samples/trig-identities-worksheet.pdf',
   '/samples/newton-pulley-diagram.svg',
   '/assets/itutor-official-flyer.jpg?v=2',

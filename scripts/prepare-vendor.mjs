@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,7 +26,27 @@ if (fs.existsSync(stdFontsSrc)) {
   fs.cpSync(stdFontsSrc, path.join(vendorOut, 'standard_fonts'), { recursive: true });
 }
 
-// 2. Build a clean, valid 2-page PDF sample Homework Worksheet in public/samples/
+// 2. Bundle the QR reader locally. This keeps camera/photo scanning available in
+// the offline Android package without loading code from a third-party CDN.
+const zxingOut = path.join(rootDir, 'public', 'vendor', 'zxing');
+fs.mkdirSync(zxingOut, { recursive: true });
+buildSync({
+  stdin: {
+    contents: "export { BrowserQRCodeReader } from '@zxing/browser';",
+    resolveDir: rootDir,
+    sourcefile: 'itutor-zxing-entry.js',
+    loader: 'js'
+  },
+  outfile: path.join(zxingOut, 'qr-reader.js'),
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'chrome110',
+  minify: true,
+  sourcemap: false
+});
+
+// 3. Build a clean, valid 2-page PDF sample Homework Worksheet in public/samples/
 function buildTwoPagePdfBuffer() {
   const escPdf = (s) => String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 

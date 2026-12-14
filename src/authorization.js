@@ -125,6 +125,12 @@ export function authorizeActions(actor, actions, snapshot = {}) {
 
     if (STAFF_CONTENT_ACTIONS.has(type)) {
       if (!STAFF_ROLES.has(actor.role)) throw authError(403, 'This action is restricted to staff.');
+      if (['LOG_ATTENDANCE', 'UPSERT_ATTENDANCE', 'DELETE_ATTENDANCE'].includes(type)) {
+        const existing = (snapshot.attendance || []).find((item) => item.id === payload.id);
+        if (existing?.source === 'qr') {
+          throw authError(403, 'QR-verified attendance can only be changed through the physical-presence verifier.');
+        }
+      }
       if (actor.role === 'teacher') {
         const subject = actionSubject(type, payload, snapshot);
         const previousSubject = existingContentSubject(type, payload, snapshot);

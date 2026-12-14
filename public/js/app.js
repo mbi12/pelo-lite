@@ -28,6 +28,7 @@ import {
 import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer.js';
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
+import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.
@@ -122,6 +123,19 @@ const ui = {
   editingBroadcastId: null,
   showAttendanceCreator: false,
   editingAttendanceId: null,
+  qrAttendance: {
+    accountId: '',
+    status: null,
+    loading: false,
+    error: '',
+    activeSessionId: '',
+    challenge: null,
+    scannerOpen: false,
+    scannerBusy: false,
+    scanMessage: '',
+    scanError: '',
+    lastScan: null
+  },
 
   // Flyers, Tuition & Package editors
   feeCalcMonthly: 750,
@@ -179,6 +193,11 @@ if (typeof navigator !== 'undefined' && navigator.onLine !== false && sessionSta
 let timerHandle = null;
 let toastHandle = null;
 let lastAnimatedKey = '';
+let attendanceStatusTimer = null;
+let attendanceChallengeTimer = null;
+let attendanceCountdownTimer = null;
+let attendanceRequestPending = false;
+let attendanceChallengePending = false;
 
 function esc(str = '') {
   return String(str ?? '')
@@ -666,6 +685,9 @@ function renderAddSubjectModalHTML(user) {
 function getEditableSubjectsForUser(user) {
   if (canEditEverything(user)) return getAllKnownSubjects();
   if (user?.role === 'teacher') {
+    if ((user.subjects || []).some((subject) => String(subject).toLowerCase() === 'all subjects')) {
+      return getAllKnownSubjects();
+    }
     const mine = (user.subjects || []).filter((s) => s && s !== 'All Subjects');
     return mine.length ? mine : [SUBJECT_LIST[0]];
   }
@@ -4527,6 +4549,301 @@ function buildMessagesStage(user) {
    10. BROADCASTS & ATTENDANCE (CLEAN TOGGLES + QUIET ⋯ MENUS)
    ========================================================================== */
 
+function resetQrAttendanceState(accountId = '') {
+  stopAttendanceCamera();
+  Object.assign(ui.qrAttendance, {
+    accountId,
+    status: null,
+    loading: false,
+    error: '',
+    activeSessionId: '',
+    challenge: null,
+    scannerOpen: false,
+    scannerBusy: false,
+    scanMessage: '',
+    scanError: '',
+    lastScan: null
+  });
+}
+
+function qrAttendanceState(user) {
+  if (ui.qrAttendance.accountId !== user?.id) resetQrAttendanceState(user?.id || '');
+  return ui.qrAttendance;
+}
+
+function attendanceTypeLabel(type) {
+  return type === 'school' ? 'Normal school' : 'i-tutor lesson';
+}
+
+function attendanceStatusLabel(status) {
+  if (status === 'confirmed') return 'PRESENT · VERIFIED';
+  if (status === 'rejected') return 'NOT VERIFIED';
+  return 'SCAN SAVED · AWAITING STAFF';
+}
+
+function attendanceStatusClass(status) {
+  if (status === 'confirmed') return 'is-confirmed';
+  if (status === 'rejected') return 'is-rejected';
+  return 'is-pending';
+}
+
+function formatAttendanceTime(value) {
+  const parsed = Date.parse(value || '');
+  if (!Number.isFinite(parsed)) return '';
+  return new Date(parsed).toLocaleString([], {
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+  });
+}
+
+function flattenAttendanceCheckins(status) {
+  return (status?.sessions || [])
+    .flatMap((session) => (session.checkins || []).map((checkin) => ({ ...checkin, session })))
+    .sort((a, b) => Date.parse(b.scanned_at || 0) - Date.parse(a.scanned_at || 0));
+}
+
+function buildLearnerAttendancePanel(user, state) {
+  const scans = flattenAttendanceCheckins(state.status);
+  const latest = state.lastScan
+    ? { ...state.lastScan, session: state.lastScan.session || scans[0]?.session }
+    : scans[0];
+  return `
+    <section class="panel-card qr-attendance-panel learner-scan-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow-label">SECURE QR CHECK-IN</span>
+          <h2 class="panel-title">Scan while you are in the room</h2>
+        </div>
+        <span class="live-security-pill"><span></span> 15-second code</span>
+      </div>
+      <p class="row-sub qr-explainer">Sign in as yourself, then scan the QR on the staff screen. Your scan is written to the database immediately as <strong>pending</strong>. It counts as attendance only after staff see you and confirm your physical presence.</p>
+
+      ${state.scanMessage ? `<div class="attendance-feedback is-success" role="status">${esc(state.scanMessage)}</div>` : ''}
+      ${state.scanError ? `<div class="attendance-feedback is-error" role="alert">${esc(state.scanError)}</div>` : ''}
+
+      ${
+        state.scannerOpen
+          ? `<div class="attendance-camera-shell">
+              <video id="attendance-camera-preview" class="attendance-camera-preview" muted playsinline aria-label="QR camera preview"></video>
+              <div class="attendance-scan-frame" aria-hidden="true"></div>
+              <p id="attendance-camera-status" class="camera-helper">${state.scannerBusy ? 'Saving your scan…' : 'Point the square at the current attendance QR.'}</p>
+              <button type="button" class="outline-btn" id="close-attendance-camera">Close camera</button>
+            </div>`
+          : `<div class="attendance-scan-actions">
+              <button type="button" class="dark-cta-btn" id="open-attendance-camera">${ICONS.scan || '▣'} Open QR Camera</button>
+              <label class="outline-btn attendance-file-label" for="attendance-qr-photo">Choose QR Photo</label>
+              <input class="visually-hidden" id="attendance-qr-photo" type="file" accept="image/*" />
+            </div>
+            <details class="attendance-manual-fallback">
+              <summary>Camera unavailable? Paste scanner result</summary>
+              <form id="attendance-paste-form" class="attendance-paste-row">
+                <input class="field-input" name="qrValue" autocomplete="off" placeholder="itutor-attendance:ita1…" required />
+                <button class="outline-btn" type="submit">Check in</button>
+              </form>
+            </details>`
+      }
+
+      ${
+        latest
+          ? `<div class="attendance-current-state ${attendanceStatusClass(latest.status)}">
+              <div>
+                <span class="eyebrow-label">LATEST STATE</span>
+                <strong>${esc(attendanceStatusLabel(latest.status))}</strong>
+                <small>${esc(attendanceTypeLabel(latest.session?.attendance_type))} · ${esc(latest.session?.title || 'Attendance')} · ${esc(formatAttendanceTime(latest.scanned_at))}</small>
+              </div>
+              <span class="attendance-state-mark">${latest.status === 'confirmed' ? '✓' : latest.status === 'rejected' ? '×' : '…'}</span>
+            </div>`
+          : `<div class="attendance-empty-state">No QR check-in yet. Ask the staff member to display the live code.</div>`
+      }
+
+      ${
+        scans.length > 1
+          ? `<div class="attendance-history-mini">
+              ${scans.slice(1, 6).map((item) => `
+                <div class="attendance-history-row">
+                  <span><strong>${esc(item.session.title)}</strong><small>${esc(attendanceTypeLabel(item.session.attendance_type))} · ${esc(formatAttendanceTime(item.scanned_at))}</small></span>
+                  <span class="attendance-status-chip ${attendanceStatusClass(item.status)}">${esc(attendanceStatusLabel(item.status))}</span>
+                </div>`).join('')}
+            </div>`
+          : ''
+      }
+    </section>
+  `;
+}
+
+function buildParentAttendancePanel(user, state) {
+  const child = getParentLinkedChild(user);
+  const scans = flattenAttendanceCheckins(state.status);
+  const latest = scans[0];
+  return `
+    <section class="panel-card qr-attendance-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow-label">LIVE QR ATTENDANCE</span>
+          <h2 class="panel-title">${esc(child?.name || 'Linked learner')}</h2>
+        </div>
+        <span class="live-security-pill"><span></span> Live status</span>
+      </div>
+      ${
+        !child
+          ? `<div class="attendance-feedback is-error">Ask Admissions to link your learner before attendance can appear here.</div>`
+          : latest
+            ? `<div class="attendance-current-state ${attendanceStatusClass(latest.status)}">
+                <div>
+                  <span class="eyebrow-label">${esc(attendanceTypeLabel(latest.session.attendance_type))}</span>
+                  <strong>${esc(attendanceStatusLabel(latest.status))}</strong>
+                  <small>${esc(latest.session.title)} · ${esc(formatAttendanceTime(latest.scanned_at))}${latest.decided_by_name ? ` · checked by ${esc(latest.decided_by_name)}` : ''}</small>
+                </div>
+                <span class="attendance-state-mark">${latest.status === 'confirmed' ? '✓' : latest.status === 'rejected' ? '×' : '…'}</span>
+              </div>
+              <p class="row-sub qr-explainer">A pending scan is visible immediately but does <strong>not</strong> mean presence has been verified. “Present · Verified” appears only after staff confirm your learner in person.</p>
+              <div class="attendance-history-mini">
+                ${scans.slice(1, 7).map((item) => `
+                  <div class="attendance-history-row">
+                    <span><strong>${esc(item.session.title)}</strong><small>${esc(attendanceTypeLabel(item.session.attendance_type))} · ${esc(formatAttendanceTime(item.scanned_at))}</small></span>
+                    <span class="attendance-status-chip ${attendanceStatusClass(item.status)}">${esc(attendanceStatusLabel(item.status))}</span>
+                  </div>`).join('')}
+              </div>`
+            : `<div class="attendance-empty-state">No QR attendance scan has been saved for ${esc(child.name)} yet.</div>`
+      }
+    </section>
+  `;
+}
+
+function buildStaffAttendancePanel(user, state) {
+  const sessions = state.status?.sessions || [];
+  const ownOpen = sessions.filter((item) => item.status === 'open' && item.host_id === user.id);
+  let active = sessions.find((item) => item.id === state.activeSessionId && item.status === 'open');
+  if (!active) active = ownOpen[0] || null;
+  if (active && state.activeSessionId !== active.id) state.activeSessionId = active.id;
+  const challenge = state.challenge?.sessionId === active?.id ? state.challenge : null;
+  const activeCheckins = active?.checkins || [];
+  const pending = activeCheckins.filter((item) => item.status === 'pending');
+  const confirmed = activeCheckins.filter((item) => item.status === 'confirmed');
+
+  return `
+    <section class="panel-card qr-attendance-panel staff-host-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow-label">LIVE, ROTATING QR</span>
+          <h2 class="panel-title">Physical attendance check-in</h2>
+        </div>
+        <span class="live-security-pill"><span></span> Anti-replay active</span>
+      </div>
+      <div class="attendance-security-note">
+        <strong>How verification works</strong>
+        <span>Code changes every 15 seconds</span><span>Old and repeated scans are rejected</span><span>Staff must confirm each learner in person</span>
+      </div>
+
+      ${state.error ? `<div class="attendance-feedback is-error" role="alert">${esc(state.error)}</div>` : ''}
+
+      ${
+        active
+          ? `<div class="qr-host-grid">
+              <div class="qr-display-card">
+                <div class="qr-session-type">${esc(attendanceTypeLabel(active.attendance_type))}</div>
+                <h3>${esc(active.title)}</h3>
+                <p>${esc(active.subject || 'General attendance')}${active.class_name ? ` · ${esc(active.class_name)}` : ''}</p>
+                ${
+                  challenge
+                    ? `<img id="attendance-host-qr" class="attendance-host-qr" src="${esc(challenge.imageDataUrl)}" alt="Live attendance QR code" />
+                       <div class="qr-expiry-row"><span>QR version ${esc(challenge.version)}</span><strong id="attendance-qr-countdown" data-expires="${esc(challenge.expiresAt)}">Refreshing…</strong></div>
+                       <div class="qr-expiry-track"><span id="attendance-qr-progress"></span></div>`
+                    : `<div class="qr-loading-box">${state.loading ? 'Preparing secure QR…' : 'QR not loaded.'}</div>
+                       <button type="button" class="outline-btn" data-host-attendance="${esc(active.id)}">Reload QR</button>`
+                }
+                <div class="attendance-host-actions">
+                  <button type="button" class="outline-btn" data-refresh-attendance-qr="${esc(active.id)}">Refresh QR</button>
+                  <button type="button" class="danger-outline-btn" data-close-attendance="${esc(active.id)}">Close session</button>
+                </div>
+              </div>
+
+              <div class="attendance-live-roster">
+                <div class="panel-head">
+                  <div><span class="eyebrow-label">LIVE ROSTER</span><h3>${activeCheckins.length} scanned · ${confirmed.length} verified</h3></div>
+                  ${pending.length ? `<span class="pending-count-badge">${pending.length} awaiting you</span>` : ''}
+                </div>
+                ${
+                  activeCheckins.length
+                    ? activeCheckins.map((item) => `
+                      <div class="attendance-roster-row ${attendanceStatusClass(item.status)}">
+                        <div>
+                          <strong>${esc(item.learner_name)}</strong>
+                          <small>${esc(formatAttendanceTime(item.scanned_at))} · ${esc(attendanceStatusLabel(item.status))}</small>
+                        </div>
+                        ${
+                          item.status === 'pending'
+                            ? `<div class="attendance-decision-actions">
+                                <button type="button" class="confirm-presence-btn" data-attendance-decision="confirmed" data-checkin-id="${esc(item.id)}">See learner · Confirm</button>
+                                <button type="button" class="reject-presence-btn" data-attendance-decision="rejected" data-checkin-id="${esc(item.id)}">Not here</button>
+                              </div>`
+                            : `<span class="attendance-state-mark small">${item.status === 'confirmed' ? '✓' : '×'}</span>`
+                        }
+                      </div>`).join('')
+                    : `<div class="attendance-empty-state">Waiting for learners to scan. New scans appear here automatically.</div>`
+                }
+              </div>
+            </div>`
+          : `<form id="create-qr-attendance-form" class="attendance-session-form">
+              <div>
+                <span class="eyebrow-label">START A SECURE SESSION</span>
+                <h3>Choose the correct record type</h3>
+                <p class="row-sub">Normal-school records and i-tutor lesson records stay separate.</p>
+              </div>
+              <div class="attendance-type-picker">
+                <label><input type="radio" name="attendanceType" value="school" required /><span><strong>Normal school</strong><small>School day, class or subject attendance</small></span></label>
+                <label><input type="radio" name="attendanceType" value="itutor" checked required /><span><strong>i-tutor lesson</strong><small>Academy or tutoring lesson attendance</small></span></label>
+              </div>
+              <div class="form-grid-2">
+                <input class="field-input" name="title" maxlength="160" placeholder="Session name (e.g. Form 4 Maths)" required />
+                <select class="field-input" name="subject" required>
+                  <option value="">Choose subject</option>
+                  ${getEditableSubjectsForUser(user).map((subject) => `<option value="${esc(subject)}">${esc(subject)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-grid-2">
+                <input class="field-input" name="className" maxlength="120" placeholder="Class / grade (optional)" />
+                <input class="field-input" name="locationHint" maxlength="160" placeholder="Room / venue (optional)" />
+              </div>
+              <button type="submit" class="dark-cta-btn">Create & Display Live QR</button>
+            </form>`
+      }
+
+      ${
+        sessions.length
+          ? `<div class="attendance-session-list">
+              <div class="panel-head"><h3>Recent QR sessions</h3><span class="row-sub">School and i-tutor remain distinct</span></div>
+              ${sessions.slice(0, 10).map((session) => {
+                const counts = session.checkins || [];
+                const isActive = session.id === active?.id;
+                return `<div class="attendance-session-row ${isActive ? 'is-active' : ''}">
+                  <div><span class="attendance-type-tag ${session.attendance_type}">${esc(attendanceTypeLabel(session.attendance_type))}</span><strong>${esc(session.title)}</strong><small>${esc(session.host_name)} · ${esc(formatAttendanceTime(session.opened_at))} · ${counts.filter((item) => item.status === 'confirmed').length}/${counts.length} verified</small></div>
+                  <div class="action-cluster">
+                    ${session.status === 'open' && session.host_id === user.id ? `<button class="outline-btn" type="button" data-host-attendance="${esc(session.id)}">${isActive ? 'Hosting' : 'Display QR'}</button>` : ''}
+                    ${session.status === 'open' ? `<button class="text-link-btn" type="button" data-close-attendance="${esc(session.id)}">Close</button>` : `<span class="pill-badge">Closed</span>`}
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>`
+          : ''
+      }
+    </section>
+  `;
+}
+
+function buildQrAttendancePanel(user) {
+  const state = qrAttendanceState(user);
+  if (user.role === 'visitor') return '';
+  if (state.loading && !state.status && !state.challenge) {
+    return `<section class="panel-card qr-attendance-panel"><div class="attendance-empty-state">Loading secure attendance…</div></section>`;
+  }
+  if (!state.status && state.error) {
+    return `<section class="panel-card qr-attendance-panel"><div class="attendance-feedback is-error">${esc(state.error)}</div><button type="button" class="outline-btn" id="retry-attendance-status">Retry</button></section>`;
+  }
+  if (isStaff(user)) return buildStaffAttendancePanel(user, state);
+  if (user.role === 'parent') return buildParentAttendancePanel(user, state);
+  return buildLearnerAttendancePanel(user, state);
+}
+
 function buildBroadcastsAttendanceStage(user) {
   const canPost = isStaff(user);
   const isParent = user.role === 'parent';
@@ -4633,6 +4950,8 @@ function buildBroadcastsAttendanceStage(user) {
       </div>
     `
         : `
+      ${buildQrAttendancePanel(user)}
+
       ${
         canPost && (ui.showAttendanceCreator || editingAtt)
           ? `
@@ -4660,6 +4979,10 @@ function buildBroadcastsAttendanceStage(user) {
             </select>
           </div>
           <div class="form-grid-2">
+            <select class="field-input" name="attendance_type" required>
+              <option value="itutor" ${editingAtt?.attendance_type !== 'school' ? 'selected' : ''}>i-tutor lesson</option>
+              <option value="school" ${editingAtt?.attendance_type === 'school' ? 'selected' : ''}>Normal school</option>
+            </select>
             <select class="field-input" name="subject">
               ${getAllKnownSubjects()
                 .map(
@@ -4667,10 +4990,10 @@ function buildBroadcastsAttendanceStage(user) {
                 )
                 .join('')}
             </select>
-            <input class="field-input" type="date" name="session_date" value="${esc(
-              editingAtt?.session_date || '2026-11-25'
-            )}" required />
           </div>
+          <input class="field-input" type="date" name="session_date" value="${esc(
+            editingAtt?.session_date || new Date().toISOString().slice(0, 10)
+          )}" required />
           <input class="field-input" name="lesson_note" value="${esc(
             editingAtt?.lesson_note || ''
           )}" placeholder="Lesson recap..." required />
@@ -4696,18 +5019,18 @@ function buildBroadcastsAttendanceStage(user) {
                   (a) => `
           <div class="list-row">
             <div class="list-row-col">
-              <span class="row-title">${esc(a.student_name)} · ${esc(a.subject)}</span>
-              <span class="row-sub">${esc(a.session_date)} · ${esc(a.teacher_name)} — "${esc(a.lesson_note)}"</span>
+              <span class="row-title">${esc(a.student_name)} · ${esc(a.subject)} <span class="attendance-type-tag ${a.attendance_type === 'school' ? 'school' : 'itutor'}">${esc(attendanceTypeLabel(a.attendance_type))}</span></span>
+              <span class="row-sub">${esc(a.session_date)} · ${esc(a.teacher_name)}${a.source === 'qr' ? ' · QR verified' : ''} — "${esc(a.lesson_note)}"</span>
             </div>
             <div class="action-cluster">
               <span class="pill-badge">${esc((a.status || 'present').toUpperCase())}</span>
               ${
-                canPost
+                canPost && a.source !== 'qr'
                   ? renderMoreMenu(`
                       <button type="button" class="more-menu-item" data-edit-att="${esc(a.id)}">${ICONS.edit} Edit</button>
                       <button type="button" class="more-menu-item is-danger" data-del-att="${esc(a.id)}">${ICONS.trash} Remove</button>
                     `)
-                  : ''
+                  : a.source === 'qr' ? `<span class="qr-locked-label">Audit locked</span>` : ''
               }
             </div>
           </div>
@@ -5569,6 +5892,8 @@ function renderApp(opts = {}) {
 
   bindWorkspaceEvents(user);
   enhanceInAppControls(rootEl);
+  configureAttendanceLiveUpdates(user);
+  if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);
 
   if (ui.view === 'messages' && !ui.editingMessageId) {
     scrollChatToBottom();
@@ -5580,6 +5905,8 @@ function renderApp(opts = {}) {
 }
 
 async function signOutToPortal(defaultTab = 'signin') {
+  clearAttendanceTimers({ closeCamera: true });
+  resetQrAttendanceState('');
   const prevUid = sessionState.currentUserId;
   if (prevUid && prevUid !== 'visitor' && loadOutbox().length) {
     if (isOfflineActive()) {
@@ -5714,6 +6041,153 @@ function downloadTextFile(fileName, content, mimeType = 'text/plain;charset=utf-
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function attendanceScreenIsActive(user = getActiveUser()) {
+  return Boolean(user && user.role !== 'visitor' && ui.view === 'broadcasts' && ui.broadcastSubtab === 'attendance');
+}
+
+function clearAttendanceTimers({ closeCamera = false } = {}) {
+  if (attendanceStatusTimer) clearInterval(attendanceStatusTimer);
+  if (attendanceChallengeTimer) clearInterval(attendanceChallengeTimer);
+  if (attendanceCountdownTimer) clearInterval(attendanceCountdownTimer);
+  attendanceStatusTimer = null;
+  attendanceChallengeTimer = null;
+  attendanceCountdownTimer = null;
+  if (closeCamera) stopAttendanceCamera();
+}
+
+function updateAttendanceCountdown() {
+  const countdown = document.getElementById('attendance-qr-countdown');
+  const progress = document.getElementById('attendance-qr-progress');
+  if (!countdown) return;
+  const expires = Date.parse(countdown.dataset.expires || '');
+  const remaining = Math.max(0, expires - Date.now());
+  const seconds = Math.max(0, Math.ceil(remaining / 1000));
+  countdown.textContent = seconds ? `Changes in ${seconds}s` : 'Changing now…';
+  if (progress) progress.style.width = `${Math.min(100, (remaining / 15000) * 100)}%`;
+}
+
+async function refreshAttendanceStatus({ forceRender = false } = {}) {
+  const user = getActiveUser();
+  if (!attendanceScreenIsActive(user) || attendanceRequestPending) return;
+  const state = qrAttendanceState(user);
+  attendanceRequestPending = true;
+  state.loading = !state.status;
+  try {
+    const data = await attendanceApi.status();
+    if (getActiveUser()?.id !== user.id) return;
+    const changed = JSON.stringify(state.status?.sessions || []) !== JSON.stringify(data?.sessions || []);
+    state.status = data;
+    if (state.lastScan?.id) {
+      const saved = flattenAttendanceCheckins(data).find((item) => item.id === state.lastScan.id);
+      if (saved) state.lastScan = saved;
+    }
+    state.error = '';
+    state.loading = false;
+    const selected = (data?.sessions || []).find((session) => session.id === state.activeSessionId);
+    if (state.activeSessionId && (!selected || selected.status !== 'open')) {
+      state.activeSessionId = '';
+      state.challenge = null;
+    }
+    if ((changed || forceRender) && !state.scannerOpen && attendanceScreenIsActive(user)) {
+      renderApp({ preserveScroll: true });
+    }
+  } catch (err) {
+    if (getActiveUser()?.id !== user.id) return;
+    state.loading = false;
+    state.error = err.message || 'Attendance is temporarily unavailable.';
+    if (!state.scannerOpen && attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+  } finally {
+    attendanceRequestPending = false;
+  }
+}
+
+async function refreshAttendanceChallenge(sessionId, { forceRender = false } = {}) {
+  const user = getActiveUser();
+  if (!attendanceScreenIsActive(user) || !isStaff(user) || attendanceChallengePending || !sessionId) return;
+  const state = qrAttendanceState(user);
+  attendanceChallengePending = true;
+  try {
+    const result = await attendanceApi.challenge(sessionId);
+    if (getActiveUser()?.id !== user.id || state.activeSessionId !== sessionId) return;
+    const next = { ...result.challenge, sessionId };
+    const changed = state.challenge?.id !== next.id || state.challenge?.expiresAt !== next.expiresAt;
+    state.challenge = next;
+    state.error = '';
+    state.loading = false;
+    if ((changed || forceRender) && attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+  } catch (err) {
+    if (getActiveUser()?.id !== user.id) return;
+    state.loading = false;
+    state.error = err.message || 'Could not refresh the live QR.';
+    if (attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+  } finally {
+    attendanceChallengePending = false;
+  }
+}
+
+function configureAttendanceLiveUpdates(user) {
+  clearAttendanceTimers({ closeCamera: !attendanceScreenIsActive(user) });
+  if (!attendanceScreenIsActive(user)) return;
+  const state = qrAttendanceState(user);
+  if (!state.status && !attendanceRequestPending) void refreshAttendanceStatus({ forceRender: true });
+  attendanceStatusTimer = setInterval(() => void refreshAttendanceStatus(), 2500);
+  attendanceCountdownTimer = setInterval(updateAttendanceCountdown, 250);
+  updateAttendanceCountdown();
+
+  if (isStaff(user)) {
+    const sessions = state.status?.sessions || [];
+    const active = sessions.find((item) => item.id === state.activeSessionId && item.status === 'open') ||
+      sessions.find((item) => item.status === 'open' && item.host_id === user.id);
+    if (active?.host_id === user.id) {
+      state.activeSessionId = active.id;
+      if (state.challenge?.sessionId !== active.id && !attendanceChallengePending) {
+        state.loading = true;
+        void refreshAttendanceChallenge(active.id, { forceRender: true });
+      }
+      attendanceChallengeTimer = setInterval(() => void refreshAttendanceChallenge(active.id), 3000);
+    }
+  }
+}
+
+async function submitAttendanceQr(value) {
+  const user = getActiveUser();
+  if (!user || user.role !== 'student') return;
+  const state = qrAttendanceState(user);
+  if (state.scannerBusy) return;
+  state.scannerBusy = true;
+  state.scanError = '';
+  state.scanMessage = '';
+  const cameraStatus = document.getElementById('attendance-camera-status');
+  if (cameraStatus) cameraStatus.textContent = 'Saving securely to attendance…';
+  try {
+    const result = await attendanceApi.scan(value);
+    state.lastScan = { ...result.checkin, session: result.session };
+    state.scanMessage = result.message || 'Scan saved. Awaiting staff confirmation.';
+    state.scannerOpen = false;
+    stopAttendanceCamera();
+    await refreshAttendanceStatus();
+  } catch (err) {
+    state.scanError = err.message || 'The QR scan could not be saved.';
+    state.scannerOpen = false;
+    stopAttendanceCamera();
+  } finally {
+    state.scannerBusy = false;
+    if (attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+  }
+}
+
+function startAttendanceCameraForView(user) {
+  const state = qrAttendanceState(user);
+  const video = document.getElementById('attendance-camera-preview');
+  if (!state.scannerOpen || !video || state.scannerBusy) return;
+  void startAttendanceCamera(video, (value) => void submitAttendanceQr(value)).catch((err) => {
+    if (getActiveUser()?.id !== user.id) return;
+    state.scannerOpen = false;
+    state.scanError = err.message || 'Camera permission was not available. Choose a QR photo instead.';
+    renderApp({ preserveScroll: true });
+  });
 }
 
 function bindWorkspaceEvents(user) {
@@ -7781,6 +8255,154 @@ function bindWorkspaceEvents(user) {
     });
   });
 
+  document.getElementById('retry-attendance-status')?.addEventListener('click', () => {
+    const state = qrAttendanceState(user);
+    state.error = '';
+    state.loading = true;
+    renderApp({ preserveScroll: true });
+    void refreshAttendanceStatus({ forceRender: true });
+  });
+
+  const createQrAttendanceForm = document.getElementById('create-qr-attendance-form');
+  createQrAttendanceForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const state = qrAttendanceState(user);
+    const form = new FormData(createQrAttendanceForm);
+    state.loading = true;
+    state.error = '';
+    createQrAttendanceForm.querySelector('button[type="submit"]')?.setAttribute('disabled', 'disabled');
+    try {
+      const result = await attendanceApi.createSession({
+        attendanceType: form.get('attendanceType'),
+        title: form.get('title'),
+        subject: form.get('subject'),
+        className: form.get('className'),
+        locationHint: form.get('locationHint')
+      });
+      state.activeSessionId = result.session.id;
+      state.challenge = { ...result.challenge, sessionId: result.session.id };
+      state.loading = false;
+      await refreshAttendanceStatus();
+      if (attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+      showToast(`${attendanceTypeLabel(result.session.attendance_type)} QR is live.`);
+    } catch (err) {
+      state.loading = false;
+      state.error = err.message || 'Could not create this attendance session.';
+      renderApp({ preserveScroll: true });
+    }
+  });
+
+  document.querySelectorAll('[data-host-attendance]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const state = qrAttendanceState(user);
+      const sessionId = btn.getAttribute('data-host-attendance');
+      state.activeSessionId = sessionId;
+      state.challenge = null;
+      state.loading = true;
+      renderApp({ preserveScroll: true });
+      await refreshAttendanceChallenge(sessionId, { forceRender: true });
+    });
+  });
+
+  document.querySelectorAll('[data-refresh-attendance-qr]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const state = qrAttendanceState(user);
+      state.challenge = null;
+      state.loading = true;
+      renderApp({ preserveScroll: true });
+      void refreshAttendanceChallenge(btn.getAttribute('data-refresh-attendance-qr'), { forceRender: true });
+    });
+  });
+
+  document.querySelectorAll('[data-close-attendance]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const sessionId = btn.getAttribute('data-close-attendance');
+      if (!window.confirm('Close this QR session? Its current code will stop working immediately.')) return;
+      btn.disabled = true;
+      try {
+        await attendanceApi.closeSession(sessionId);
+        const state = qrAttendanceState(user);
+        if (state.activeSessionId === sessionId) {
+          state.activeSessionId = '';
+          state.challenge = null;
+        }
+        await refreshAttendanceStatus({ forceRender: true });
+        if (attendanceScreenIsActive(user)) renderApp({ preserveScroll: true });
+        showToast('Attendance session closed.');
+      } catch (err) {
+        btn.disabled = false;
+        qrAttendanceState(user).error = err.message || 'Could not close attendance.';
+        renderApp({ preserveScroll: true });
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-attendance-decision]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const checkinId = btn.getAttribute('data-checkin-id');
+      const decision = btn.getAttribute('data-attendance-decision');
+      btn.disabled = true;
+      try {
+        const result = await attendanceApi.decide(checkinId, decision);
+        const state = qrAttendanceState(user);
+        for (const session of state.status?.sessions || []) {
+          const index = (session.checkins || []).findIndex((item) => item.id === checkinId);
+          if (index >= 0) session.checkins[index] = { ...session.checkins[index], ...result.checkin };
+        }
+        renderApp({ preserveScroll: true });
+        showToast(decision === 'confirmed' ? 'Physical presence confirmed.' : 'Scan rejected — learner not present.');
+        // Confirmation is mirrored into the established attendance collection.
+        // Refresh it in the background without delaying the live roster response.
+        void syncWithServer({ simulateOffline: false }).then((syncResult) => {
+          if (syncResult.vault) vaultState = syncResult.vault;
+        }).catch(() => {});
+      } catch (err) {
+        btn.disabled = false;
+        qrAttendanceState(user).error = err.message || 'Could not save this decision.';
+        renderApp({ preserveScroll: true });
+      }
+    });
+  });
+
+  document.getElementById('open-attendance-camera')?.addEventListener('click', () => {
+    const state = qrAttendanceState(user);
+    state.scannerOpen = true;
+    state.scanError = '';
+    state.scanMessage = '';
+    renderApp({ preserveScroll: true });
+  });
+
+  document.getElementById('close-attendance-camera')?.addEventListener('click', () => {
+    const state = qrAttendanceState(user);
+    state.scannerOpen = false;
+    stopAttendanceCamera();
+    renderApp({ preserveScroll: true });
+  });
+
+  document.getElementById('attendance-qr-photo')?.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const state = qrAttendanceState(user);
+    state.scanError = '';
+    state.scanMessage = 'Reading QR photo…';
+    renderApp({ preserveScroll: true });
+    try {
+      const value = await decodeAttendanceImage(file);
+      state.scanMessage = '';
+      await submitAttendanceQr(value);
+    } catch (err) {
+      state.scanMessage = '';
+      state.scanError = err.message || 'No readable QR was found in that photo.';
+      renderApp({ preserveScroll: true });
+    }
+  });
+
+  document.getElementById('attendance-paste-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void submitAttendanceQr(form.get('qrValue'));
+  });
+
   document.getElementById('btn-toggle-bc-creator')?.addEventListener('click', () => {
     if (ui.editingBroadcastId || ui.showBroadcastCreator) {
       ui.editingBroadcastId = null;
@@ -7874,6 +8496,9 @@ function bindWorkspaceEvents(user) {
       const existingId = fd.get('id');
       const stuId = fd.get('student_id');
       const stuObj = (vaultState.profiles || []).find((p) => p.id === stuId);
+      const previousAttendance = existingId
+        ? (vaultState.attendance || []).find((item) => item.id === existingId)
+        : null;
       ui.editingAttendanceId = null;
       ui.showAttendanceCreator = false;
       performActionAndSync(
@@ -7886,7 +8511,10 @@ function bindWorkspaceEvents(user) {
           student_name: stuObj ? stuObj.name : 'Student',
           status: fd.get('status'),
           teacher_name: user.name,
-          lesson_note: fd.get('lesson_note')
+          lesson_note: fd.get('lesson_note'),
+          attendance_type: fd.get('attendance_type') === 'school' ? 'school' : 'itutor',
+          source: existingId && previousAttendance?.source === 'qr' ? 'qr' : 'manual',
+          ...(existingId && previousAttendance?.qr_checkin_id ? { qr_checkin_id: previousAttendance.qr_checkin_id } : {})
         },
         existingId ? 'Attendance updated!' : 'Attendance logged!'
       );

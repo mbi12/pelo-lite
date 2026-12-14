@@ -1,5 +1,6 @@
 import express from 'express';
 import { createPushService } from './src/pushService.js';
+import { createAttendanceService } from './src/attendanceService.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -51,6 +52,7 @@ function sendError(res, err, fallback, fallbackStatus = 500) {
 export function createApp() {
   const app = express();
   const push = createPushService({ db: sbFetch });
+  const attendance = createAttendanceService({ db: sbFetch });
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -239,6 +241,73 @@ export function createApp() {
       res.json({ ok: true });
     } catch (err) {
       sendError(res, err, 'Presence update failed');
+    }
+  });
+
+  // QR attendance is intentionally separate from the offline sync outbox. A
+  // learner receives success only after the atomic database check-in returns.
+  app.use('/api/attendance', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
+  app.get('/api/attendance/status', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.getStatus(req.auth);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      sendError(res, err, 'Attendance status is temporarily unavailable.', 503);
+    }
+  });
+
+  app.post('/api/attendance/sessions', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.createSession(req.auth, req.body || {});
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json(result);
+    } catch (err) {
+      sendError(res, err, 'Could not start attendance.', 503);
+    }
+  });
+
+  app.post('/api/attendance/sessions/:id/challenge', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.rotateChallenge(req.auth, req.params.id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      sendError(res, err, 'Could not refresh the attendance QR.', 503);
+    }
+  });
+
+  app.post('/api/attendance/sessions/:id/close', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.closeSession(req.auth, req.params.id);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      sendError(res, err, 'Could not close attendance.', 503);
+    }
+  });
+
+  app.post('/api/attendance/scan', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.scan(req.auth, req.body?.qrValue || req.body?.token || '', requestMeta(req));
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(201).json(result);
+    } catch (err) {
+      sendError(res, err, 'Attendance scan could not be saved.', 503);
+    }
+  });
+
+  app.post('/api/attendance/checkins/:id/decision', requireAuth, async (req, res) => {
+    try {
+      const result = await attendance.decide(req.auth, req.params.id, req.body || {});
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(result);
+    } catch (err) {
+      sendError(res, err, 'Could not verify physical attendance.', 503);
     }
   });
 

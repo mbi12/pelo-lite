@@ -497,7 +497,10 @@ export async function applyOutboxActions(actions = []) {
               student_name: p.student_name,
               status: ['present', 'late', 'absent'].includes(p.status) ? p.status : 'present',
               teacher_name: p.teacher_name || 'Educator',
-              lesson_note: p.lesson_note || ''
+              lesson_note: p.lesson_note || '',
+              attendance_type: p.attendance_type === 'school' ? 'school' : 'itutor',
+              source: p.source === 'qr' ? 'qr' : 'manual',
+              ...(p.qr_checkin_id ? { qr_checkin_id: p.qr_checkin_id } : {})
             }
           });
           break;

@@ -59,5 +59,7 @@ test('Android package bundles web assets instead of remotely loading the website
   assert.match(manifest, /android:allowBackup="false"/);
   assert.match(manifest, /android:usesCleartextTraffic="false"/);
   assert.match(manifest, /android.permission.INTERNET/);
+  assert.match(manifest, /android.permission.CAMERA/);
+  assert.match(manifest, /android\.hardware\.camera\.any" android:required="false"/);
   assert.doesNotMatch(manifest, /MANAGE_EXTERNAL_STORAGE|READ_CONTACTS|ACCESS_FINE_LOCATION/);
 });
