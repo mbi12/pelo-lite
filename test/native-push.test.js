@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativePushService, nativePushFederation } from '../src/nativePushService.js';
+import { createNativePushService, nativePushFederation, nativeMessagePreview } from '../src/nativePushService.js';
 import { hash } from '../src/pushService.js';
 
 const token = 'some_FCM_registration_token_0123456789';
@@ -12,14 +12,14 @@ const actor = (id, extras = {}) => ({ id, status: 'active', role: 'student', sub
 const snapshot = { backend: 'supabase', profiles: [actor('sender'), actor('recipient'), actor('outsider'), actor('suspended', { status: 'suspended' })],
   rooms: [{ id: 'r', room_type: 'direct', participant_ids: ['sender', 'recipient', 'suspended'] }] };
 const action = { type: 'SEND_MESSAGE', payload: { id: 'm', body: 'must not appear' } };
-function harness(send = async () => {}) {
+function harness(send = async () => {}, rich = false) {
   let saved; const removed = [], claims = new Set();
-  const devices = ['sender', 'recipient', 'outsider', 'suspended'].map((id) => ({ user_id: id, fcm_token: token + id, token_hash: hash(id) }));
+  const devices = ['sender', 'recipient', 'outsider', 'suspended'].map((id) => ({ user_id: id, fcm_token: token + id, token_hash: hash(id), rich }));
   const db = async (path, options = {}) => {
     if (path === 'itutor_native_push_devices?on_conflict=token_hash') { saved = options.body; return; }
     if (path.startsWith('itutor_native_push_devices?') && options.method === 'DELETE') { removed.push(path); return; }
-    if (path === 'itutor_native_push_devices?select=token_hash,user_id,fcm_token') return devices;
-    if (path.startsWith('itutor_v2_messages?')) return [{ id: 'm', room_id: 'r', sender_id: 'sender' }];
+    if (path === 'itutor_native_push_devices?select=token_hash,user_id,fcm_token,rich') return devices;
+    if (path.startsWith('itutor_v2_messages?')) return [{ id: 'm', room_id: 'r', sender_id: 'sender', sender_name: 'Teacher', body: 'Hello', attachments: [] }];
     if (path.startsWith('itutor_native_push_deliveries?on_conflict=')) {
       const key = `${options.body.message_id}:${options.body.token_hash}`;
       if (claims.has(key)) return [];
@@ -52,7 +52,7 @@ test('native dispatch uses persisted messages, filters recipients and prevents d
   const sent = []; const h = harness(async (...args) => sent.push(args));
   await h.service.notifyMessages([action], snapshot);
   await h.service.notifyMessages([action], snapshot);
-  assert.deepEqual(sent, [[token + 'recipient']]);
+  assert.deepEqual(sent, [[token + 'recipient', { type: 'message' }]]);
   await h.service.notifyMessages([action], { ...snapshot, backend: 'local' });
   assert.equal(sent.length, 1);
 });
@@ -84,7 +84,7 @@ test('native opt-in and sign-out register and revoke the same device capability'
   assert.equal(getPushDevice().userId, 'recipient');
   assert.ok(calls[1][0].endsWith('/api/native-push/subscribe'));
   assert.equal(calls[1][1].sound, false);
-  assert.deepEqual(operations[1], ['setEnabled', { enabled: true, sound: false }]);
+  assert.deepEqual(operations[1], ['setEnabled', { enabled: true, sound: false, userId: 'recipient', session: '', syncUrl: 'https://i-tutor-alpha.vercel.app/api/sync' }]);
   await refreshNativeNotifications({ id: 'recipient' });
   assert.ok(operations.some(([name, args]) => name === 'getToken' && args.noPrompt));
   await disableClosedAppNotifications();
@@ -140,7 +140,7 @@ test('a sign-out queued during a pending native opt-in revokes the device after 
   proceed();
   await Promise.all([enabling, disabling]);
   assert.equal(getPushDevice(), null);
-  assert.deepEqual(events.slice(-3), ['enabled:true', 'enabled:false', 'unsubscribe']);
+  assert.deepEqual(events.slice(-4), ['enabled:true', 'subscribe', 'enabled:false', 'unsubscribe']);
 });
 
 test('keyless FCM configuration accepts only valid workload identity settings', () => {
@@ -158,4 +158,17 @@ test('keyless FCM configuration accepts only valid workload identity settings', 
     { FCM_SERVICE_ACCOUNT_EMAIL: 'fake@example.com' }, { FCM_PROJECT_ID: 'evil/invalid' }]) {
     assert.equal(createNativePushService({ db() {}, env: { ...keyless, ...patch } }).configured(), false);
   }
+});
+
+test('native preview uses bounded plain text and handles attachments', () => {
+  assert.deepEqual(nativeMessagePreview({ sender_name: '  Ms.\nTeacher ', body: ' Hi\nthere! ' }),
+    { type: 'message', sender: 'Ms. Teacher', preview: 'Hi there!' });
+  assert.equal(nativeMessagePreview({ attachments: [{ name: 'x' }] }).preview, 'Sent an attachment');
+  assert.equal(Array.from(nativeMessagePreview({ body: '😀'.repeat(300) }).preview).length, 180);
+});
+
+test('rich native pushes use persisted content and remain limited to allowed recipients', async () => {
+  const sent = []; const h = harness(async (...args) => sent.push(args), true);
+  await h.service.notifyMessages([action], snapshot);
+  assert.deepEqual(sent, [[token + 'recipient', { type: 'message', sender: 'Teacher', preview: 'Hello', room: 'r', recipient: 'recipient' }]]);
 });

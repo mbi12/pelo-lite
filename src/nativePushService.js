@@ -1,11 +1,23 @@
 import { ExternalAccountClient, GoogleAuth } from 'google-auth-library';
 import { getVercelOidcToken } from '@vercel/oidc';
 import { canReceiveRoomPush, hash } from './pushService.js';
+import { canAccessRoom } from './authorization.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const q = encodeURIComponent;
 const tokenValid = token => typeof token === 'string' && /^[\x21-\x7e]{20,4096}$/.test(token);
 const capabilityValid = token => typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+
+// FCM payloads are small and are visible to the provider and the recipient device.
+// Read the persisted message, never an untrusted action's proposed content.
+export function nativeMessagePreview(message) {
+  const clean = (value, limit) => Array.from(String(value || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, limit).join('');
+  return {
+    type: 'message',
+    sender: clean(message.sender_name, 80) || 'i-tutor',
+    preview: clean(message.body, 180) || (Array.isArray(message.attachments) && message.attachments.length ? 'Sent an attachment' : 'New message')
+  };
+}
 
 export function nativePushFederation(env) {
   const project = env.FCM_PROJECT_ID || '';
@@ -36,7 +48,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
   const federation = () => nativePushFederation(env);
   const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   let client;
-  async function send(token) {
+  async function send(token, data = { type: 'message' }) {
     const fed = federation();
     const account = fed ? null : credentials();
     if (!client && fed) client = ExternalAccountClient.fromJSON({
@@ -54,7 +66,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fed?.project || account.project_id}/messages:send`, {
       method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, data: { type: 'message' }, android: { priority: 'high', ttl: '86400s' } } })
+      body: JSON.stringify({ message: { token, data, android: { priority: 'high', ttl: '86400s' } } })
     });
     if (!response.ok) {
       // Only FCM's explicit UNREGISTERED code proves the token is invalid. A 404
@@ -65,7 +77,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       throw Object.assign(new Error('FCM delivery failed'), { expired: Boolean(expired) });
     }
   }
-  async function subscribe({ profile, token, deviceToken, sound, requestOrigin }) {
+  async function subscribe({ profile, token, deviceToken, sound, rich, requestOrigin }) {
     if (!configured()) throw fail(503, 'Android notifications are not configured on the server yet.');
     if (!['http://localhost', 'https://localhost', 'capacitor://localhost'].includes(requestOrigin)) throw fail(403, 'Enable notifications in the Android app.');
     if (!profile || profile.status !== 'active' || profile.role === 'visitor') throw fail(401, 'Sign in to an active account.');
@@ -73,7 +85,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     await db('itutor_native_push_devices?on_conflict=token_hash', {
       method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal',
       body: { token_hash: hash(token), user_id: profile.id, fcm_token: token,
-        capability_hash: hash(deviceToken), sound: Boolean(sound), updated_at: new Date().toISOString() }
+        capability_hash: hash(deviceToken), sound: Boolean(sound), rich: rich === true, updated_at: new Date().toISOString() }
     });
   }
   async function unsubscribe({ token, deviceToken }) {
@@ -84,15 +96,15 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     if (!configured() || snapshot.backend !== 'supabase') return;
     const ids = new Set(actions.filter(a => a.type === 'SEND_MESSAGE').map(a => a.payload?.id));
     if (!ids.size) return;
-    const devices = await db('itutor_native_push_devices?select=token_hash,user_id,fcm_token');
+    const devices = await db('itutor_native_push_devices?select=token_hash,user_id,fcm_token,rich');
     const profiles = new Map((snapshot.profiles || []).map(p => [p.id, p]));
     for (const id of ids) {
       if (typeof id !== 'string') continue;
-      const [message] = await db(`itutor_v2_messages?id=eq.${q(id)}&select=id,room_id,sender_id&limit=1`);
+      const [message] = await db(`itutor_v2_messages?id=eq.${q(id)}&select=id,room_id,sender_id,sender_name,body,attachments&limit=1`);
       if (!message) continue;
       const room = snapshot.rooms?.find(r => r.id === message.room_id);
       if (!room) continue;
-      const targets = devices.filter(d => d.user_id !== message.sender_id && profiles.has(d.user_id) && canReceiveRoomPush(profiles.get(d.user_id), room));
+      const targets = devices.filter(d => d.user_id !== message.sender_id && profiles.has(d.user_id) && canReceiveRoomPush(profiles.get(d.user_id), room) && canAccessRoom(profiles.get(d.user_id), room));
       for (let i = 0; i < targets.length; i += 8) {
         await Promise.allSettled(targets.slice(i, i + 8).map(async device => {
           const path = `itutor_native_push_deliveries?message_id=eq.${q(message.id)}&token_hash=eq.${device.token_hash}`;
@@ -103,7 +115,10 @@ export function createNativePushService({ db, env = process.env, send: injectedS
           if (!claim?.length) return;
           try {
             if (!tokenValid(device.fcm_token)) throw new Error('Invalid stored FCM token');
-            await (injectedSend || send)(device.fcm_token);
+            const data = device.rich && typeof message.room_id === 'string' && message.room_id.length <= 200 ? {
+              ...nativeMessagePreview(message), room: message.room_id, recipient: device.user_id
+            } : { type: 'message' };
+            await (injectedSend || send)(device.fcm_token, data);
           } catch (err) {
             if (err.expired) await db(`itutor_native_push_devices?token_hash=eq.${device.token_hash}`, { method: 'DELETE', prefer: 'return=minimal' });
             else {

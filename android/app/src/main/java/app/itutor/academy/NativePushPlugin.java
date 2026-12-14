@@ -3,6 +3,7 @@ package app.itutor.academy;
 import android.Manifest;
 import android.os.Build;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.work.WorkManager;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -22,6 +23,10 @@ public class NativePushPlugin extends Plugin {
     static final String PREFS = "itutor_native_push";
     static final String ENABLED = "enabled";
     static final String SOUND = "sound";
+    static final String USER = "user";
+    static final String SESSION = "session";
+    static final String SYNC_URL = "sync_url";
+    static final String BINDING = "binding";
 
     @PluginMethod
     public void getToken(PluginCall call) {
@@ -64,7 +69,22 @@ public class NativePushPlugin extends Plugin {
     public void setEnabled(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
         boolean sound = Boolean.TRUE.equals(call.getBoolean("sound", true));
-        getContext().getSharedPreferences(PREFS, 0).edit().putBoolean(ENABLED, enabled).putBoolean(SOUND, sound).apply();
+        String user = call.getString("userId", "");
+        String session = call.getString("session", "");
+        String syncUrl = call.getString("syncUrl", "");
+        if (enabled && (user.isEmpty() || session.isEmpty() || !syncUrl.matches("https://[^/]+/api/sync"))) {
+            call.reject("Sign in again to enable notification replies."); return;
+        }
+        var prefs = getContext().getSharedPreferences(PREFS, 0);
+        String binding = enabled && session.equals(prefs.getString(SESSION, "")) && user.equals(prefs.getString(USER, ""))
+            ? prefs.getString(BINDING, "") : java.util.UUID.randomUUID().toString();
+        prefs.edit().putString(BINDING, enabled ? binding : "").putBoolean(ENABLED, enabled).putBoolean(SOUND, sound)
+            .putString(USER, enabled ? user : "").putString(SESSION, enabled ? session : "")
+            .putString(SYNC_URL, enabled ? syncUrl : "").apply();
+        if (!enabled) {
+            WorkManager.getInstance(getContext()).cancelAllWorkByTag("itutor-reply");
+            NotificationManagerCompat.from(getContext()).cancelAll();
+        }
         if (!FirebaseApp.getApps(getContext()).isEmpty()) FirebaseMessaging.getInstance().setAutoInitEnabled(enabled);
         call.resolve();
     }

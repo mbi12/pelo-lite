@@ -17,3 +17,19 @@ test('native push requires configuration and user opt-in', () => {
   assert.match(workflow, /FIREBASE_ANDROID_CONFIG/);
   assert.match(workflow, /Expected Android client configuration, not a service-account key/);
 });
+
+test('notification reply is explicit, queued and tied to the signed-in session', () => {
+  const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const manifest = read('android/app/src/main/AndroidManifest.xml');
+  const service = read('android/app/src/main/java/app/itutor/academy/ItutorMessagingService.java');
+  const receiver = read('android/app/src/main/java/app/itutor/academy/NotificationReplyReceiver.java');
+  const worker = read('android/app/src/main/java/app/itutor/academy/NotificationReplyWorker.java');
+  const plugin = read('android/app/src/main/java/app/itutor/academy/NativePushPlugin.java');
+  assert.match(manifest, /android:name="\.NotificationReplyReceiver" android:exported="false"/);
+  assert.match(service, /recipient\.equals\(prefs\.getString\(NativePushPlugin\.USER/);
+  assert.match(service, /addRemoteInput\(input\)/);
+  assert.match(receiver, /setRequiredNetworkType\(NetworkType\.CONNECTED\)/);
+  assert.match(worker, /binding\.equals\(prefs\.getString\(NativePushPlugin\.BINDING/);
+  assert.match(worker, /setInstanceFollowRedirects\(false\)/);
+  assert.match(plugin, /cancelAllWorkByTag\("itutor-reply"\)/);
+});

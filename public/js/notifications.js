@@ -1,4 +1,4 @@
-import { apiFetch, isNativeApp } from './nativeRuntime.js';
+import { apiFetch, isNativeApp, getAuthToken, resolveApiUrl } from './nativeRuntime.js';
 const KEY = 'itutor_message_alerts_v1';
 
 export function getAlertSettings(userId) {
@@ -156,8 +156,8 @@ async function enableNativeNotifications(user, { sound, refresh = false }) {
   // Persist the revocation capability before asking the server to bind the device.
   localStorage.setItem(DEVICE_KEY, JSON.stringify(device));
   try {
-    await pushRequest('/api/native-push/subscribe', { token, deviceToken, sound });
-    await plugin.setEnabled({ enabled: true, sound });
+    await plugin.setEnabled({ enabled: true, sound, userId: user.id, session: getAuthToken(), syncUrl: resolveApiUrl('/api/sync', true) });
+    await pushRequest('/api/native-push/subscribe', { token, deviceToken, sound, rich: true });
   } catch (err) {
     await plugin.setEnabled({ enabled: false }).catch(() => {});
     // The request may have succeeded despite a network timeout. Preserve the capability for retry.
