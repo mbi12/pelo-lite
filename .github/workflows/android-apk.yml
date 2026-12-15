@@ -23,7 +23,14 @@ jobs:
           run-id: 49503101979
           name: itutor-android-release-128
           path: apk
-      - name: Report exact test APK digest
+      - name: Transfer and verify public test file
         run: |
           set -euo pipefail
-          echo "::notice::Signed design test SHA256 $(sha256sum apk/app-release.apk | cut -d ' ' -f 1), size $(wc -c < apk/app-release.apk) bytes"
+          EXPECTED='0a0d3b3288ea70572a29cead534b4f8b296d37ff37ea45ab7bd8f543afd3d09d'
+          echo "$EXPECTED  apk/app-release.apk" | sha256sum -c -
+          curl --fail --show-error --silent --max-time 120 -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @apk/app-release.apk https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-test-upload-128
+          curl --fail --show-error --silent --max-time 120 -o downloaded.apk \
+            https://ymkeuxgiktvpdahvmczy.supabase.co/storage/v1/object/public/itutor-media/test-builds/itutor-android-test-128.apk
+          echo "$EXPECTED  downloaded.apk" | sha256sum -c -
+          echo '::notice::Public test APK matches the original signed build.'
