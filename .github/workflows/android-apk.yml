@@ -14,7 +14,7 @@ jobs:
       - name: Verify pages and dependencies
         run: |
           set -euo pipefail
-          BASE='https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-design-review'
+          BASE='https://ymkeuxgiktvpdahvmczy.functions.supabase.co/itutor-design-review'
           status=$(curl --silent --show-error -w '%{http_code}' "$BASE/" -o preview.html)
           if [ "$status" != 200 ]; then echo "::error::Preview HTTP $status: $(head -c 300 preview.html)"; exit 1; fi
           grep -q 'Design preview only' preview.html
@@ -39,7 +39,7 @@ jobs:
               page.on('console', m => { if (m.type() === 'error') console.log('::warning::Browser console: ' + m.text().replace(/\n/g, ' ')); });
               page.on('response', r => { if (r.status() >= 400) console.log('::warning::HTTP '+r.status()+' '+r.url()); });
               page.on('requestfailed', r => console.log('::warning::Request failed: ' + r.url() + ' ' + r.failure()?.errorText));
-              const response = await page.goto('https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-design-review/', { waitUntil: 'domcontentloaded', timeout: 60000 });
+              const response = await page.goto('https://ymkeuxgiktvpdahvmczy.functions.supabase.co/itutor-design-review/', { waitUntil: 'domcontentloaded', timeout: 60000 });
               console.log('::notice::Page HTTP ' + response.status() + ' URL ' + page.url() + ' content-type ' + (response.headers()['content-type'] || 'none'));
               console.log('::notice::Page content ' + (await page.content()).slice(0, 400).replace(/\n/g, ' '));
               console.log('::notice::Script count ' + await page.locator('script[type=module]').count());
