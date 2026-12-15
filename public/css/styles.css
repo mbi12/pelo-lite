@@ -1041,7 +1041,23 @@ body.drawer-scroll-locked {
 .itutor-cal-nav-btn:hover,
 .mobile-chat-back-btn:hover,
 .mv-close-btn:hover,
-.row-edit-mini-btn:hover {
+.row-edit-mini-btn:hover,
+.mobile-menu-trigger:hover,
+.mobile-search-toggle:hover,
+.flyer-poster-preview:hover,
+.itutor-date-trigger:hover,
+.message-notification:hover,
+.upload-picker-label:hover,
+.attendance-file-label:hover,
+.attendance-manual-fallback:hover,
+.attendance-type-picker:hover,
+.quiet-disclosure-summary:hover,
+.checklist-row:hover,
+.clickable-list-row:hover,
+.itutor-select-trigger:hover,
+.contact-mini-action:hover,
+.nav-more-summary:hover,
+.status-pill-btn:hover {
   transform: translateY(-2px);
 }
 
@@ -1069,7 +1085,23 @@ body.drawer-scroll-locked {
 .itutor-cal-nav-btn:active,
 .mobile-chat-back-btn:active,
 .mv-close-btn:active,
-.row-edit-mini-btn:active {
+.row-edit-mini-btn:active,
+.mobile-menu-trigger:active,
+.mobile-search-toggle:active,
+.flyer-poster-preview:active,
+.itutor-date-trigger:active,
+.message-notification:active,
+.upload-picker-label:active,
+.attendance-file-label:active,
+.attendance-manual-fallback:active,
+.attendance-type-picker:active,
+.quiet-disclosure-summary:active,
+.checklist-row:active,
+.clickable-list-row:active,
+.itutor-select-trigger:active,
+.contact-mini-action:active,
+.nav-more-summary:active,
+.status-pill-btn:active {
   transform: scale(0.95);
 }
 
@@ -1090,7 +1122,19 @@ body.drawer-scroll-locked {
 .itutor-cal-nav-btn,
 .mobile-chat-back-btn,
 .mv-close-btn,
-.row-edit-mini-btn {
+.row-edit-mini-btn,
+.flyer-poster-preview,
+.itutor-date-trigger,
+.message-notification,
+.upload-picker-label,
+.attendance-file-label,
+.attendance-manual-fallback,
+.attendance-type-picker,
+.quiet-disclosure-summary,
+.clickable-list-row,
+.contact-mini-action,
+.nav-more-summary,
+.itutor-select-trigger {
   transition: transform 0.24s var(--ease-spring);
 }
 
@@ -5656,9 +5700,33 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .quick-strip-pill:active, .chat-send-btn:active { transform: scale(.97); }
 @media (hover: none) {
   .gold-cta-btn:hover, .dark-cta-btn:hover, .approve-btn:hover, .outline-btn:hover,
-  .room-btn:hover, .nav-item-btn:hover { transform: none; }
+  .room-btn:hover, .nav-item-btn:hover,
+  .status-chip:hover, .attendance-status-chip:hover, .presence-pill:hover, .muted-pill:hover,
+  .live-security-pill:hover, .media-kind-pill:hover, .quick-strip-pill:hover, .subj-toggle-chip:hover,
+  .chip-x-btn:hover, .subtab-btn:hover, .add-subject-btn:hover, .auth-visitor-btn:hover,
+  .chat-send-btn:hover, .confirm-presence-btn:hover, .reject-presence-btn:hover, .danger-outline-btn:hover,
+  .itutor-cal-nav-btn:hover, .mobile-chat-back-btn:hover, .mv-close-btn:hover, .row-edit-mini-btn:hover,
+  .mobile-menu-trigger:hover, .mobile-search-toggle:hover, .flyer-poster-preview:hover,
+  .itutor-date-trigger:hover, .message-notification:hover, .upload-picker-label:hover,
+  .attendance-file-label:hover, .attendance-manual-fallback:hover, .attendance-type-picker:hover,
+  .quiet-disclosure-summary:hover, .checklist-row:hover, .clickable-list-row:hover,
+  .itutor-select-trigger:hover, .contact-mini-action:hover, .nav-more-summary:hover, .status-pill-btn:hover {
+    transform: none;
+  }
   .gold-cta-btn:active, .dark-cta-btn:active, .approve-btn:active,
-  .outline-btn:active, .room-btn:active, .nav-item-btn:active { transform: scale(.97); }
+  .outline-btn:active, .room-btn:active, .nav-item-btn:active,
+  .status-chip:active, .attendance-status-chip:active, .presence-pill:active, .muted-pill:active,
+  .live-security-pill:active, .media-kind-pill:active, .quick-strip-pill:active, .subj-toggle-chip:active,
+  .chip-x-btn:active, .subtab-btn:active, .add-subject-btn:active, .auth-visitor-btn:active,
+  .chat-send-btn:active, .confirm-presence-btn:active, .reject-presence-btn:active, .danger-outline-btn:active,
+  .itutor-cal-nav-btn:active, .mobile-chat-back-btn:active, .mv-close-btn:active, .row-edit-mini-btn:active,
+  .mobile-menu-trigger:active, .mobile-search-toggle:active, .flyer-poster-preview:active,
+  .itutor-date-trigger:active, .message-notification:active, .upload-picker-label:active,
+  .attendance-file-label:active, .attendance-manual-fallback:active, .attendance-type-picker:active,
+  .quiet-disclosure-summary:active, .checklist-row:active, .clickable-list-row:active,
+  .itutor-select-trigger:active, .contact-mini-action:active, .nav-more-summary:active, .status-pill-btn:active {
+    transform: scale(.97);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-delay: 0ms !important; transition-delay: 0ms !important; }
