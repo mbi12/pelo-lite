@@ -1,0 +1,22 @@
+name: UI quality audit
+on:
+  push:
+    branches: ['arena/fe639199-pelo-lite']
+    paths: ['public/**', 'scripts/ui-audit.mjs', 'package*.json', '.github/workflows/ui-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: Audit mobile screens with synthetic accounts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run audit:ui

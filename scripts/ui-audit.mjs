@@ -1,0 +1,102 @@
+// Read-only browser audit against local, synthetic accounts. No production API is contacted.
+import { createApp } from '../server.js';
+import { chromium } from 'playwright-core';
+import axe from 'axe-core';
+
+const server = await new Promise(resolve => {
+  const instance = createApp().listen(0, '127.0.0.1', () => resolve(instance));
+});
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
+  args: ['--no-sandbox'], headless: true
+});
+const scenarios = [
+  ['admin-itutor', 'admin', ['overview', 'progress', 'subjects', 'admissions', 'assignments', 'messages', 'timetable', 'toolkit', 'broadcasts', 'tuition', 'account']],
+  ['tch-naledi', 'teacher', ['overview', 'subjects', 'assignments', 'messages', 'account']],
+  ['stu-thabo', 'student', ['overview', 'progress', 'assignments', 'messages', 'account']],
+  ['par-grace', 'parent', ['overview', 'progress', 'assignments', 'messages', 'account']],
+  ['admin-itutor', 'admin', ['overview', 'subjects', 'messages', 'account'], 'night']
+];
+const findings = new Map();
+let screens = 0;
+try {
+  for (const [id, role, views, theme = 'light'] of scenarios) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    await context.addInitScript(({ userId, theme }) => {
+      localStorage.setItem('itutor_secure_session_v1', 'local-browser-test-only');
+      localStorage.setItem('itutor_session_v4', JSON.stringify({ currentUserId: userId, theme, simulateOffline: true }));
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    }, { userId: id, theme });
+    await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Offline test"}' }));
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.locator('#splash-skip-btn').click();
+    await page.locator('#btn-open-mobile-drawer').waitFor({ state: 'visible', timeout: 20000 });
+    for (const view of views) {
+      await page.locator('#btn-open-mobile-drawer').click();
+      const drawer = page.locator('#mobile-drawer-panel');
+      const target = drawer.locator(`[data-nav="${view}"]`).first();
+      const isInClosedMore = await target.evaluate(el => Boolean(el.closest('details:not([open])')));
+      if (isInClosedMore) await drawer.locator('[data-more-navigation] > summary').click();
+      await target.click();
+      await page.locator('.stage-body').waitFor({ state: 'visible' });
+      const actualTheme = await page.locator('html').getAttribute('data-theme');
+      if (actualTheme !== theme) throw new Error(`Expected ${theme} theme, got ${actualTheme}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      if (overflow) throw new Error(`Horizontal page overflow: ${role}/${view}/${theme}`);
+      if (role === 'admin' && view === 'subjects') {
+        const trigger = page.locator('#admin-assign-teacher-select + .itutor-select-wrap .itutor-select-trigger');
+        await page.locator('#admin-assign-teacher-select').evaluate(select => {
+          const option = document.createElement('option');
+          option.textContent = 'Disabled audit option';
+          option.disabled = true;
+          select.appendChild(option);
+        });
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        const listbox = page.locator('.itutor-floating-popover[role=listbox]');
+        await listbox.waitFor({ state: 'visible' });
+        if (!await listbox.getByRole('option', { name: 'Disabled audit option' }).isDisabled()) throw new Error('Disabled dropdown option can be selected');
+        if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown did not focus an option');
+        await page.keyboard.press('ArrowDown');
+        if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown arrow navigation lost focus');
+        await page.keyboard.press('Escape');
+        if (!await trigger.evaluate(el => el === document.activeElement)) throw new Error('Dropdown did not restore focus on Escape');
+      }
+      if (role === 'admin' && view === 'assignments' && theme === 'light') {
+        await page.locator('#toggle-assign-creator').click();
+        const date = page.locator('#upsert-assign-form [name=due_date]');
+        await date.focus();
+        await page.keyboard.press('Enter');
+        const calendar = page.getByRole('dialog', { name: 'Choose date' });
+        await calendar.waitFor({ state: 'visible' });
+        if (!await calendar.locator(':focus').count()) throw new Error('Calendar did not receive keyboard focus');
+        await page.keyboard.press('Escape');
+        if (!await date.evaluate(el => el === document.activeElement)) throw new Error('Calendar did not restore focus');
+        await page.locator('#toggle-assign-creator').click();
+      }
+      await page.addScriptTag({ content: axe.source });
+      const results = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+      screens++;
+      for (const violation of results.violations) {
+        const key = `${violation.id}:${violation.impact}`;
+        const entry = findings.get(key) || { id: violation.id, impact: violation.impact, screens: 0, count: 0, samples: [] };
+        entry.screens++; entry.count += violation.nodes.length;
+        for (const node of violation.nodes.slice(0, 2)) {
+          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}/${theme}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
+        }
+        findings.set(key, entry);
+      }
+    }
+    await context.close();
+  }
+  console.log(`Audited ${screens} mobile screens with synthetic accounts; no production data used.`);
+  for (const item of [...findings.values()].sort((a, b) => b.count - a.count)) {
+    console.log(`::warning::${item.id} (${item.impact}) ${item.count} elements across ${item.screens} screens. ${item.samples.join(' | ')}`);
+  }
+  if (!findings.size) console.log('No automated WCAG A/AA violations detected in sampled screens.');
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}

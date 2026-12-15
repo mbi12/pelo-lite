@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mbi — Gaborone, Botswana</title>
+<meta name="description" content="A pitch from a builder in Gaborone, Botswana — where hardware costs double and nothing ships free." />
+<meta property="og:title" content="Mbi — Gaborone, Botswana" />
+<meta property="og:description" content="Every tech video assumes you can drive to Microcenter. I can't. That's the story." />
+<meta name="theme-color" content="#0a0a0b" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23c8ff2e'/><text x='50' y='72' font-size='62' font-family='system-ui' font-weight='700' text-anchor='middle' fill='%230a0a0b'>B</text></svg>" />
+
+<style>
+  :root{
+    --bg:#0a0a0b;
+    --surface:#131316;
+    --surface-2:#1b1b20;
+    --line:#2a2a31;
+    --text:#ededef;
+    --muted:#8b8b93;
+    --accent:#c8ff2e;
+    --accent-dim:#a8dc1c;
+    --ph:#e0b341;
+    --max:1040px;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;}
+  body{
+    margin:0;background:var(--bg);color:var(--text);
+    font-family:var(--font);font-size:17px;line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* subtle background grid */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+    background-size:72px 72px;
+    opacity:.16;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 20%,transparent 75%);
+    -webkit-mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 20%,transparent 75%);
+  }
+  .wrap{position:relative;z-index:1;max-width:var(--max);margin:0 auto;padding:0 24px;}
+  a{color:inherit;}
+  .ph{
+    color:var(--ph);
+    border-bottom:1px dashed rgba(224,179,65,.55);
+    font-style:normal;
+    white-space:nowrap;
+  }
+  /* ---------- nav ---------- */
+  header{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(10,10,11,.72);border-bottom:1px solid var(--line);}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:62px;gap:16px;}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;font-size:15px;text-decoration:none;}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(200,255,46,.16);flex:none;}
+  .nav-links{display:flex;gap:26px;font-size:14px;color:var(--muted);}
+  .nav-links a{text-decoration:none;transition:color .18s;}
+  .nav-links a:hover{color:var(--text);}
+  @media(max-width:640px){.nav-links{display:none;}}
+
+  /* ---------- hero ---------- */
+  .hero{padding:clamp(64px,11vw,128px) 0 clamp(48px,7vw,80px);}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+    font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px;background:var(--surface);
+    margin-bottom:30px;
+  }
+  .eyebrow .dot{width:6px;height:6px;box-shadow:none;}
+  h1{
+    font-size:clamp(37px,7.2vw,72px);line-height:1.03;letter-spacing:-.038em;
+    font-weight:700;margin:0 0 26px;text-wrap:balance;max-width:15ch;
+  }
+  h1 em{font-style:normal;color:var(--accent);}
+  .lede{font-size:clamp(17px,2.3vw,21px);color:var(--muted);max-width:60ch;margin:0 0 38px;line-height:1.6;text-wrap:pretty;}
+  .lede strong{color:var(--text);font-weight:600;}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;}
+  .btn{
+    display:inline-flex;align-items:center;gap:9px;font-size:15px;font-weight:600;
+    padding:14px 25px;border-radius:10px;text-decoration:none;border:1px solid transparent;
+    transition:transform .15s,background .18s,border-color .18s;cursor:pointer;font-family:inherit;
+  }
+  .btn-primary{background:var(--accent);color:#0a0a0b;}
+  .btn-primary:hover{background:#d6ff5c;transform:translateY(-1px);}
+  .btn-ghost{background:transparent;color:var(--text);border-color:var(--line);}
+  .btn-ghost:hover{border-color:#4a4a55;background:var(--surface);}
+  .arrow{font-size:17px;line-height:1;}
+
+  /* ---------- stat strip ---------- */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+  .stat{padding:30px 0 30px 0;padding-right:20px;}
+  .stat + .stat{padding-left:26px;border-left:1px solid var(--line);}
+  .stat b{display:block;font-size:clamp(28px,4.4vw,40px);font-weight:700;letter-spacing:-.03em;color:var(--text);line-height:1.1;margin-bottom:4px;}
+  .stat span{font-size:13px;color:var(--muted);font-family:var(--mono);letter-spacing:.03em;}
+  @media(max-width:640px){
+    .stats{grid-template-columns:1fr;}
+    .stat{padding:22px 0;}
+    .stat + .stat{padding-left:0;border-left:0;border-top:1px solid var(--line);}
+  }
+
+  /* ---------- sections ---------- */
+  section{padding:clamp(64px,9vw,110px) 0;}
+  .section-label{
+    font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--muted);margin-bottom:20px;display:flex;align-items:center;gap:12px;
+  }
+  .section-label::before{content:"";width:26px;height:1px;background:var(--accent);flex:none;}
+  h2{font-size:clamp(27px,4.6vw,42px);line-height:1.12;letter-spacing:-.03em;font-weight:680;margin:0 0 18px;max-width:22ch;text-wrap:balance;}
+  .section-intro{color:var(--muted);max-width:58ch;margin:0 0 44px;font-size:17px;text-wrap:pretty;}
+
+  /* ---------- cards ---------- */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;}
+  @media(max-width:860px){.cards{grid-template-columns:1fr;}}
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:26px 24px;transition:border-color .2s,background .2s,transform .2s;
+  }
+  .card:hover{border-color:#3a3a44;background:var(--surface-2);transform:translateY(-2px);}
+  .card-num{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em;margin-bottom:14px;}
+  .card h3{font-size:17px;font-weight:640;margin:0 0 9px;letter-spacing:-.01em;line-height:1.35;}
+  .card p{font-size:15px;color:var(--muted);margin:0;line-height:1.62;}
+
+  /* ---------- work ---------- */
+  .work{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  @media(max-width:800px){.work{grid-template-columns:1fr;}}
+  .work-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:24px;display:flex;flex-direction:column;gap:12px;min-height:170px;
+    transition:border-color .2s,background .2s;
+  }
+  .work-card:hover{border-color:#3a3a44;background:var(--surface-2);}
+  .work-tag{
+    font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--muted);background:var(--surface-2);border:1px solid var(--line);
+    border-radius:5px;padding:4px 9px;align-self:flex-start;
+  }
+  .work-card h3{font-size:16px;font-weight:640;margin:0;letter-spacing:-.01em;line-height:1.4;}
+  .work-card p{font-size:14.5px;color:var(--muted);margin:0;line-height:1.6;flex:1;}
+  .work-card a{font-size:13.5px;color:var(--accent);text-decoration:none;font-weight:600;align-self:flex-start;border-bottom:1px solid transparent;transition:border-color .18s;}
+  .work-card a:hover{border-color:var(--accent);}
+
+  /* ---------- ask ---------- */
+  .ask-box{
+    background:linear-gradient(160deg,var(--surface) 0%,#0f0f12 100%);
+    border:1px solid var(--line);border-radius:18px;padding:clamp(28px,5vw,48px);
+    position:relative;overflow:hidden;
+  }
+  .ask-box::after{
+    content:"";position:absolute;top:-90px;right:-90px;width:260px;height:260px;
+    background:radial-gradient(circle,rgba(200,255,46,.13),transparent 68%);pointer-events:none;
+  }
+  .ask-box h2{max-width:20ch;}
+  .ask-box p{color:var(--muted);max-width:64ch;font-size:16.5px;line-height:1.68;text-wrap:pretty;}
+  .ask-box p + p{margin-top:16px;}
+  .ask-box strong{color:var(--text);font-weight:600;}
+  .ask-list{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:13px;max-width:64ch;}
+  .ask-list li{display:flex;gap:13px;font-size:16px;color:var(--text);line-height:1.55;}
+  .ask-list li::before{content:"→";color:var(--accent);flex:none;font-weight:700;}
+
+  /* ---------- rules ---------- */
+  .rules{
+    margin-top:20px;background:rgba(200,255,46,.035);border:1px solid rgba(200,255,46,.18);
+    border-radius:14px;padding:clamp(22px,4vw,32px);
+  }
+  .rules-head{display:flex;align-items:center;gap:11px;margin-bottom:16px;}
+  .rules-head span:first-child{font-size:19px;}
+  .rules-head h3{margin:0;font-size:15px;font-weight:680;letter-spacing:.02em;text-transform:uppercase;font-family:var(--mono);color:var(--accent);}
+  .rules ul{margin:0;padding-left:20px;display:grid;gap:10px;}
+  .rules li{font-size:15px;color:var(--muted);line-height:1.6;}
+  .rules li b{color:var(--text);font-weight:600;}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line);padding:52px 0 64px;}
+  .foot-grid{display:flex;flex-wrap:wrap;gap:32px;justify-content:space-between;align-items:flex-start;}
+  .foot-left h3{font-size:19px;font-weight:660;margin:0 0 7px;letter-spacing:-.015em;}
+  .foot-left p{font-size:15px;color:var(--muted);margin:0;max-width:36ch;}
+  .contact{display:flex;flex-direction:column;gap:9px;font-size:15px;}
+  .contact a{text-decoration:none;color:var(--text);display:inline-flex;align-items:center;gap:8px;transition:color .18s;}
+  .contact a:hover{color:var(--accent);}
+  .contact .k{color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;min-width:74px;display:inline-block;}
+  .legal{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);font-size:13px;color:#5e5e68;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;}
+
+  /* reveal */
+  .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease;}
+  .reveal.in{opacity:1;transform:none;}
+  @media(prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none;}
+    html{scroll-behavior:auto;}
+    .card:hover,.work-card:hover,.btn-primary:hover{transform:none;}
+  }
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a href="#top" class="brand"><span class="dot"></span>Mbi</a>
+    <nav class="nav-links">
+      <a href="#angle">The angle</a>
+      <a href="#work">My work</a>
+      <a href="#ask">The ask</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <div class="wrap hero">
+    <div class="eyebrow"><span class="dot"></span>Gaborone, Botswana · full-stack web apps</div>
+
+    <h1>Every PC build video assumes you can <em>just drive to Microcenter.</em> I can't.</h1>
+
+    <p class="lede">
+      I'm <strong>Mbi</strong>, and I build <strong>full-stack web apps</strong>
+      out of Gaborone, Botswana. It's a country where a used GPU costs more than a month's salary and
+      nothing ships free. <strong>That's not a complaint — it's the story nobody with a camera is telling.</strong>
+    </p>
+
+    <div class="actions">
+      <a href="#ask" class="btn btn-primary">Read the pitch <span class="arrow">→</span></a>
+      <a href="#work" class="btn btn-ghost">See actual work</a>
+    </div>
+  </div>
+
+  <!-- ============ STATS ============ -->
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b>19</b><span>MONTHS BUILDING</span></div>
+      <div class="stat"><b>5</b><span>APPS SHIPPED</span></div>
+      <div class="stat"><b>4</b><span>LIVE ON THE WEB</span></div>
+    </div>
+  </div>
+
+  <!-- ============ THE ANGLE ============ -->
+  <section id="angle">
+    <div class="wrap">
+      <div class="section-label reveal">What you get out of it</div>
+      <h2>You're not sending a PC. You're sending a camera crew a story.</h2>
+      <p class="section-intro reveal">
+        A free machine costs you money. A machine that produces a series costs you nothing. Here is
+        what the camera sees that yours can't:
+      </p>
+
+      <div class="cards">
+        <div class="card reveal">
+          <div class="card-num">01</div>
+          <h3>The mark-up video</h3>
+          <p>Same GPU, two receipts. US MSRP next to the Gaborone street price with the duty bill
+             attached. It's a 30-second format that writes itself, and no creator in the US can film
+             it because they've never paid the import price.</p>
+        </div>
+        <div class="card reveal">
+          <div class="card-num">02</div>
+          <h3>The build nobody else films</h3>
+          <p>Unboxing through customs clearance, first boot on a generator-backed desk, a year of
+             real use with real power cuts. "PC in the most expensive country for electronics" is a
+             video your US audience hasn't seen and your sponsors can't replicate.</p>
+        </div>
+        <div class="card reveal">
+          <div class="card-num">03</div>
+          <h3>An audience that buys what you sell</h3>
+          <p>60 million people in the region, almost no tech content made for them, and import tax
+             makes every upgrade decision a big one. That's a market, not a favour. Every clip is
+             aimed at people who can't walk into Microcenter either.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WORK ============ -->
+  <section id="work">
+    <div class="wrap">
+      <div class="section-label reveal">Receipts</div>
+      <h2>What I've actually made</h2>
+      <p class="section-intro reveal">
+        Every card opens a live product. No mockups, no dead links.
+      </p>
+
+      <div class="work">
+        <div class="work-card reveal">
+          <span class="work-tag">Salon booking PWA · live</span>
+          <h3>Nicole Beauty Parlour</h3>
+          <p>A real Gaborone salon runs on this: hairstyle marketplace, BWP size-by-length price
+             matrix, booking wizard with locked time slots, owner admin panel, and a messaging desk.
+             Ships as a web app, an Android APK and an iOS build via Capacitor.</p>
+          <a href="https://kasiprice.vercel.app" target="_blank" rel="noopener">kasiprice.vercel.app →</a>
+        </div>
+        <div class="work-card reveal">
+          <span class="work-tag">Edtech platform · live</span>
+          <h3>ı-tutor</h3>
+          <p>A tutoring platform built on Supabase auth and Postgres, with web push notifications.
+             "Confidence in learning" — built here, for learners here.</p>
+          <a href="https://i-tutor-alpha.vercel.app" target="_blank" rel="noopener">i-tutor-alpha.vercel.app →</a>
+        </div>
+        <div class="work-card reveal">
+          <span class="work-tag">Services marketplace · live</span>
+          <h3>ServeHub</h3>
+          <p>Two-sided marketplace: providers list free, clients subscribe to unlock messaging and
+             booking, then deal directly. Running on real listings already.</p>
+          <a href="https://servehub-rust.vercel.app" target="_blank" rel="noopener">servehub-rust.vercel.app →</a>
+        </div>
+        <div class="work-card reveal">
+          <span class="work-tag">Voice assistant · open source</span>
+          <h3>Pelo Lite — Sweetie</h3>
+          <p>A browser voice assistant in one HTML file: Web Speech recognition, speech synthesis,
+             a command router and zero backend. This is the repo you're reading.</p>
+          <a href="https://pelo-lite-five.vercel.app" target="_blank" rel="noopener">pelo-lite-five.vercel.app →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ THE ASK ============ -->
+  <section id="ask">
+    <div class="wrap">
+      <div class="ask-box reveal">
+        <div class="section-label">The ask</div>
+        <h2>Here's exactly what I'm asking for</h2>
+
+        <p>
+          <strong>Entry into whatever you're running</strong> — if there are published rules, point me at
+          them and I'll follow them exactly. If it's US-only, tell me straight and I'll stop asking.
+        </p>
+        <p>
+          <strong>If it's a machine:</strong> one that gets here legally and in one piece, and that I can
+          document honestly on camera. I'll put it to work — a full build log, an import-cost breakdown,
+          and a year of real-world use from somewhere these parts never get reviewed.
+        </p>
+        <p>
+          <strong>Or make it a trade, not a gift:</strong> loan or sponsor a unit and you own the footage.
+          Full cuts, raw B-roll, stills — yours to post. If the first video performs, the next one is a
+          paid series and you already have the numbers. You're not out a PC; you're buying a story
+          nobody else can film.
+        </p>
+
+        <ul class="ask-list">
+          <li>I'll film the unboxing, the duty bill, and the first boot — no cuts.</li>
+          <li>You get the footage, the stills, and the raw clips for your own channels. No restrictions.</li>
+          <li>If it doesn't work out, say so once and I'll drop it. No follow-up campaign.</li>
+        </ul>
+      </div>
+
+      <!-- Ground rules: protects you, and signals to a real creator that you're not a mark -->
+      <div class="rules reveal">
+        <div class="rules-head">
+          <span aria-hidden="true">🔒</span>
+          <h3>Ground rules — read before you reply</h3>
+        </div>
+        <ul>
+          <li><b>I don't pay fees.</b> No shipping deposits, no "customs clearance," no insurance, no gift cards, no crypto. Ever.</li>
+          <li><b>I don't share bank, card, or ID details over DM.</b> Not to claim a prize, not to "verify" anything.</li>
+          <li><b>Everything goes through public channels</b> — a posted giveaway, or your management's official email. If it needs to move to WhatsApp or Telegram, that's the scam, not the deal.</li>
+          <li><b>Nothing here is fabricated.</b> Every project linked above is one I can open on request.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section id="contact" style="padding-top:0;">
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-left">
+          <h3>Want to check I'm real first?</h3>
+          <p>Fair. Ask for a live call, or a story mention of my handle. Ten seconds of your time and it settles it.</p>
+        </div>
+        <div class="contact">
+          <a href="mailto:sebelembi@gmail.com">sebelembi@gmail.com</a>
+          <a href="https://github.com/mbi12" target="_blank" rel="noopener">github.com/mbi12</a>
+        </div>
+      </div>
+
+      <div class="legal">
+        <span>Mbi · Gaborone, Botswana</span>
+        <span id="updated">Updated December 2026</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  // Scroll reveal
+  (function(){
+    var els = document.querySelectorAll('.reveal');
+    if (!('IntersectionObserver' in window)) {
+      els.forEach(function(e){ e.classList.add('in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    els.forEach(function(e){ io.observe(e); });
+  })();
+</script>
+</body>
+</html>
