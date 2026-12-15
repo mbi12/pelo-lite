@@ -1,10 +1,10 @@
-const CACHE_NAME = 'itutor-standalone-v71';
+const CACHE_NAME = 'itutor-standalone-v72';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-    '/css/styles.css?v=71',
+    '/css/styles.css?v=72',
   '/css/styles.css',
-    '/js/app.js?v=68',
+    '/js/app.js?v=69',
   '/js/app.js',
   '/js/attendanceClient.js',
   '/js/emblem.js',
@@ -19,6 +19,7 @@ const OFFLINE_ASSETS = [
   '/js/buttonFeedback.js',
   '/js/liquidGlass.js',
   '/js/liquidDock.js',
+  '/js/liquidHoverLens.js',
   '/js/navigationLayout.js',
   '/js/nativeRuntime.js',
   '/js/appUpdates.js',
