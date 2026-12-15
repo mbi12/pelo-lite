@@ -40,7 +40,9 @@ jobs:
               page.on('response', r => { if (r.status() >= 400) console.log('::warning::HTTP '+r.status()+' '+r.url()); });
               page.on('requestfailed', r => console.log('::warning::Request failed: ' + r.url() + ' ' + r.failure()?.errorText));
               const response = await page.goto('https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-design-review/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-              console.log('::notice::Page HTTP ' + response.status() + ' script=' + (await page.locator('script[type=module]').getAttribute('src')));
+              console.log('::notice::Page HTTP ' + response.status() + ' URL ' + page.url() + ' content-type ' + (response.headers()['content-type'] || 'none'));
+              console.log('::notice::Page content ' + (await page.content()).slice(0, 400).replace(/\n/g, ' '));
+              console.log('::notice::Script count ' + await page.locator('script[type=module]').count());
               await page.waitForTimeout(3000);
               console.log('::notice::Page HTML excerpt ' + (await page.locator('#app').innerHTML()).slice(0, 100).replace(/\n/g, ' '));
               await page.locator('#splash-skip-btn').click({timeout: 12000});
