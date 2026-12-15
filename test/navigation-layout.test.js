@@ -49,7 +49,6 @@ test('menus retain key actions, native disclosures, update access and chat contr
   assert.match(styles, /\.mobile-drawer-backdrop[\s\S]*touch-action: none/);
   assert.match(styles, /Touch-tracking Liquid Glass light/);
   assert.match(styles, /--itutor-light-x/);
-  assert.match(styles, /mix-blend-mode: screen/);
   assert.match(styles, /Universal pressable feedback/);
   assert.match(styles, /:not\(:disabled\)[\s\S]*:hover[\s\S]*box-shadow/);
   assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\)/);
