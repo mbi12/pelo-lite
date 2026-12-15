@@ -48,7 +48,7 @@ export function installButtonFeedback(doc = document, win = window) {
       if (isInput) button.classList.remove('itutor-animated-input-text');
       active.delete(button);
     };
-    active.set(button, { cleanup, timer: win.setTimeout(cleanup, 400) });
+    active.set(button, { cleanup, timer: win.setTimeout(cleanup, 750) });
   }
   const listeners = [];
   function listen(type, handler, options = true) {

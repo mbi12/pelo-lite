@@ -97,6 +97,8 @@ test('input button lettering has an effect without moving the control', () => {
 test('only the label animates; feedback is finite, reduced-motion aware and available offline', () => {
   const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  assert.match(css, /itutorLabelBounce \.62s/);
+  assert.match(css, /28% \{ transform: translateY\(-3px\) scale\(1\.25\)/);
   assert.match(css, /@keyframes itutorLabelBounce/);
   assert.doesNotMatch(css, /itutor-button-pulse|itutorButtonBounce/);
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*\.itutor-animated-label, \.itutor-animated-input-text \{ animation: none !important/);
