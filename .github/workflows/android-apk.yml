@@ -30,7 +30,7 @@ jobs:
       - name: Transfer and verify public test file
         run: |
           set -euo pipefail
-          EXPECTED='b578c97c41c52c4785f053f8bf1b9196e7e5eb49a9e887ad4160f62761d4eaf6'
+          EXPECTED='39a36431c2d691f88245cfe351076c980949021c55c34673987174245b697cb3'
           echo "$EXPECTED  apk/app-release.apk" | sha256sum -c -
           curl --fail --show-error --silent --max-time 90 -H 'Content-Type: application/vnd.android.package-archive' \
             --data-binary @apk/app-release.apk https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-test-upload-124
