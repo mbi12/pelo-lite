@@ -5530,3 +5530,41 @@ button:disabled { cursor: wait; opacity: 0.58; }
 @media (prefers-reduced-motion: reduce) {
   .itutor-animated-label, .itutor-animated-input-text { animation: none !important; }
 }
+
+/* Familiar places stay visible; everything else is behind labelled menus. */
+.nav-more, .rail-options { width: 100%; min-width: 0; }
+.nav-more-summary, .rail-options > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center;
+  gap: .5rem; min-height: 44px; padding: .6rem .75rem; border-radius: 10px;
+  color: var(--sidebar-text); font-size: .8rem; font-weight: 750;
+}
+.nav-more-summary::-webkit-details-marker, .rail-options > summary::-webkit-details-marker,
+.secondary-actions > summary::-webkit-details-marker { display: none; }
+.nav-more-summary:hover, .rail-options > summary:hover { background: rgba(255,255,255,.08); }
+.nav-more-chevron, .rail-options > summary > span:last-child { margin-left: auto; }
+.nav-more[open] .nav-more-chevron, .rail-options[open] > summary > span:last-child { transform: rotate(180deg); }
+.nav-more-items { display: flex; flex-direction: column; gap: .25rem; padding: .15rem 0 .3rem .35rem; }
+.rail-options > summary { color: var(--sidebar-muted); min-height: 40px; padding: .4rem .45rem; }
+.rail-options-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; padding-top: .35rem; }
+.rail-options-items .rail-mini-btn { min-height: 40px; text-align: center; }
+
+/* Menus expand in the page instead of being clipped by small screens. */
+.secondary-actions { min-width: 0; max-width: 100%; }
+.secondary-actions > summary {
+  list-style: none; cursor: pointer; min-height: 44px; padding: .55rem .75rem;
+  border: 1px solid var(--border-strong); border-radius: 11px;
+  display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+  background: var(--surface-ivory); color: var(--charcoal); font-size: .82rem; font-weight: 750;
+}
+.secondary-actions > summary:hover, .secondary-actions[open] > summary { background: var(--surface-recessed); }
+.secondary-actions[open] > summary > span { transform: rotate(180deg); }
+.secondary-actions-list {
+  display: flex; flex-direction: column; gap: .2rem; margin-top: .35rem; padding: .3rem;
+  min-width: 200px; max-width: min(100%, 320px); border: 1px solid var(--border-strong);
+  border-radius: 12px; background: var(--surface-ivory);
+}
+.secondary-actions-list .more-menu-item { min-height: 44px; white-space: normal; }
+@media (max-width: 620px) {
+  .page-header-row .secondary-actions, .progress-page-header .secondary-actions,
+  .secondary-actions-list { width: 100%; max-width: 100%; }
+}

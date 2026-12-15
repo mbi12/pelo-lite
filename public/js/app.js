@@ -1,5 +1,6 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { installButtonFeedback } from './buttonFeedback.js';
+import { groupNavigation } from './navigationLayout.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
 import { latestMessagesByRoom, updateRenderedMarkup, captureChatMessageIds, animateNewChatMessages } from './chatPerformance.js';
@@ -179,6 +180,8 @@ const ui = {
   // Mobile responsive shell state
   mobileDrawerOpen: false,
   mobileSearchOpen: false,
+  moreNavigationOpen: { rail: null, drawer: null },
+  appOptionsOpen: { rail: false, drawer: false },
 
   // Live timer & scratchpad
   timerSeconds: 25 * 60,
@@ -717,6 +720,21 @@ function renderMoreMenu(itemsHtml) {
       </div>
     </details>
   `;
+}
+
+// Explicit labels keep less common actions discoverable without crowding the page.
+function renderSecondaryActions(itemsHtml, label = 'More actions') {
+  return `<details class="secondary-actions">
+    <summary>${esc(label)} <span aria-hidden="true">⌄</span></summary>
+    <div class="secondary-actions-list">${itemsHtml}</div>
+  </details>`;
+}
+
+function renderSubjectOptions() {
+  return renderSecondaryActions(`
+    <button type="button" class="more-menu-item" data-open-add-subject="1">${ICONS.plus} Add Subject</button>
+    <button type="button" class="more-menu-item" data-nav="subjects">${ICONS.toolkit} Manage Subjects</button>
+  `, 'Subject options');
 }
 
 function getActiveUser() {
@@ -1945,12 +1963,10 @@ function buildAdmissionsStage(user) {
         <p>Approve applicants in 1 click or manage any Student, Parent, Teacher, or Staff account.</p>
       </div>
       <div class="action-cluster">
-        <button type="button" class="outline-btn add-subject-btn" data-open-add-subject="1">
-          ${ICONS.plus} Add Subject
-        </button>
         <button class="dark-cta-btn" id="btn-toggle-new-account">
           ${ICONS.plus} ${ui.showNewAccountForm || editingAcc ? 'Close' : 'New Account'}
         </button>
+        ${renderSubjectOptions()}
       </div>
     </div>
 
@@ -2697,8 +2713,8 @@ function buildOverviewStage(user) {
       ${
         isStaff(user)
           ? `<div class="action-cluster">
-              <button type="button" class="outline-btn add-subject-btn" data-open-add-subject="1">${ICONS.plus} Add Subject</button>
               <button class="dark-cta-btn" id="quick-new-assign-btn">${ICONS.plus} Post Homework</button>
+              ${renderSubjectOptions()}
             </div>`
           : `<button class="dark-cta-btn" data-open-toolkit="quiz">${ICONS.quiz} Quick Practice</button>`
       }
@@ -2832,8 +2848,11 @@ function buildProgressStage(user) {
         <p>Clear next steps for ${esc(target.name)}, calculated from saved marks, attendance and homework.</p>
       </div>
       <div class="action-cluster">
-        <button type="button" class="outline-btn" id="download-progress-report">${ICONS.download} Weekly Report</button>
         <button type="button" class="dark-cta-btn" id="download-homework-calendar">${ICONS.timetable} Add Reminders</button>
+        ${renderSecondaryActions(`
+          <button type="button" class="more-menu-item" id="download-progress-report">${ICONS.download} Download Weekly Report</button>
+          <button type="button" class="more-menu-item" data-nav="assignments">${ICONS.assignment} View Homework</button>
+        `, 'Reports & homework')}
       </div>
     </div>
 
@@ -3134,10 +3153,10 @@ function buildAssignmentsStage(user) {
       ${
         canManage
           ? `<div class="action-cluster">
-              <button type="button" class="outline-btn add-subject-btn" data-open-add-subject="1">${ICONS.plus} Add Subject</button>
               <button class="dark-cta-btn" id="toggle-assign-creator">${ICONS.plus} ${
               ui.showAssignCreator || editingAsg ? 'Close' : 'Post Homework'
             }</button>
+              ${renderSubjectOptions()}
             </div>`
           : ''
       }
@@ -3536,7 +3555,7 @@ function buildSubjectStudioStage(user) {
       </div>
     </div>
 
-    <!-- SUBJECT TABS BAR + ADD SUBJECT PILL -->
+    <!-- SUBJECT TABS BAR -->
     <div class="subject-pills-bar" role="tablist" aria-label="Subjects">
       ${availableSubjects
         .map((subj) => {
@@ -3554,9 +3573,6 @@ function buildSubjectStudioStage(user) {
           `;
         })
         .join('')}
-      <button type="button" class="subject-tab-add-btn" data-open-add-subject="1">
-        ${ICONS.plus} <span>Add Subject</span>
-      </button>
     </div>
 
     <!-- SUBJECT HEADER & TEACHER ASSIGNMENT STRIP (FULL ADMIN CONTROL) -->
@@ -5387,15 +5403,13 @@ function buildTuitionContactsStage(user) {
           <p class="row-sub">Upload promotional flyers/posters, add or edit tuition packages & subject rates, or update the registration fee anytime.</p>
         </div>
         <div class="admin-studio-actions">
-          <button type="button" class="gold-cta-btn" id="toggle-flyer-form-btn" data-toggle-flyer-form="1">
-            ${ICONS.photo} <span>${ui.showFlyerForm || editingFlyer ? 'Close Flyer Form' : '+ Add Flyer'}</span>
-          </button>
           <button type="button" class="dark-cta-btn" id="toggle-new-plan-btn">
             ${ICONS.plus} <span>${ui.showNewPlanForm || editingPlan ? 'Close Price Form' : '+ Add Price'}</span>
           </button>
-          <button type="button" class="outline-btn" id="toggle-tuition-editor">
-            ${ICONS.edit} <span>${ui.showTuitionEditor ? 'Close Settings' : 'Reg Fee & Contacts'}</span>
-          </button>
+          ${renderSecondaryActions(`
+            <button type="button" class="more-menu-item" id="toggle-flyer-form-btn" data-toggle-flyer-form="1">${ICONS.photo} ${ui.showFlyerForm || editingFlyer ? 'Close Flyer Form' : 'Add Flyer'}</button>
+            <button type="button" class="more-menu-item" id="toggle-tuition-editor">${ICONS.edit} ${ui.showTuitionEditor ? 'Close Settings' : 'Registration Fee & Contacts'}</button>
+          `, 'Flyers & settings')}
         </div>
       </section>
     `
@@ -5719,17 +5733,21 @@ function renderApp(opts = {}) {
   else if (ui.view === 'tuition') centerHTML = buildTuitionContactsStage(user);
   else if (ui.view === 'account') centerHTML = buildMyAccountStage(user);
 
-  const navButtonsMarkup = (uidSuffix) =>
-    navItems
-      .map(
-        (item) => `
-      <button class="nav-item-btn ${ui.view === item.id ? 'is-active' : ''}" data-nav="${item.id}" data-nav-src="${uidSuffix}">
+  const { primary: primaryNav, more: moreNav } = groupNavigation(navItems, user.role);
+  const navButtonsMarkup = (uidSuffix) => {
+    const buttonMarkup = (item) => `
+      <button class="nav-item-btn ${ui.view === item.id ? 'is-active' : ''}" data-nav="${item.id}" data-nav-src="${uidSuffix}" ${ui.view === item.id ? 'aria-current="page"' : ''}>
         <span class="nav-item-left">${item.icon} <span>${esc(item.label)}</span></span>
         ${item.badge ? `<span class="nav-badge">${esc(item.badge)}</span>` : ''}
-      </button>
-    `
-      )
-      .join('');
+      </button>`;
+    const expanded = ui.moreNavigationOpen[uidSuffix] ?? moreNav.some(item => item.id === ui.view);
+    const hasPendingAdmissions = moreNav.some(item => item.id === 'admissions') && pendingAdmissions > 0;
+    return `${primaryNav.map(buttonMarkup).join('')}${moreNav.length ? `
+      <details class="nav-more" data-more-navigation="${uidSuffix}" ${expanded ? 'open' : ''}>
+        <summary class="nav-more-summary"><span>More sections</span>${hasPendingAdmissions ? `<span class="nav-badge" aria-label="${pendingAdmissions} pending applications">${pendingAdmissions}</span>` : ''}<span class="nav-more-chevron" aria-hidden="true">⌄</span></summary>
+        <div class="nav-more-items">${moreNav.map(buttonMarkup).join('')}</div>
+      </details>` : ''}`;
+  };
 
   rootEl.innerHTML = `
     <div class="workspace-shell">
@@ -5766,10 +5784,13 @@ function renderApp(opts = {}) {
                 </div>
               </div>
             </div>
-            <div class="mini-btn-row">
-              <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
-              <button class="rail-mini-btn" data-action-signout="1">${user.role === 'visitor' ? 'Sign In' : 'Switch'}</button>
-            </div>
+            <details class="rail-options" data-app-options="rail" ${ui.appOptionsOpen.rail ? 'open' : ''}>
+              <summary>Account options <span aria-hidden="true">⌄</span></summary>
+              <div class="rail-options-items">
+                <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
+                <button class="rail-mini-btn" data-action-signout="1">${user.role === 'visitor' ? 'Sign In' : 'Switch Account'}</button>
+              </div>
+            </details>
           </div>
         </div>
       </aside>
@@ -5969,16 +5990,18 @@ function renderApp(opts = {}) {
           </div>
           <div class="mini-btn-row">
             <button class="rail-mini-btn" data-action-sync="1">Sync Now</button>
-            <button class="rail-mini-btn" data-action-toggle-offline="1">${offline ? 'Go Online' : 'Test Offline'}</button>
+            ${offline ? '<button class="rail-mini-btn" data-action-toggle-offline="1">Go Online</button>' : ''}
           </div>
-          <div class="mini-btn-row">
-            <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
-            <button class="rail-mini-btn" data-study-backup-save>⬇ Study backup</button>
-          </div>
-          <div class="mini-btn-row">
-            <button class="rail-mini-btn" data-action-replay="1">↻ 10s Intro</button>
-            <button class="rail-mini-btn" data-action-signout="1">Switch User</button>
-          </div>
+          <details class="rail-options" data-app-options="drawer" ${ui.appOptionsOpen.drawer ? 'open' : ''}>
+            <summary>More app options <span aria-hidden="true">⌄</span></summary>
+            <div class="rail-options-items">
+              ${!offline ? '<button class="rail-mini-btn" data-action-toggle-offline="1">Test Offline</button>' : ''}
+              <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
+              <button class="rail-mini-btn" data-study-backup-save>⬇ Study backup</button>
+              <button class="rail-mini-btn" data-action-replay="1">↻ 10s Intro</button>
+              <button class="rail-mini-btn" data-action-signout="1">Switch User</button>
+            </div>
+          </details>
         </div>
       </div>
     </aside>
@@ -6345,6 +6368,12 @@ function startAttendanceCameraForView(user) {
 }
 
 function bindWorkspaceEvents(user) {
+  document.querySelectorAll('[data-more-navigation]').forEach((panel) => {
+    panel.addEventListener('toggle', () => { if (panel.isConnected) ui.moreNavigationOpen[panel.dataset.moreNavigation] = panel.open; });
+  });
+  document.querySelectorAll('[data-app-options]').forEach((panel) => {
+    panel.addEventListener('toggle', () => { if (panel.isConnected) ui.appOptionsOpen[panel.dataset.appOptions] = panel.open; });
+  });
   document.querySelectorAll('[data-account-panel]').forEach((panel) => {
     panel.addEventListener('toggle', () => { ui.accountPanels[panel.dataset.accountPanel] = panel.open; });
   });
@@ -9280,6 +9309,10 @@ function enhanceInAppControls(root) {
 
 /* Global listeners to close open ⋯ menus & custom in-app popovers cleanly */
 document.addEventListener('click', (e) => {
+  const actionMenu = e.target.closest('.secondary-actions');
+  document.querySelectorAll('.secondary-actions[open]').forEach((menu) => {
+    if (menu !== actionMenu || e.target.closest('.secondary-actions-list button')) menu.open = false;
+  });
   if (!e.target.closest('.row-more-menu')) {
     document.querySelectorAll('.row-more-menu[open]').forEach((el) => {
       el.open = false;
@@ -9309,6 +9342,10 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const menu = e.target.closest?.('.secondary-actions[open]');
+    if (menu) { menu.open = false; menu.querySelector('summary')?.focus(); }
+  }
   if (e.key === 'Escape' && activeFloatingPopover) {
     closeActiveInAppPopover();
   }
