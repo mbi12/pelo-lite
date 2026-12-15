@@ -1,7 +1,7 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { installButtonFeedback } from './buttonFeedback.js';
 import { installLiquidGlassPointer } from './liquidGlass.js';
-import { enhanceLiquidTabbar } from './liquidDock.js';
+import { enhanceLiquidTabbar, notifyLiquidTabbar } from './liquidDock.js';
 import { groupNavigation } from './navigationLayout.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
@@ -5657,6 +5657,10 @@ function buildTuitionContactsStage(user) {
    12. CLEAN SHELL RENDERER & EVENT WIRING (ZERO TOPBAR / STRIP BUTTON CLUTTER)
    ========================================================================== */
 
+function tabbarStructureKey(nav) {
+  return [...nav.querySelectorAll('.mob-tab-btn')].map((btn) => btn.dataset.nav || '').join('|');
+}
+
 function renderApp(opts = {}) {
   closeActiveInAppPopover();
   syncDrawerScrollLock();
@@ -5814,6 +5818,7 @@ function renderApp(opts = {}) {
       </details>` : ''}`;
   };
 
+  const prevTabbar = rootEl.querySelector('.mobile-tabbar');
   rootEl.innerHTML = `
     <div class="workspace-shell">
       <!-- ZONE 1: CLEAN DESKTOP LEFT RAIL -->
@@ -6124,7 +6129,31 @@ function renderApp(opts = {}) {
   `;
 
   bindWorkspaceEvents(user);
-  enhanceLiquidTabbar(rootEl.querySelector('.mobile-tabbar'));
+  const freshTabbar = rootEl.querySelector('.mobile-tabbar');
+  if (prevTabbar && freshTabbar && tabbarStructureKey(prevTabbar) === tabbarStructureKey(freshTabbar)) {
+    // Keep the live dock across re-renders: preserving the lens element avoids the
+    // fade-in blink and spring reset that made every tab press feel choppy.
+    const freshButtons = [...freshTabbar.querySelectorAll('.mob-tab-btn')];
+    const prevButtons = [...prevTabbar.querySelectorAll('.mob-tab-btn')];
+    freshButtons.forEach((freshBtn, index) => {
+      const prevBtn = prevButtons[index];
+      if (!prevBtn) return;
+      prevBtn.classList.toggle('is-active', freshBtn.classList.contains('is-active'));
+      if (freshBtn.hasAttribute('aria-current')) prevBtn.setAttribute('aria-current', 'page');
+      else prevBtn.removeAttribute('aria-current');
+      const freshBadge = freshBtn.querySelector('.mob-tab-badge');
+      const prevBadge = prevBtn.querySelector('.mob-tab-badge');
+      if (freshBadge && !prevBadge) prevBtn.insertAdjacentHTML('beforeend', freshBadge.outerHTML);
+      else if (freshBadge && prevBadge && prevBadge.textContent !== freshBadge.textContent) {
+        prevBadge.textContent = freshBadge.textContent;
+        prevBadge.setAttribute('aria-label', freshBadge.getAttribute('aria-label') || prevBadge.getAttribute('aria-label') || '');
+      } else if (!freshBadge && prevBadge) prevBadge.remove();
+    });
+    freshTabbar.replaceWith(prevTabbar);
+    notifyLiquidTabbar();
+  } else {
+    enhanceLiquidTabbar(freshTabbar);
+  }
   enhanceInAppControls(rootEl);
   configureAttendanceLiveUpdates(user);
   if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);
