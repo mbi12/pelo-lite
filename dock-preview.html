@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>iTutor · Liquid Glass Dock Preview</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎓%3C/text%3E%3C/svg%3E" />
+<!-- The real app stylesheet + the real liquid glass dock modules — nothing is copied. -->
+<link rel="stylesheet" href="public/css/styles.css" />
+<style>
+  /* Preview-only page chrome. The dock itself is styled entirely by the app's styles.css. */
+  .preview-wrap { max-width: 560px; margin: 0 auto; padding: 1.1rem 1rem 9rem; }
+  .preview-hero {
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 22px;
+    padding: 1.1rem 1.2rem;
+    box-shadow: 0 14px 34px rgba(30, 31, 29, 0.12);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  }
+  .preview-hero h1 { font-size: 1.35rem; letter-spacing: -0.02em; margin: 0 0 0.35rem; }
+  .preview-hero p { margin: 0; font-size: 0.88rem; line-height: 1.5; color: rgba(30, 31, 29, 0.72); }
+  .preview-badge {
+    display: inline-block; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em;
+    text-transform: uppercase; color: #1E1F1D; background: var(--gold, #F2B728);
+    border-radius: 999px; padding: 0.3rem 0.7rem; margin-bottom: 0.7rem;
+  }
+  .preview-card {
+    background: rgba(255, 255, 255, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 18px;
+    padding: 0.95rem 1.05rem;
+    margin-top: 0.8rem;
+    box-shadow: 0 10px 26px rgba(30, 31, 29, 0.09);
+  }
+  .preview-card h2 { font-size: 0.98rem; margin: 0 0 0.3rem; }
+  .preview-card p { margin: 0; font-size: 0.82rem; line-height: 1.5; color: rgba(30, 31, 29, 0.66); }
+  .preview-actions { display: flex; gap: 0.6rem; margin-top: 1rem; flex-wrap: wrap; }
+  .desktop-hint { display: none; }
+  @media (min-width: 921px) {
+    .desktop-hint {
+      display: block; margin-top: 1rem; padding: 0.8rem 1rem; border-radius: 14px;
+      background: rgba(242, 183, 40, 0.16); border: 1px dashed rgba(242, 183, 40, 0.7);
+      font-size: 0.84rem; font-weight: 600; color: rgba(30, 31, 29, 0.8);
+    }
+  }
+</style>
+</head>
+<body>
+  <main class="preview-wrap">
+    <header class="preview-hero">
+      <span class="preview-badge">Liquid Glass · Compact dock</span>
+      <h1>🎓 iTutor dock preview</h1>
+      <p>
+        This page loads the <strong>real app stylesheet</strong> and the <strong>real
+        liquid-glass dock code</strong> — the same files the app ships. Scroll the page,
+        tap the tabs, then <strong>press and drag along the glass dock</strong> to feel
+        the lens follow your finger.
+      </p>
+      <div class="preview-actions">
+        <button class="gold-cta-btn" type="button">Press me — glass light</button>
+        <button class="outline-btn" type="button">Second pressable</button>
+      </div>
+      <div class="desktop-hint">
+        👉 The dock only appears at phone width — narrow this window below&nbsp;920px
+        (or open this page on your phone) to see it.
+      </div>
+    </header>
+
+    <section class="preview-card">
+      <h2>➗ Mathematics · Group A</h2>
+      <p>Trigonometry drill — double-angle proofs. Scroll down: the dock floats over this content and blurs whatever passes beneath it.</p>
+    </section>
+    <section class="preview-card">
+      <h2>⚛️ Physics · Exam sprint</h2>
+      <p>Mechanics recap: Newton's laws, momentum and impulse. The compact bar is 56px tall (was 72px) with 19px icons and tighter labels.</p>
+    </section>
+    <section class="preview-card">
+      <h2>🧪 Chemistry · Moles</h2>
+      <p>Stoichiometry flashcards —10 minute session. Tap a tab above: the glass lens springs to the selection with the dock's physics.</p>
+    </section>
+    <section class="preview-card">
+      <h2>✍️ English · Essay outline</h2>
+      <p>Hook, thesis, three body paragraphs, counter-argument, conclusion. The dock stays fixed while this list scrolls under it.</p>
+    </section>
+    <section class="preview-card">
+      <h2>💻 Coding · Python basics</h2>
+      <p>Functions, f-strings and a five-day practice plan. Everything here runs client-side — no sign-in, no server, straight to the component.</p>
+    </section>
+    <section class="preview-card">
+      <h2>📅 Today's plan</h2>
+      <p>Four tasks, two done. The lens glow tracks your pointer across the buttons; haptics fire on supported phones exactly as in the app.</p>
+    </section>
+  </main>
+
+  <nav class="mobile-tabbar liquid-tabbar" aria-label="Mobile bottom navigation">
+    <button class="mob-tab-btn is-active" data-nav="progress" aria-current="page"><span>Progress</span></button>
+    <button class="mob-tab-btn" data-nav="overview"><span>Hub</span></button>
+    <button class="mob-tab-btn" data-nav="assignments"><span>Homework</span></button>
+    <button class="mob-tab-btn" data-nav="messages"><span>Chats</span></button>
+  </nav>
+
+  <script type="module">
+    import { enhanceLiquidTabbar } from './public/js/liquidDock.js';
+    import { installLiquidGlassPointer } from './public/js/liquidGlass.js';
+    import { ICONS } from './public/js/emblem.js';
+
+    const ICON_FOR = {
+      progress: ICONS.progress,
+      overview: ICONS.home,
+      assignments: ICONS.assignment,
+      messages: ICONS.messages,
+    };
+
+    const bar = document.querySelector('.mobile-tabbar');
+    bar.querySelectorAll('.mob-tab-btn').forEach((btn) => {
+      btn.insertAdjacentHTML('afterbegin', ICON_FOR[btn.dataset.nav] || ICONS.home);
+      btn.addEventListener('click', () => {
+        bar.querySelectorAll('.mob-tab-btn').forEach((other) => {
+          other.classList.remove('is-active');
+          other.removeAttribute('aria-current');
+        });
+        btn.classList.add('is-active');
+        btn.setAttribute('aria-current', 'page');
+      });
+    });
+
+    // Real app modules: spring-driven glass lens + pressable light feedback.
+    enhanceLiquidTabbar(bar);
+    installLiquidGlassPointer();
+  </script>
+</body>
+</html>
