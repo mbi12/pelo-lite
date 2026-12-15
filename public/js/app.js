@@ -42,9 +42,11 @@ import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
+import { installLiquidHoverLens } from './liquidHoverLens.js';
 
 installButtonFeedback();
 installLiquidGlassPointer();
+installLiquidHoverLens();
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.
