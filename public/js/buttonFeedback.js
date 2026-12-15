@@ -3,40 +3,52 @@
 const BUTTON_SELECTOR = "button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']";
 
 export function installButtonFeedback(doc = document, win = window) {
-  const buttonTimers = new WeakMap();
+  const active = new WeakMap();
   function showFeedback(event) {
     const target = event.target?.closest ? event.target : event.target?.parentElement;
     const button = target?.closest?.(BUTTON_SELECTOR);
     if (!button || button.matches(':disabled') || button.closest('[aria-disabled="true"]') ||
         win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const rect = button.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
 
-    // Re-trigger the finite animation on rapid successive clicks, without
-    // changing an existing transform used to position the control.
-    const previous = buttonTimers.get(button);
-    if (previous) win.clearTimeout(previous);
-    button.classList.remove('itutor-button-activated');
-    void button.offsetWidth;
-    button.classList.add('itutor-button-activated');
-    buttonTimers.set(button, win.setTimeout(() => {
-      button.classList.remove('itutor-button-activated');
-      buttonTimers.delete(button);
-    }, 400));
-
-    const pulse = doc.createElement('span');
-    pulse.className = 'itutor-button-pulse';
-    pulse.setAttribute('aria-hidden', 'true');
-    Object.assign(pulse.style, {
-      left: `${rect.left}px`, top: `${rect.top}px`,
-      width: `${rect.width}px`, height: `${rect.height}px`,
-      borderRadius: win.getComputedStyle(button).borderRadius
+    // Clear a previous effect before wrapping text again; never replace the
+    // button or its existing elements, which may have their own handlers.
+    const previous = active.get(button);
+    if (previous) { win.clearTimeout(previous.timer); previous.cleanup(); }
+    const labels = [];
+    function collect(node) {
+      for (const child of Array.from(node.childNodes)) {
+        if (child.nodeType === 3 && /\S/.test(child.nodeValue || '')) {
+          labels.push(child);
+        } else if (child.nodeType === 1 &&
+          !child.matches('svg, svg *, img, input, textarea, select, script, style, [aria-hidden="true"], [contenteditable="true"]')) {
+          collect(child);
+        }
+      }
+    }
+    collect(button);
+    const wrappers = labels.map(label => {
+      const span = doc.createElement('span');
+      span.className = 'itutor-animated-label';
+      label.parentNode.insertBefore(span, label);
+      span.appendChild(label);
+      return span;
     });
-    const remove = () => pulse.remove();
-    pulse.addEventListener('animationend', remove, { once: true });
-    doc.body.appendChild(pulse);
-    // A fallback covers interrupted animations and hidden documents.
-    win.setTimeout(remove, 550);
+    // Replaced inputs have no child text nodes; text-shadow affects their text
+    // without moving or recolouring the button itself.
+    const isInput = button.matches('input[type="button"], input[type="submit"], input[type="reset"]');
+    if (isInput) button.classList.add('itutor-animated-input-text');
+    if (!wrappers.length && !isInput) return;
+    const cleanup = () => {
+      for (const wrapper of wrappers) {
+        const parent = wrapper.parentNode;
+        if (!parent) continue;
+        while (wrapper.firstChild) parent.insertBefore(wrapper.firstChild, wrapper);
+        parent.removeChild(wrapper);
+      }
+      if (isInput) button.classList.remove('itutor-animated-input-text');
+      active.delete(button);
+    };
+    active.set(button, { cleanup, timer: win.setTimeout(cleanup, 400) });
   }
   const listeners = [];
   function listen(type, handler, options = true) {
@@ -50,7 +62,7 @@ export function installButtonFeedback(doc = document, win = window) {
     });
   } else {
     // Older Safari lacks Pointer Events and can synthesize a mouse event after
-    // touch. Ignore that synthetic mouse press so one tap gives one pulse.
+    // touch. Ignore that synthetic mouse press so one tap animates once.
     let lastTouch = -Infinity;
     listen('touchstart', event => { lastTouch = Date.now(); showFeedback(event); }, { capture: true, passive: true });
     listen('mousedown', event => {

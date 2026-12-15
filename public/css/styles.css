@@ -5498,47 +5498,32 @@ button:disabled { cursor: wait; opacity: 0.58; }
   *, *::before, *::after { animation-delay: 0ms !important; transition-delay: 0ms !important; }
 }
 
-/* Every enabled button receives the same brief, event-driven press feedback.
-   No ripple timers or continuously running effects are needed on phones. */
-:where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']) {
-  transition-property: transform, color, background-color, border-color, box-shadow, opacity;
-  transition-duration: .18s;
-  transition-timing-function: var(--ease-spring);
+/* Keep button bodies and icons still; only their visible text responds. */
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):is(:hover, :active) {
+  transform: none !important;
 }
-:where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):active {
-  transform: scale(.97);
-}
-@media (prefers-reduced-motion: reduce) {
-  :where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):active {
-    transform: none !important;
-  }
-}
+.brand-header-btn:hover .brand-emblem-svg { transform: none; }
+.nav-item-btn.is-active .nav-svg,
+.quick-strip-pill.is-active .nav-svg,
+.mob-tab-btn.is-active .nav-svg { animation: none; }
+.gold-cta-btn::after, .dark-cta-btn::after, .approve-btn::after { display: none; animation: none; }
 
-/* Press feedback starts on contact and remains visible after a quick tap, even when
-   the clicked button is replaced by a new screen. It never runs while idle. */
-.itutor-button-activated {
-  animation: itutorButtonBounce .30s cubic-bezier(.2, .8, .2, 1) !important;
-}
-@keyframes itutorButtonBounce {
-  0% { scale: .90; filter: brightness(1.18); }
-  50% { scale: 1.06; filter: brightness(1.08); }
-  100% { scale: 1; filter: brightness(1); }
-}
-.itutor-button-pulse {
-  position: fixed;
-  z-index: 2147483647;
+.itutor-animated-label {
+  display: inline-block;
   pointer-events: none;
-  border: 3px solid rgba(242, 183, 40, .95);
-  background: rgba(255, 211, 80, .24);
-  box-shadow: 0 0 0 4px rgba(242, 183, 40, .24);
-  animation: itutorButtonPulse .30s ease-out forwards;
+  animation: itutorLabelBounce .30s cubic-bezier(.2, .8, .2, 1);
 }
-@keyframes itutorButtonPulse {
-  0% { opacity: .95; transform: scale(1); }
-  45% { opacity: .8; }
-  100% { opacity: 0; transform: scale(1.16); }
+@keyframes itutorLabelBounce {
+  0% { transform: scale(.88); text-shadow: 0 0 8px rgba(242, 183, 40, .8); }
+  50% { transform: scale(1.1); text-shadow: 0 0 5px rgba(242, 183, 40, .45); }
+  100% { transform: scale(1); text-shadow: none; }
+}
+/* Input buttons have no child nodes to wrap. Animate the lettering only. */
+.itutor-animated-input-text { animation: itutorInputTextGlow .30s ease-out !important; }
+@keyframes itutorInputTextGlow {
+  0% { text-shadow: 0 0 8px rgba(242, 183, 40, .9); }
+  100% { text-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .itutor-button-activated { animation: none !important; }
-  .itutor-button-pulse { display: none; }
+  .itutor-animated-label, .itutor-animated-input-text { animation: none !important; }
 }
