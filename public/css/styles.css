@@ -406,14 +406,17 @@ a {
   position: sticky;
   top: 0;
   height: 100dvh;
-  background: var(--sidebar-bg);
+  background: color-mix(in srgb, var(--sidebar-bg) 90%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
   color: var(--sidebar-text);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 1.2rem 0.95rem;
   overflow-y: auto;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.12);
   z-index: 30;
 }
 
@@ -717,11 +720,19 @@ body.drawer-scroll-locked {
   -webkit-overflow-scrolling: touch;
   transform: translateX(-104%);
   transition: transform 0.34s var(--ease-spring);
-  box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38);
+  background: rgba(239, 231, 220, 0.86);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38), inset 1px 0 0 rgba(255, 255, 255, 0.5);
 }
 
 .mobile-drawer-panel.is-open {
   transform: translateX(0);
+}
+
+[data-theme='night'] .mobile-drawer-panel {
+  background: rgba(30, 32, 29, 0.86);
+  box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38), inset 1px 0 0 rgba(255, 255, 255, 0.1);
 }
 
 .drawer-head-row {
@@ -860,8 +871,9 @@ body.drawer-scroll-locked {
   padding: 0.56rem 0.85rem 0.56rem 2.3rem;
   border-radius: 999px;
   border: 1px solid var(--border-warm);
-  background: var(--surface-ivory);
+  background: color-mix(in srgb, var(--surface-ivory) 72%, transparent);
   color: var(--charcoal);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   font-size: 0.84rem;
   transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.2s var(--ease-spring);
 }
@@ -1051,7 +1063,7 @@ body.drawer-scroll-locked {
   justify-content: center;
   gap: 0.36rem;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(242, 183, 40, 0.28);
+  box-shadow: 0 4px 12px rgba(242, 183, 40, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -8px 16px -10px rgba(90, 60, 0, 0.45);
   max-width: 100%;
   text-align: center;
   line-height: 1.28;
@@ -1071,7 +1083,7 @@ body.drawer-scroll-locked {
   justify-content: center;
   gap: 0.38rem;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(30, 31, 29, 0.14);
+  box-shadow: 0 4px 12px rgba(30, 31, 29, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   max-width: 100%;
   text-align: center;
   line-height: 1.28;
@@ -1080,13 +1092,15 @@ body.drawer-scroll-locked {
 [data-theme='night'] .dark-cta-btn {
   background: var(--gold);
   color: #191A18;
+  box-shadow: 0 4px 12px rgba(242, 183, 40, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .outline-btn {
   appearance: none;
-  border: 1px solid var(--border-strong);
-  background: var(--surface-ivory);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 72%, transparent);
+  background: color-mix(in srgb, var(--surface-ivory) 68%, transparent);
   color: var(--charcoal);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
   padding: 0.52rem 0.86rem;
   border-radius: 11px;
   font-size: 0.79rem;
@@ -1298,6 +1312,7 @@ body.drawer-scroll-locked {
 }
 
 .panel-card {
+  position: relative;
   background: var(--surface-ivory);
   background: color-mix(in srgb, var(--surface-ivory) 76%, transparent);
   border: 1px solid var(--border-warm);
@@ -1317,6 +1332,23 @@ body.drawer-scroll-locked {
 
 [data-theme='night'] .panel-card {
   box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.panel-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.1) 32%, rgba(255, 255, 255, 0.05) 66%, rgba(255, 255, 255, 0.55));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+[data-theme='night'] .panel-card::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.06) 32%, rgba(255, 255, 255, 0.04) 66%, rgba(255, 255, 255, 0.22));
 }
 
 .animated-drop {
@@ -1345,6 +1377,7 @@ body.drawer-scroll-locked {
   padding: 0.2rem 0.58rem;
   border-radius: 999px;
   background: var(--gold-tint);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
   color: var(--gold-text);
   display: inline-flex;
   align-items: center;
@@ -1354,6 +1387,7 @@ body.drawer-scroll-locked {
 
 [data-theme='night'] .pill-badge {
   color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 .muted-pill {
@@ -1412,7 +1446,8 @@ body.drawer-scroll-locked {
 .list-row {
   padding: 0.82rem 0.92rem;
   border-radius: 14px;
-  background: var(--surface-recessed);
+  background: color-mix(in srgb, var(--surface-recessed) 84%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1427,6 +1462,10 @@ body.drawer-scroll-locked {
 .list-row:hover {
   background: var(--surface-hover);
   transform: translateX(2px);
+}
+
+[data-theme='night'] .list-row {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .list-row-lead {
@@ -1552,7 +1591,7 @@ body.drawer-scroll-locked {
 .room-btn {
   appearance: none;
   border: 1px solid transparent;
-  background: var(--surface-recessed);
+  background: color-mix(in srgb, var(--surface-recessed) 84%, transparent);
   color: var(--charcoal);
   border-radius: 14px;
   padding: 0.68rem 0.76rem;
@@ -1572,6 +1611,7 @@ body.drawer-scroll-locked {
 .room-btn.is-active {
   border-color: var(--gold);
   background: var(--gold-tint);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 16px -8px rgba(242, 183, 45, 0.45);
 }
 
 .avatar-badge {
@@ -1819,6 +1859,7 @@ body.drawer-scroll-locked {
 }
 
 .widget-card {
+  position: relative;
   background: var(--surface-ivory);
   background: color-mix(in srgb, var(--surface-ivory) 78%, transparent);
   border: 1px solid var(--border-warm);
@@ -1829,6 +1870,23 @@ body.drawer-scroll-locked {
   flex-direction: column;
   gap: 0.6rem;
   transition: transform 0.24s var(--ease-spring);
+}
+
+.widget-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.1) 32%, rgba(255, 255, 255, 0.05) 66%, rgba(255, 255, 255, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+[data-theme='night'] .widget-card::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 32%, rgba(255, 255, 255, 0.04) 66%, rgba(255, 255, 255, 0.2));
 }
 
 .widget-card:hover {
@@ -1983,14 +2041,16 @@ body.drawer-scroll-locked {
   bottom: 4.8rem;
   right: 1.5rem;
   z-index: 80;
-  background: #1E1F1D;
+  background: rgba(30, 31, 29, 0.84);
+  backdrop-filter: blur(14px) saturate(1.5);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5);
   color: #FCF9F4;
   padding: 0.68rem 1.08rem;
   border-radius: 13px;
   font-size: 0.8rem;
   font-weight: 700;
   border-left: 4px solid var(--gold);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   overflow: hidden;
   animation: toastSpringIn 0.38s var(--ease-bounce);
 }
@@ -2028,15 +2088,19 @@ body.drawer-scroll-locked {
   max-width: 1020px;
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
-  background: var(--surface-ivory);
+  background: color-mix(in srgb, var(--surface-ivory) 90%, transparent);
   border: 1px solid var(--border-warm);
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .auth-portal-grid.is-entering {
   animation: staggerRiseIn 0.48s var(--ease-spring);
+}
+
+[data-theme='night'] .auth-portal-grid {
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .auth-brand-pane {
@@ -2251,6 +2315,7 @@ body.drawer-scroll-locked {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
 }
 
 .status-chip.active {
