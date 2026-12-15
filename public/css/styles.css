@@ -5497,3 +5497,19 @@ button:disabled { cursor: wait; opacity: 0.58; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-delay: 0ms !important; transition-delay: 0ms !important; }
 }
+
+/* Every enabled button receives the same brief, event-driven press feedback.
+   No ripple timers or continuously running effects are needed on phones. */
+:where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']) {
+  transition-property: transform, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: .18s;
+  transition-timing-function: var(--ease-spring);
+}
+:where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):active {
+  transform: scale(.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button, input[type='button'], input[type='submit'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):active {
+    transform: none !important;
+  }
+}

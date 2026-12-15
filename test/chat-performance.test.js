@@ -75,3 +75,14 @@ test('reduced motion removes animation delays, and drawer reports its expanded s
   assert.match(app, /setAttribute\('aria-expanded', String\(open\)\)/);
   assert.match(app, /event\.key === 'Escape' && ui\.mobileDrawerOpen/);
 });
+
+test('all enabled button types have consistent press feedback without forcing motion for reduced-motion users', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+  const section = css.slice(css.indexOf('/* Every enabled button receives'));
+  assert.match(section, /button, input\[type='button'\], input\[type='submit'\], summary, \[role='button'\]/);
+  assert.match(section, /:not\(:disabled\):not\(\[aria-disabled='true'\]\):active/);
+  assert.match(section, /transform: scale\(\.97\)/);
+  assert.match(section, /prefers-reduced-motion: reduce[\s\S]*transform: none !important/);
+  assert.doesNotMatch(section, /animation:.*infinite/);
+});
