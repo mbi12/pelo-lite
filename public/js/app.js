@@ -1,6 +1,7 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { installButtonFeedback } from './buttonFeedback.js';
 import { installLiquidGlassPointer } from './liquidGlass.js';
+import { enhanceLiquidTabbar } from './liquidDock.js';
 import { groupNavigation } from './navigationLayout.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
@@ -6017,44 +6018,44 @@ function renderApp(opts = {}) {
     </aside>
 
     <!-- CLEAN 4-TAB MOBILE BOTTOM BAR (NO BOTTOM-CORNER MENU BUTTON) -->
-    <nav class="mobile-tabbar" aria-label="Mobile bottom navigation">
+    <nav class="mobile-tabbar liquid-tabbar" aria-label="Mobile bottom navigation">
       ${
         isParent
           ? `
-        <button class="mob-tab-btn ${ui.view === 'overview' ? 'is-active' : ''}" data-nav="overview">
+        <button class="mob-tab-btn${ui.view === 'overview' ? ' is-active' : ''}" data-nav="overview" ${ui.view === 'overview' ? 'aria-current="page"' : ''}>
           ${ICONS.home}<span>Hub</span>
         </button>
-        <button class="mob-tab-btn ${ui.view === 'progress' ? 'is-active' : ''}" data-nav="progress">
+        <button class="mob-tab-btn${ui.view === 'progress' ? ' is-active' : ''}" data-nav="progress" ${ui.view === 'progress' ? 'aria-current="page"' : ''}>
           ${ICONS.progress}<span>Progress</span>
         </button>
-        <button class="mob-tab-btn ${ui.view === 'assignments' ? 'is-active' : ''}" data-nav="assignments">
+        <button class="mob-tab-btn${ui.view === 'assignments' ? ' is-active' : ''}" data-nav="assignments" ${ui.view === 'assignments' ? 'aria-current="page"' : ''}>
           ${ICONS.assignment}<span>Homework</span>
         </button>
-        <button class="mob-tab-btn ${ui.view === 'messages' ? 'is-active' : ''}" data-nav="messages">
+        <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
           ${ICONS.messages}<span>Teachers</span>
         </button>
       `
           : `
-        <button class="mob-tab-btn ${ui.view === (user.role === 'visitor' ? 'tuition' : 'progress') ? 'is-active' : ''}" data-nav="${user.role === 'visitor' ? 'tuition' : 'progress'}">
+        <button class="mob-tab-btn${ui.view === (user.role === 'visitor' ? 'tuition' : 'progress') ? ' is-active' : ''}" data-nav="${user.role === 'visitor' ? 'tuition' : 'progress'}" ${ui.view === (user.role === 'visitor' ? 'tuition' : 'progress') ? 'aria-current="page"' : ''}>
           ${user.role === 'visitor' ? ICONS.tuition : ICONS.progress}<span>${user.role === 'visitor' ? 'Prices' : 'Progress'}</span>
         </button>
         ${
           user.role === 'teacher'
             ? `
-          <button class="mob-tab-btn ${ui.view === 'subjects' ? 'is-active' : ''}" data-nav="subjects">
+          <button class="mob-tab-btn${ui.view === 'subjects' ? ' is-active' : ''}" data-nav="subjects" ${ui.view === 'subjects' ? 'aria-current="page"' : ''}>
             ${ICONS.toolkit}<span>Subjects</span>
           </button>
         `
             : `
-          <button class="mob-tab-btn ${ui.view === 'overview' ? 'is-active' : ''}" data-nav="overview">
+          <button class="mob-tab-btn${ui.view === 'overview' ? ' is-active' : ''}" data-nav="overview" ${ui.view === 'overview' ? 'aria-current="page"' : ''}>
             ${ICONS.home}<span>Hub</span>
           </button>
         `
         }
-        <button class="mob-tab-btn ${ui.view === 'assignments' ? 'is-active' : ''}" data-nav="assignments">
+        <button class="mob-tab-btn${ui.view === 'assignments' ? ' is-active' : ''}" data-nav="assignments" ${ui.view === 'assignments' ? 'aria-current="page"' : ''}>
           ${ICONS.assignment}<span>Homework</span>
         </button>
-        <button class="mob-tab-btn ${ui.view === 'messages' ? 'is-active' : ''}" data-nav="messages">
+        <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
           ${ICONS.messages}<span>Chats</span>
         </button>
       `
@@ -6069,6 +6070,7 @@ function renderApp(opts = {}) {
   `;
 
   bindWorkspaceEvents(user);
+  enhanceLiquidTabbar(rootEl.querySelector('.mobile-tabbar'));
   enhanceInAppControls(rootEl);
   configureAttendanceLiveUpdates(user);
   if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);

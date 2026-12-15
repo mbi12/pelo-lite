@@ -45,6 +45,8 @@ test('menus retain key actions, native disclosures, update access and chat contr
   assert.match(app, /function syncDrawerScrollLock/);
   assert.match(app, /blockDrawerBackdropScroll/);
   assert.match(app, /installLiquidGlassPointer/);
+  assert.match(app, /enhanceLiquidTabbar/);
+  assert.match(app, /liquid-tabbar/);
   assert.match(styles, /html\.drawer-scroll-locked,\s*body\.drawer-scroll-locked/);
   assert.match(styles, /\.mobile-drawer-backdrop[\s\S]*touch-action: none/);
   assert.match(styles, /Touch-tracking Liquid Glass light/);
