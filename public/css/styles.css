@@ -46,7 +46,7 @@
 
   --charcoal: #F6F1E7;
   --charcoal-soft: #D6CFC2;
-  --charcoal-muted: #9B968B;
+  --charcoal-muted: #B6B0A4;
   --gold-text: #EBC46B;
 
   --border-warm: rgba(246, 241, 231, 0.09);
@@ -5367,7 +5367,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
     --sidebar-card: #1A1C19;
     --charcoal: #F6F1E7;
     --charcoal-soft: #D6CFC2;
-    --charcoal-muted: #9B968B;
+    --charcoal-muted: #B6B0A4;
     --border-warm: rgba(246, 241, 231, 0.09);
     --border-strong: rgba(246, 241, 231, 0.18);
     --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.36);
