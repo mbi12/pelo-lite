@@ -15,7 +15,8 @@ jobs:
         run: |
           set -euo pipefail
           BASE='https://ymkeuxgiktvpdahvmczy.supabase.co/functions/v1/itutor-design-review'
-          curl --fail --silent --show-error "$BASE/" -o preview.html
+          status=$(curl --silent --show-error -w '%{http_code}' "$BASE/" -o preview.html)
+          if [ "$status" != 200 ]; then echo "::error::Preview HTTP $status: $(head -c 300 preview.html)"; exit 1; fi
           grep -q 'Design preview only' preview.html
           curl --fail --silent --show-error "$BASE/js/navigationLayout.js" -o navigation.js
           grep -q 'groupNavigation' navigation.js
