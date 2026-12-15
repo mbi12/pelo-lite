@@ -20,6 +20,7 @@
   --gold-bright: #FCE078;
   --gold-mid: #E3A519;
   --gold-deep: #B57A0D;
+  --gold-text: #795000;
   --gold-tint: rgba(242, 183, 40, 0.16);
 
   --border-warm: rgba(30, 31, 29, 0.09);
@@ -46,6 +47,7 @@
   --charcoal: #F6F1E7;
   --charcoal-soft: #D6CFC2;
   --charcoal-muted: #9B968B;
+  --gold-text: #EBC46B;
 
   --border-warm: rgba(246, 241, 231, 0.09);
   --border-strong: rgba(246, 241, 231, 0.18);
@@ -1169,7 +1171,7 @@ a {
   font-weight: 850;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 [data-theme='night'] .ribbon-tag {
@@ -1259,7 +1261,7 @@ a {
 .kpi-foot {
   font-size: 0.72rem;
   font-weight: 700;
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 [data-theme='night'] .kpi-foot {
@@ -1316,7 +1318,7 @@ a {
   padding: 0.2rem 0.58rem;
   border-radius: 999px;
   background: var(--gold-tint);
-  color: var(--gold-deep);
+  color: var(--gold-text);
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
@@ -1617,7 +1619,7 @@ a {
 .msg-author {
   font-size: 0.68rem;
   font-weight: 800;
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 [data-theme='night'] .msg-author {
@@ -1658,7 +1660,7 @@ a {
 
 .quiz-choice-btn.correct {
   background: rgba(242, 183, 40, 0.3);
-  border-color: var(--gold-deep);
+  border-color: var(--gold-text);
   font-weight: 800;
   animation: checkBounce 0.36s var(--ease-bounce);
 }
@@ -1766,7 +1768,7 @@ a {
 
 .plan-bullets li::before {
   content: '✓ ';
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-weight: 900;
 }
 
@@ -1814,7 +1816,7 @@ a {
 }
 
 .timer-readout-big.is-ticking {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   animation: timerTickGlow 1s ease-in-out infinite alternate;
 }
 
@@ -2148,7 +2150,7 @@ a {
   font-weight: 850;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 [data-theme='night'] .demo-acc-role {
@@ -2230,7 +2232,7 @@ a {
 
 .status-chip.pending {
   background: rgba(242, 183, 40, 0.26);
-  color: var(--gold-deep);
+  color: var(--gold-text);
   animation: pendingGlowPulse 2.4s ease-in-out infinite alternate;
 }
 
@@ -2626,7 +2628,7 @@ a {
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-size: 0.78rem;
   font-weight: 800;
   padding: 0.2rem 0.35rem;
@@ -2864,7 +2866,7 @@ a {
   justify-content: center;
   flex-shrink: 0;
   background: rgba(242, 183, 40, 0.2);
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 .att-icon-badge.is-pdf {
@@ -3985,7 +3987,7 @@ select.is-itutor-upgraded {
 
 .itutor-select-trigger.is-open .itutor-select-chevron {
   transform: rotate(180deg);
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 .itutor-floating-popover {
@@ -4465,7 +4467,7 @@ select.is-itutor-upgraded {
 }
 
 .progress-eyebrow {
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-size: 0.67rem;
   font-weight: 900;
   letter-spacing: 0.07em;
@@ -4760,7 +4762,7 @@ select.is-itutor-upgraded {
 .eyebrow-label {
   display: block;
   margin-bottom: 0.22rem;
-  color: var(--gold-deep);
+  color: var(--gold-text);
   font-size: 0.61rem;
   font-weight: 900;
   letter-spacing: 0.095em;
@@ -5062,7 +5064,7 @@ select.is-itutor-upgraded {
 .attendance-status-chip.is-pending {
   border-color: rgba(181, 122, 13, 0.28);
   background: rgba(242, 183, 40, 0.1);
-  color: var(--gold-deep);
+  color: var(--gold-text);
 }
 
 .attendance-status-chip.is-rejected {
@@ -5072,7 +5074,7 @@ select.is-itutor-upgraded {
 }
 
 .attendance-type-tag.school { border-color: rgba(49, 98, 170, 0.28); background: rgba(49, 98, 170, 0.08); color: #315c98; }
-.attendance-type-tag.itutor { border-color: rgba(181, 122, 13, 0.28); background: rgba(242, 183, 40, 0.1); color: var(--gold-deep); }
+.attendance-type-tag.itutor { border-color: rgba(181, 122, 13, 0.28); background: rgba(242, 183, 40, 0.1); color: var(--gold-text); }
 .qr-locked-label { border-color: rgba(30, 126, 72, 0.24); color: #17683b; }
 
 .attendance-empty-state,
@@ -5133,7 +5135,7 @@ select.is-itutor-upgraded {
 }
 
 .attendance-type-picker input:checked + span {
-  border-color: var(--gold-deep);
+  border-color: var(--gold-text);
   box-shadow: 0 0 0 3px rgba(242, 183, 40, 0.14);
   transform: translateY(-1px);
 }
@@ -5405,7 +5407,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .account-disclosure > summary small { display: block; }
 .account-disclosure > summary strong { color: var(--charcoal); font-size: 0.92rem; }
 .account-disclosure > summary small { color: var(--charcoal-soft); font-size: 0.75rem; margin-top: 0.2rem; }
-.account-chevron { color: var(--gold-deep); font-size: 1.5rem; line-height: 1; transition: transform 0.2s; }
+.account-chevron { color: var(--gold-text); font-size: 1.5rem; line-height: 1; transition: transform 0.2s; }
 .account-disclosure[open] .account-chevron { transform: rotate(180deg); }
 .account-panel-content { border-top: 1px solid var(--border-warm); padding: 1rem; }
 #install-app-update[hidden] { display: none; }
@@ -5414,7 +5416,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
   display: block;
   width: 100%;
   height: 0.55rem;
-  accent-color: var(--gold-deep);
+  accent-color: var(--gold-text);
   border-radius: 999px;
 }
 .app-update-progress[hidden] { display: none; }

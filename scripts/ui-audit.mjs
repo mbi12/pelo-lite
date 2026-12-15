@@ -15,18 +15,19 @@ const scenarios = [
   ['admin-itutor', 'admin', ['overview', 'progress', 'subjects', 'admissions', 'assignments', 'messages', 'timetable', 'toolkit', 'broadcasts', 'tuition', 'account']],
   ['tch-naledi', 'teacher', ['overview', 'subjects', 'assignments', 'messages', 'account']],
   ['stu-thabo', 'student', ['overview', 'progress', 'assignments', 'messages', 'account']],
-  ['par-grace', 'parent', ['overview', 'progress', 'assignments', 'messages', 'account']]
+  ['par-grace', 'parent', ['overview', 'progress', 'assignments', 'messages', 'account']],
+  ['admin-itutor', 'admin', ['overview', 'subjects', 'messages', 'account'], 'night']
 ];
 const findings = new Map();
 let screens = 0;
 try {
-  for (const [id, role, views] of scenarios) {
+  for (const [id, role, views, theme = 'light'] of scenarios) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-    await context.addInitScript((userId) => {
+    await context.addInitScript(({ userId, theme }) => {
       localStorage.setItem('itutor_secure_session_v1', 'local-browser-test-only');
-      localStorage.setItem('itutor_session_v4', JSON.stringify({ currentUserId: userId, theme: 'light', simulateOffline: true }));
+      localStorage.setItem('itutor_session_v4', JSON.stringify({ currentUserId: userId, theme, simulateOffline: true }));
       Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
-    }, id);
+    }, { userId: id, theme });
     await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Offline test"}' }));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'domcontentloaded' });
@@ -60,7 +61,7 @@ try {
         const entry = findings.get(key) || { id: violation.id, impact: violation.impact, screens: 0, count: 0, samples: [] };
         entry.screens++; entry.count += violation.nodes.length;
         for (const node of violation.nodes.slice(0, 2)) {
-          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
+          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}/${theme}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
         }
         findings.set(key, entry);
       }

@@ -9050,7 +9050,12 @@ function enhanceInAppControls(root) {
     labelSpan.textContent = getSelectedText();
     const updateTrigger = () => {
       labelSpan.textContent = getSelectedText();
-      const name = selectEl.getAttribute('aria-label');
+      const labels = Array.from(selectEl.labels || []).map((label) => {
+        const copy = label.cloneNode(true);
+        copy.querySelectorAll('select, .itutor-select-wrap').forEach((child) => child.remove());
+        return copy.textContent.trim().replace(/\s+/g, ' ');
+      }).filter(Boolean);
+      const name = selectEl.getAttribute('aria-label') || labels.join(' ');
       if (name) trigger.setAttribute('aria-label', `${name}: ${labelSpan.textContent}`);
       trigger.disabled = selectEl.disabled;
     };
