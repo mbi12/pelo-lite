@@ -64,6 +64,18 @@ try {
         await page.keyboard.press('Escape');
         if (!await trigger.evaluate(el => el === document.activeElement)) throw new Error('Dropdown did not restore focus on Escape');
       }
+      if (role === 'admin' && view === 'assignments' && theme === 'light') {
+        await page.locator('#toggle-assign-creator').click();
+        const date = page.locator('#upsert-assign-form [name=due_date]');
+        await date.focus();
+        await page.keyboard.press('Enter');
+        const calendar = page.getByRole('dialog', { name: 'Choose date' });
+        await calendar.waitFor({ state: 'visible' });
+        if (!await calendar.locator(':focus').count()) throw new Error('Calendar did not receive keyboard focus');
+        await page.keyboard.press('Escape');
+        if (!await date.evaluate(el => el === document.activeElement)) throw new Error('Calendar did not restore focus');
+        await page.locator('#toggle-assign-creator').click();
+      }
       await page.addScriptTag({ content: axe.source });
       const results = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
       screens++;

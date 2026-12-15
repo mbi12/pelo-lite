@@ -3194,7 +3194,7 @@ function buildAssignmentsStage(user) {
           <input class="field-input" name="teacher_name" value="${esc(editingAsg?.teacher_name || user.name)}" placeholder="Posted By" required />
         </div>
         <div class="form-grid-2">
-          <input class="field-input" name="due_date" type="date" value="${esc(editingAsg?.due_date || '2026-12-05')}" required />
+          <input class="field-input" name="due_date" type="date" aria-label="Homework due date" value="${esc(editingAsg?.due_date || new Date().toISOString().slice(0, 10))}" required />
           <input class="field-input" name="max_marks" type="number" value="${esc(editingAsg?.max_marks || 30)}" min="5" max="200" required />
         </div>
 
@@ -5147,7 +5147,7 @@ function buildBroadcastsAttendanceStage(user) {
                 .join('')}
             </select>
           </div>
-          <input class="field-input" type="date" name="session_date" value="${esc(
+          <input class="field-input" type="date" name="session_date" aria-label="Attendance date" value="${esc(
             editingAtt?.session_date || new Date().toISOString().slice(0, 10)
           )}" required />
           <input class="field-input" name="lesson_note" value="${esc(
@@ -9172,6 +9172,14 @@ function enhanceInAppControls(root) {
     dateInput.inputMode = 'none';
     dateInput.autocomplete = 'off';
     dateInput.classList.add('itutor-date-trigger');
+    dateInput.setAttribute('aria-haspopup', 'dialog');
+    dateInput.setAttribute('aria-expanded', 'false');
+    dateInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        dateInput.click();
+      }
+    });
     if (!dateInput.placeholder) dateInput.placeholder = 'YYYY-MM-DD';
 
     dateInput.addEventListener('click', (e) => {
@@ -9185,6 +9193,7 @@ function enhanceInAppControls(root) {
 
       closeActiveInAppPopover();
       dateInput.classList.add('is-open');
+      dateInput.setAttribute('aria-expanded', 'true');
       activeFloatingTrigger = dateInput;
 
       const parseISO = (str) => {
@@ -9199,6 +9208,8 @@ function enhanceInAppControls(root) {
 
       const cal = document.createElement('div');
       cal.className = 'itutor-calendar-popover';
+      cal.setAttribute('role', 'dialog');
+      cal.setAttribute('aria-label', 'Choose date');
 
       const renderCalendarGrid = () => {
         const firstDay = new Date(viewYear, viewMonth, 1).getDay();
@@ -9214,7 +9225,7 @@ function enhanceInAppControls(root) {
           const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(d)}`;
           cells += `<button type="button" class="itutor-cal-day ${
             selectedVal === iso ? 'is-selected' : ''
-          }" data-pick-iso="${iso}">${d}</button>`;
+          }" data-pick-iso="${iso}" aria-label="${MONTH_NAMES[viewMonth]} ${d}, ${viewYear}">${d}</button>`;
         }
 
         cal.innerHTML = `
@@ -9241,6 +9252,7 @@ function enhanceInAppControls(root) {
             viewYear -= 1;
           }
           renderCalendarGrid();
+          cal.querySelector('[data-cal-prev]')?.focus();
         });
 
         cal.querySelector('[data-cal-next]')?.addEventListener('click', (ev) => {
@@ -9251,6 +9263,7 @@ function enhanceInAppControls(root) {
             viewYear += 1;
           }
           renderCalendarGrid();
+          cal.querySelector('[data-cal-next]')?.focus();
         });
 
         cal.querySelector('[data-cal-today]')?.addEventListener('click', (ev) => {
@@ -9260,12 +9273,14 @@ function enhanceInAppControls(root) {
           dateInput.value = iso;
           dateInput.classList.remove('is-field-invalid');
           closeActiveInAppPopover();
+          dateInput.focus();
           dateInput.dispatchEvent(new Event('change', { bubbles: true }));
         });
 
         cal.querySelector('[data-cal-close]')?.addEventListener('click', (ev) => {
           ev.stopPropagation();
           closeActiveInAppPopover();
+          dateInput.focus();
         });
 
         cal.querySelectorAll('[data-pick-iso]').forEach((dayBtn) => {
@@ -9274,6 +9289,7 @@ function enhanceInAppControls(root) {
             dateInput.value = dayBtn.getAttribute('data-pick-iso') || '';
             dateInput.classList.remove('is-field-invalid');
             closeActiveInAppPopover();
+            dateInput.focus();
             dateInput.dispatchEvent(new Event('change', { bubbles: true }));
           });
         });
@@ -9283,6 +9299,7 @@ function enhanceInAppControls(root) {
       document.body.appendChild(cal);
       activeFloatingPopover = cal;
       positionFloatingPopover(cal, dateInput, 290, 340);
+      (cal.querySelector('.itutor-cal-day.is-selected') || cal.querySelector('[data-cal-prev]'))?.focus({ preventScroll: true });
     });
   });
 
