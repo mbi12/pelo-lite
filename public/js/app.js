@@ -1,6 +1,7 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
+import { latestMessagesByRoom, updateRenderedMarkup } from './chatPerformance.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
 import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
@@ -1174,11 +1175,11 @@ function renderRoomAvatarWithPresenceHTML(r, meta, size = 36) {
 }
 
 function renderRoomListButtonsHTML(rooms, activeRoom, user) {
+  const latestByRoom = latestMessagesByRoom(vaultState.messages || []);
   return rooms
     .map((r) => {
       const meta = getRoomDisplayMeta(r, user);
-      const rMsgs = (vaultState.messages || []).filter((m) => m.room_id === r.id);
-      const lastMsg = rMsgs[rMsgs.length - 1];
+      const lastMsg = latestByRoom.get(r.id);
       const lastTime = lastMsg ? formatMessageTime(lastMsg.created_at) : '';
       const previewLine = lastMsg
         ? `${lastMsg.sender_id === user.id ? 'You: ' : `${lastMsg.sender_name.split(' ')[0]}: `}${
@@ -1245,24 +1246,25 @@ function updateActiveViewWithoutDroppingInput() {
       const roomMessages = (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id);
       const wasNearBottom = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 60;
       const oldTop = scrollEl.scrollTop;
-      scrollEl.innerHTML = renderChatMessagesInnerHTML(roomMessages, user, canEditEverything(user));
-      if (wasNearBottom) scrollChatToBottom(); else scrollEl.scrollTop = oldTop;
-      bindChatBubbleEventsOnly();
-      readReceiptController.scan();
+      const messagesChanged = updateRenderedMarkup(scrollEl, renderChatMessagesInnerHTML(roomMessages, user, canEditEverything(user)));
+      if (messagesChanged) {
+        if (wasNearBottom) scrollChatToBottom(); else scrollEl.scrollTop = oldTop;
+        bindChatBubbleEventsOnly();
+        readReceiptController.scan();
+      }
       void readReceiptController.poll();
 
       const activeMeta = getRoomDisplayMeta(activeRoom, user);
       const headerPresEl = document.getElementById('chat-header-presence');
       if (headerPresEl) {
-        headerPresEl.innerHTML = renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta);
+        updateRenderedMarkup(headerPresEl, renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta));
       }
       const headerAvatarEl = document.getElementById('chat-header-avatar-slot');
       if (headerAvatarEl) {
-        headerAvatarEl.innerHTML = renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36);
+        updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36));
       }
       const roomListContainer = document.getElementById('chat-room-list-items');
-      if (roomListContainer && rooms.length) {
-        roomListContainer.innerHTML = renderRoomListButtonsHTML(rooms, activeRoom, user);
+      if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
         roomListContainer.querySelectorAll('[data-room-id]').forEach((btn) => {
           btn.addEventListener('click', () => {
             ui.selectedRoomId = btn.getAttribute('data-room-id');
@@ -1447,9 +1449,12 @@ function runAnimatedSplash(rootEl, onDone) {
   let animationFrameId = 0;
   let finishTimerId = 0;
   let didFinish = false;
+  let lastProgressPercent = -1;
 
   function updateProgress(ratio) {
     const pct = Math.floor(ratio * 100);
+    if (pct === lastProgressPercent) return;
+    lastProgressPercent = pct;
     if (fillEl) fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
     if (pctEl) pctEl.textContent = `${pct}%`;
     if (barEl) barEl.setAttribute('aria-valuenow', String(pct));
@@ -6186,6 +6191,7 @@ function clearAttendanceTimers({ closeCamera = false } = {}) {
 }
 
 function updateAttendanceCountdown() {
+  if (document.hidden) return;
   const countdown = document.getElementById('attendance-qr-countdown');
   const progress = document.getElementById('attendance-qr-progress');
   if (!countdown) return;
@@ -6198,7 +6204,7 @@ function updateAttendanceCountdown() {
 
 async function refreshAttendanceStatus({ forceRender = false } = {}) {
   const user = getActiveUser();
-  if (!attendanceScreenIsActive(user) || attendanceRequestPending) return;
+  if (document.hidden || !attendanceScreenIsActive(user) || attendanceRequestPending) return;
   const state = qrAttendanceState(user);
   attendanceRequestPending = true;
   state.loading = !state.status;
@@ -6233,7 +6239,7 @@ async function refreshAttendanceStatus({ forceRender = false } = {}) {
 
 async function refreshAttendanceChallenge(sessionId, { forceRender = false } = {}) {
   const user = getActiveUser();
-  if (!attendanceScreenIsActive(user) || !isStaff(user) || attendanceChallengePending || !sessionId) return;
+  if (document.hidden || !attendanceScreenIsActive(user) || !isStaff(user) || attendanceChallengePending || !sessionId) return;
   const state = qrAttendanceState(user);
   attendanceChallengePending = true;
   try {
@@ -9410,15 +9416,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeMeta = getRoomDisplayMeta(activeRoom, user);
     const headerPresEl = document.getElementById('chat-header-presence');
     if (headerPresEl) {
-      headerPresEl.innerHTML = renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta);
+      updateRenderedMarkup(headerPresEl, renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta));
     }
     const headerAvatarEl = document.getElementById('chat-header-avatar-slot');
     if (headerAvatarEl) {
-      headerAvatarEl.innerHTML = renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36);
+      updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36));
     }
     const roomListContainer = document.getElementById('chat-room-list-items');
-    if (roomListContainer && rooms.length) {
-      roomListContainer.innerHTML = renderRoomListButtonsHTML(rooms, activeRoom, user);
+    if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
       roomListContainer.querySelectorAll('[data-room-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           ui.selectedRoomId = btn.getAttribute('data-room-id');
@@ -9496,7 +9501,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) runLiveBackgroundSync(true);
+    if (!document.hidden) {
+      runLiveBackgroundSync(true);
+      if (attendanceScreenIsActive()) {
+        void refreshAttendanceStatus();
+        const state = qrAttendanceState(getActiveUser());
+        if (isStaff(getActiveUser()) && state.activeSessionId) void refreshAttendanceChallenge(state.activeSessionId);
+        updateAttendanceCountdown();
+      }
+    }
   });
 
   window.addEventListener('focus', () => {
