@@ -3556,7 +3556,7 @@ function buildSubjectStudioStage(user) {
     </div>
 
     <!-- SUBJECT TABS BAR -->
-    <div class="subject-pills-bar" role="tablist" aria-label="Subjects">
+    <div class="subject-pills-bar" role="group" aria-label="Subjects">
       ${availableSubjects
         .map((subj) => {
           const sCount = allStudents.filter((st) => (st.subjects || []).includes(subj)).length;
@@ -3565,6 +3565,7 @@ function buildSubjectStudioStage(user) {
             <button
               type="button"
               class="subject-tab-pill ${activeSubj === subj ? 'is-active' : ''}"
+              aria-pressed="${activeSubj === subj ? 'true' : 'false'}"
               data-studio-subj="${esc(subj)}"
             >
               <span>${esc(subj)}</span>
@@ -9038,9 +9039,6 @@ function enhanceInAppControls(root) {
     trigger.className = 'itutor-select-trigger';
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
-    if (selectEl.getAttribute('aria-label')) {
-      trigger.setAttribute('aria-label', selectEl.getAttribute('aria-label'));
-    }
 
     const getSelectedText = () => {
       const opt = selectEl.options[selectEl.selectedIndex] || selectEl.options[0];
@@ -9050,6 +9048,14 @@ function enhanceInAppControls(root) {
     const labelSpan = document.createElement('span');
     labelSpan.className = 'itutor-select-label';
     labelSpan.textContent = getSelectedText();
+    const updateTrigger = () => {
+      labelSpan.textContent = getSelectedText();
+      const name = selectEl.getAttribute('aria-label');
+      if (name) trigger.setAttribute('aria-label', `${name}: ${labelSpan.textContent}`);
+      trigger.disabled = selectEl.disabled;
+    };
+    updateTrigger();
+    selectEl.addEventListener('change', updateTrigger);
 
     const chevSpan = document.createElement('span');
     chevSpan.className = 'itutor-select-chevron';
@@ -9086,6 +9092,7 @@ function enhanceInAppControls(root) {
         optBtn.className = `itutor-select-option${isSel ? ' is-selected' : ''}`;
         optBtn.setAttribute('role', 'option');
         optBtn.setAttribute('aria-selected', isSel ? 'true' : 'false');
+        optBtn.disabled = opt.disabled || Boolean(opt.closest('optgroup')?.disabled);
 
         const textEl = document.createElement('span');
         textEl.textContent = opt.textContent.trim();
@@ -9101,11 +9108,13 @@ function enhanceInAppControls(root) {
         optBtn.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
+          if (optBtn.disabled) return;
           selectEl.selectedIndex = idx;
           selectEl.value = opt.value;
           labelSpan.textContent = getSelectedText();
           trigger.classList.remove('is-field-invalid');
           closeActiveInAppPopover();
+          trigger.focus();
           selectEl.dispatchEvent(new Event('change', { bubbles: true }));
         });
 
@@ -9116,8 +9125,23 @@ function enhanceInAppControls(root) {
       activeFloatingPopover = pop;
       positionFloatingPopover(pop, trigger, 210, 256);
 
-      const selItem = pop.querySelector('.itutor-select-option.is-selected');
+      const selItem = pop.querySelector('.itutor-select-option.is-selected:not(:disabled)') || pop.querySelector('.itutor-select-option:not(:disabled)');
       selItem?.scrollIntoView({ block: 'nearest' });
+      selItem?.focus({ preventScroll: true });
+      pop.addEventListener('keydown', (event) => {
+        const options = Array.from(pop.querySelectorAll('.itutor-select-option:not(:disabled)'));
+        if (!options.length) return;
+        const current = options.indexOf(document.activeElement);
+        let next = current;
+        if (event.key === 'ArrowDown') next = Math.min(current + 1, options.length - 1);
+        else if (event.key === 'ArrowUp') next = Math.max(current - 1, 0);
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = options.length - 1;
+        else if (event.key === 'Tab') { closeActiveInAppPopover(); trigger.focus(); return; }
+        else return;
+        event.preventDefault();
+        options[next]?.focus();
+      });
     });
   });
 
@@ -9347,7 +9371,9 @@ document.addEventListener('keydown', (e) => {
     if (menu) { menu.open = false; menu.querySelector('summary')?.focus(); }
   }
   if (e.key === 'Escape' && activeFloatingPopover) {
+    const trigger = activeFloatingTrigger;
     closeActiveInAppPopover();
+    trigger?.focus();
   }
 });
 

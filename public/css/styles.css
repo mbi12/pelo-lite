@@ -14,7 +14,7 @@
 
   --charcoal: #1E1F1D;
   --charcoal-soft: #484A45;
-  --charcoal-muted: #74716A;
+  --charcoal-muted: #625F58;
 
   --gold: #F2B728;
   --gold-bright: #FCE078;
@@ -5567,4 +5567,10 @@ button:disabled { cursor: wait; opacity: 0.58; }
 @media (max-width: 620px) {
   .page-header-row .secondary-actions, .progress-page-header .secondary-actions,
   .secondary-actions-list { width: 100%; max-width: 100%; }
+}
+
+.itutor-select-trigger:disabled,
+.itutor-select-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }

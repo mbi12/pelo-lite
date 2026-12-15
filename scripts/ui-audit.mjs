@@ -40,6 +40,18 @@ try {
       if (isInClosedMore) await drawer.locator('[data-more-navigation] > summary').click();
       await target.click();
       await page.locator('.stage-body').waitFor({ state: 'visible' });
+      if (role === 'admin' && view === 'subjects') {
+        const trigger = page.locator('#admin-assign-teacher-select + .itutor-select-wrap .itutor-select-trigger');
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        const listbox = page.locator('.itutor-floating-popover[role=listbox]');
+        await listbox.waitFor({ state: 'visible' });
+        if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown did not focus an option');
+        await page.keyboard.press('ArrowDown');
+        if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown arrow navigation lost focus');
+        await page.keyboard.press('Escape');
+        if (!await trigger.evaluate(el => el === document.activeElement)) throw new Error('Dropdown did not restore focus on Escape');
+      }
       await page.addScriptTag({ content: axe.source });
       const results = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
       screens++;
@@ -48,7 +60,7 @@ try {
         const entry = findings.get(key) || { id: violation.id, impact: violation.impact, screens: 0, count: 0, samples: [] };
         entry.screens++; entry.count += violation.nodes.length;
         for (const node of violation.nodes.slice(0, 2)) {
-          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}: ${node.target.join(' ')}`);
+          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
         }
         findings.set(key, entry);
       }
