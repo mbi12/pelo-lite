@@ -1021,7 +1021,27 @@ body.drawer-scroll-locked {
 .gold-cta-btn:hover,
 .dark-cta-btn:hover,
 .approve-btn:hover,
-.outline-btn:hover {
+.outline-btn:hover,
+.status-chip:hover,
+.attendance-status-chip:hover,
+.presence-pill:hover,
+.muted-pill:hover,
+.live-security-pill:hover,
+.media-kind-pill:hover,
+.quick-strip-pill:hover,
+.subj-toggle-chip:hover,
+.chip-x-btn:hover,
+.subtab-btn:hover,
+.add-subject-btn:hover,
+.auth-visitor-btn:hover,
+.chat-send-btn:hover,
+.confirm-presence-btn:hover,
+.reject-presence-btn:hover,
+.danger-outline-btn:hover,
+.itutor-cal-nav-btn:hover,
+.mobile-chat-back-btn:hover,
+.mv-close-btn:hover,
+.row-edit-mini-btn:hover {
   transform: translateY(-2px);
 }
 
@@ -1030,8 +1050,48 @@ body.drawer-scroll-locked {
 .approve-btn:active,
 .outline-btn:active,
 .icon-action-btn:active,
-.subtab-btn:active {
+.subtab-btn:active,
+.status-chip:active,
+.attendance-status-chip:active,
+.presence-pill:active,
+.muted-pill:active,
+.live-security-pill:active,
+.media-kind-pill:active,
+.quick-strip-pill:active,
+.subj-toggle-chip:active,
+.chip-x-btn:active,
+.add-subject-btn:active,
+.auth-visitor-btn:active,
+.chat-send-btn:active,
+.confirm-presence-btn:active,
+.reject-presence-btn:active,
+.danger-outline-btn:active,
+.itutor-cal-nav-btn:active,
+.mobile-chat-back-btn:active,
+.mv-close-btn:active,
+.row-edit-mini-btn:active {
   transform: scale(0.95);
+}
+
+/* Lift smoothness for glass buttons that had no transition of their own */
+.status-chip,
+.attendance-status-chip,
+.presence-pill,
+.muted-pill,
+.live-security-pill,
+.media-kind-pill,
+.chip-x-btn,
+.add-subject-btn,
+.auth-visitor-btn,
+.chat-send-btn,
+.confirm-presence-btn,
+.reject-presence-btn,
+.danger-outline-btn,
+.itutor-cal-nav-btn,
+.mobile-chat-back-btn,
+.mv-close-btn,
+.row-edit-mini-btn {
+  transition: transform 0.24s var(--ease-spring);
 }
 
 /* Subtle Sweeping Shimmer on Primary Buttons */
