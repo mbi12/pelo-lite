@@ -20,6 +20,13 @@ export const nearestLiquidTab = (items, x) => {
 };
 
 let activeCleanup = null;
+let activeKick = null;
+
+// Lets the app poke the live dock after a re-render without recreating it,
+// so the lens springs to a newly selected tab instead of snapping.
+export function notifyLiquidTabbar() {
+  activeKick?.();
+}
 
 export function enhanceLiquidTabbar(bar, doc = document, win = window) {
   activeCleanup?.();
@@ -163,6 +170,7 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     lastFrame = win.performance?.now?.() || Date.now();
     raf = win.requestAnimationFrame(frame);
   };
+  activeKick = kick;
 
   const measure = () => {
     if (destroyed || !bar.isConnected) return;
@@ -286,6 +294,7 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
 
   const cleanup = () => {
     destroyed = true;
+    if (activeKick === kick) activeKick = null;
     if (raf) win.cancelAnimationFrame?.(raf);
     listeners.forEach(([node, type, handler, options]) => node.removeEventListener(type, handler, options));
     lens.remove();
