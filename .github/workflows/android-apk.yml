@@ -18,9 +18,11 @@ jobs:
           status=$(curl --silent --show-error -w '%{http_code}' "$BASE/" -o preview.html)
           if [ "$status" != 200 ]; then echo "::error::Preview HTTP $status: $(head -c 300 preview.html)"; exit 1; fi
           grep -q 'Design preview only' preview.html
-          curl --fail --silent --show-error "$BASE/js/navigationLayout.js" -o navigation.js
+          status=$(curl --silent --show-error -w '%{http_code}' "$BASE/js/navigationLayout.js" -o navigation.js)
+          if [ "$status" != 200 ]; then echo "::error::Navigation HTTP $status: $(head -c 300 navigation.js)"; exit 1; fi
           grep -q 'groupNavigation' navigation.js
-          curl --fail --silent --show-error "$BASE/css/styles.css" -o preview.css
+          status=$(curl --silent --show-error -w '%{http_code}' "$BASE/css/styles.css" -o preview.css)
+          if [ "$status" != 200 ]; then echo "::error::CSS HTTP $status: $(head -c 300 preview.css)"; exit 1; fi
           grep -q 'nav-more-summary' preview.css
           echo 'Preview HTML, CSS and navigation module fetched successfully.'
       - name: Check preview in mobile browser
