@@ -42,7 +42,7 @@ import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
-import { installLiquidHoverLens } from './liquidHoverLens.js';
+import { installLiquidHoverLens, notifyLiquidHoverLens } from './liquidHoverLens.js';
 
 installButtonFeedback();
 installLiquidGlassPointer();
@@ -6156,6 +6156,7 @@ function renderApp(opts = {}) {
   } else {
     enhanceLiquidTabbar(rootEl.querySelector('.mobile-tabbar'));
   }
+  notifyLiquidHoverLens();
   enhanceInAppControls(rootEl);
   configureAttendanceLiveUpdates(user);
   if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);
