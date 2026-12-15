@@ -38,3 +38,40 @@ test('mobile optimizations keep iOS form controls at readable zoom-safe size and
   assert.match(css, /\.field-input, input, textarea, select \{ font-size: 16px; \}/);
   assert.match(sw, /'\/js\/chatPerformance.js'/);
 });
+
+test('chat animates only new visible messages and cleans up its animation class', async () => {
+  const { captureChatMessageIds, animateNewChatMessages } = await import('../public/js/chatPerformance.js');
+  const bubble = (id, top) => {
+    const classes = new Set();
+    let onEnd;
+    return {
+      dataset: { messageId: id }, getBoundingClientRect: () => ({ top, bottom: top + 20 }),
+      classList: { add: x => classes.add(x), remove: x => classes.delete(x) },
+      addEventListener: (name, fn) => { if (name === 'animationend') onEnd = fn; },
+      classes, finish: () => onEnd?.()
+    };
+  };
+  const old = bubble('old', 20), fresh = bubble('new', 50), offscreen = bubble('offscreen', 250);
+  let bubbles = [old];
+  const root = { querySelectorAll: () => bubbles, getBoundingClientRect: () => ({ top: 0, bottom: 200 }) };
+  const before = captureChatMessageIds(root);
+  bubbles = [old, fresh, offscreen];
+  animateNewChatMessages(root, before);
+  assert.equal(old.classes.size, 0);
+  assert.ok(fresh.classes.has('is-new-message'));
+  assert.equal(offscreen.classes.size, 0);
+  fresh.finish();
+  assert.equal(fresh.classes.size, 0);
+  animateNewChatMessages(root, null); // opening a room does not animate its history
+  assert.equal(old.classes.size, 0);
+});
+
+test('reduced motion removes animation delays, and drawer reports its expanded state', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  assert.match(css, /animation-delay: 0ms !important/);
+  assert.match(css, /transition-delay: 0ms !important/);
+  assert.match(app, /setAttribute\('aria-expanded', String\(open\)\)/);
+  assert.match(app, /event\.key === 'Escape' && ui\.mobileDrawerOpen/);
+});

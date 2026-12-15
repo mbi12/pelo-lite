@@ -1601,7 +1601,11 @@ a {
   background: var(--surface-recessed);
   align-self: flex-start;
   overflow-wrap: anywhere;
-  animation: bubblePopIn 0.28s var(--ease-spring);
+  /* Only new messages animate; the rest of the history stays still on sync. */
+}
+
+.msg-bubble.is-new-message {
+  animation: bubblePopIn 0.26s var(--ease-spring) both;
 }
 
 .msg-bubble.mine {
@@ -2387,8 +2391,11 @@ a {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -2422,13 +2429,13 @@ a {
 }
 
 @keyframes bubblePopIn {
-  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.99); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes navIconBounce {
   0% { transform: scale(1); }
-  45% { transform: scale(1.2) translateY(-1px); }
+  45% { transform: scale(1.08) translateY(-1px); }
   100% { transform: scale(1); }
 }
 
@@ -5462,6 +5469,31 @@ button:disabled { cursor: wait; opacity: 0.58; }
    continuously. State indicators remain visible, only the pulses are removed. */
 @media (max-width: 920px) and (pointer: coarse) {
   .gold-cta-btn::after, .dark-cta-btn::after, .approve-btn::after { animation: none; display: none; }
-  .dot-indicator, .dot-indicator.offline, .status-chip.pending, .live-security-pill > span { animation: none; }
+  .dot-indicator, .dot-indicator.offline, .status-chip.pending, .live-security-pill > span,
+  .sunrise-core-pulse, .timer-readout-big.is-ticking, .progress-bar-fill::after { animation: none; }
   .field-input, input, textarea, select { font-size: 16px; }
+}
+
+/* One motion language across the workspace: quick feedback on touch, gentle
+   entrances, no always-running decoration on phones. */
+.stage-body.is-entering > * { animation-duration: .34s; }
+.stage-body.is-entering > *:nth-child(2) { animation-delay: .05s; }
+.stage-body.is-entering > *:nth-child(3) { animation-delay: .08s; }
+.stage-body.is-entering > *:nth-child(4) { animation-delay: .11s; }
+.stage-body.is-entering > *:nth-child(n+5) { animation-delay: .14s; }
+.account-chevron, .itutor-select-chevron { transition-timing-function: var(--ease-spring); }
+.subject-modal-backdrop { animation: fadeInSimple .18s ease-out both; }
+.chat-attach-btn, .mob-tab-btn, .room-btn, .quick-strip-pill {
+  transition-timing-function: var(--ease-spring);
+}
+.chat-attach-btn:active, .mob-tab-btn:active, .room-btn:active,
+.quick-strip-pill:active, .chat-send-btn:active { transform: scale(.97); }
+@media (hover: none) {
+  .gold-cta-btn:hover, .dark-cta-btn:hover, .approve-btn:hover, .outline-btn:hover,
+  .room-btn:hover, .nav-item-btn:hover { transform: none; }
+  .gold-cta-btn:active, .dark-cta-btn:active, .approve-btn:active,
+  .outline-btn:active, .room-btn:active, .nav-item-btn:active { transform: scale(.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-delay: 0ms !important; transition-delay: 0ms !important; }
 }

@@ -1,7 +1,7 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
-import { latestMessagesByRoom, updateRenderedMarkup } from './chatPerformance.js';
+import { latestMessagesByRoom, updateRenderedMarkup, captureChatMessageIds, animateNewChatMessages } from './chatPerformance.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
 import { buildMarkingQueue, upcomingTeacherHomework } from './teacherDashboard.js';
@@ -1098,6 +1098,18 @@ const readReceiptController = createReadReceiptController({
   }
 });
 
+function setMobileDrawerState(open) {
+  ui.mobileDrawerOpen = open;
+  document.getElementById('mobile-drawer-backdrop')?.classList.toggle('is-open', open);
+  document.getElementById('mobile-drawer-panel')?.classList.toggle('is-open', open);
+  document.getElementById('btn-open-mobile-drawer')?.setAttribute('aria-expanded', String(open));
+}
+
+function scrollToFormTop() {
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+}
+
 function scrollChatToBottom() {
   const scrollEl = document.getElementById('chat-messages-scroll');
   if (scrollEl) {
@@ -1130,7 +1142,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
 
       if (ui.editingMessageId === m.id) {
         return `
-          <form class="form-stack edit-msg-form" data-msg-id="${esc(m.id)}">
+          <form class="form-stack edit-msg-form" data-message-id="${esc(m.id)}" data-msg-id="${esc(m.id)}">
             <input class="field-input" name="body" value="${esc(m.body)}" />
             <div class="action-cluster">
               <button class="dark-cta-btn" type="submit">Save</button>
@@ -1140,7 +1152,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
         `;
       }
       return `
-        <div class="msg-bubble ${mine ? 'mine' : ''}" ${mine ? '' : `data-incoming-message="${esc(m.id)}"`}>
+        <div class="msg-bubble ${mine ? 'mine' : ''}" data-message-id="${esc(m.id)}" ${mine ? '' : `data-incoming-message="${esc(m.id)}"`}>
           <div class="msg-head-row" style="gap:0.45rem;">
             <span class="msg-author">${esc(mine ? 'You' : m.sender_name)}</span>
             ${timeStr ? `<span class="msg-time">${esc(timeStr)}</span>` : ''}
@@ -1246,9 +1258,11 @@ function updateActiveViewWithoutDroppingInput() {
       const roomMessages = (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id);
       const wasNearBottom = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 60;
       const oldTop = scrollEl.scrollTop;
+      const previousIds = captureChatMessageIds(scrollEl);
       const messagesChanged = updateRenderedMarkup(scrollEl, renderChatMessagesInnerHTML(roomMessages, user, canEditEverything(user)));
       if (messagesChanged) {
         if (wasNearBottom) scrollChatToBottom(); else scrollEl.scrollTop = oldTop;
+        animateNewChatMessages(scrollEl, previousIds);
         bindChatBubbleEventsOnly();
         readReceiptController.scan();
       }
@@ -4613,7 +4627,7 @@ function buildMessagesStage(user) {
             }
           </div>
 
-          <div class="chat-messages-scroll" id="chat-messages-scroll">
+          <div class="chat-messages-scroll" id="chat-messages-scroll" data-chat-account="${esc(user.id)}">
             ${renderChatMessagesInnerHTML(roomMessages, user, superEdit)}
           </div>
 
@@ -5580,6 +5594,8 @@ function renderApp(opts = {}) {
   const prevScrollY = opts.preserveScroll !== false ? window.scrollY : 0;
   const oldChat = document.getElementById('chat-messages-scroll');
   const oldRoomId = document.getElementById('send-msg-form')?.dataset.roomId;
+  const oldChatAccount = oldChat?.dataset.chatAccount;
+  const oldMessageIds = captureChatMessageIds(oldChat);
   const oldChatTop = oldChat?.scrollTop || 0;
   const oldChatNearBottom = !oldChat || oldChat.scrollHeight - oldChat.scrollTop - oldChat.clientHeight < 60;
 
@@ -5759,7 +5775,7 @@ function renderApp(opts = {}) {
       <div class="main-stage ${ui.view === 'messages' && !ui.showGroupCreator && !ui.editingRoomId ? 'is-chat-layout' : ''}">
         <header class="stage-topbar">
           <div class="topbar-left-group">
-            <button class="mobile-menu-trigger" id="btn-open-mobile-drawer" aria-label="Open workspace menu">
+            <button class="mobile-menu-trigger" id="btn-open-mobile-drawer" aria-label="Open workspace menu" aria-controls="mobile-drawer-panel" aria-expanded="${ui.mobileDrawerOpen ? 'true' : 'false'}">
               ${ICONS.menu}
             </button>
 
@@ -6026,6 +6042,7 @@ function renderApp(opts = {}) {
     const currentRoom = document.getElementById('send-msg-form')?.dataset.roomId;
     if (currentChat && oldRoomId === currentRoom && !oldChatNearBottom) currentChat.scrollTop = oldChatTop;
     else scrollChatToBottom();
+    if (oldRoomId === currentRoom && oldChatAccount === user.id) animateNewChatMessages(currentChat, oldMessageIds);
     readReceiptController.scan();
     void readReceiptController.poll();
   }
@@ -6459,16 +6476,8 @@ function bindWorkspaceEvents(user) {
   });
 
   // Mobile Slide-Out Drawer controls
-  const openDrawer = () => {
-    ui.mobileDrawerOpen = true;
-    document.getElementById('mobile-drawer-backdrop')?.classList.add('is-open');
-    document.getElementById('mobile-drawer-panel')?.classList.add('is-open');
-  };
-  const closeDrawer = () => {
-    ui.mobileDrawerOpen = false;
-    document.getElementById('mobile-drawer-backdrop')?.classList.remove('is-open');
-    document.getElementById('mobile-drawer-panel')?.classList.remove('is-open');
-  };
+  const openDrawer = () => setMobileDrawerState(true);
+  const closeDrawer = () => setMobileDrawerState(false);
 
   document.getElementById('btn-open-mobile-drawer')?.addEventListener('click', openDrawer);
   document.getElementById('btn-close-mobile-drawer')?.addEventListener('click', closeDrawer);
@@ -6493,7 +6502,7 @@ function bindWorkspaceEvents(user) {
       ui.view = nextView;
       ui.mobileDrawerOpen = false;
       renderApp({ preserveScroll: false });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
     });
   });
 
@@ -6861,7 +6870,7 @@ function bindWorkspaceEvents(user) {
       ui.stagedAccAvatarAttachment = null;
       ui.accFormDraft = null;
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToFormTop();
     });
   });
 
@@ -7391,7 +7400,7 @@ function bindWorkspaceEvents(user) {
       ui.stagedAccAvatarAttachment = null;
       ui.view = 'admissions';
       renderApp({ preserveScroll: false });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
     });
   });
 
@@ -7494,7 +7503,7 @@ function bindWorkspaceEvents(user) {
       ui.editingTimetableId = el.getAttribute('data-edit-tt');
       ui.showSlotCreator = false;
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToFormTop();
     });
   });
 
@@ -7625,7 +7634,7 @@ function bindWorkspaceEvents(user) {
       ui.showAssignCreator = false;
       ui.stagedAssignAttachments = [...(target?.attachments || [])];
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToFormTop();
     });
   });
 
@@ -8711,7 +8720,7 @@ function bindWorkspaceEvents(user) {
         ui.stagedFlyerAttachment = null;
       }
       renderApp({ preserveScroll: false });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
     });
   });
 
@@ -8742,7 +8751,7 @@ function bindWorkspaceEvents(user) {
       ui.showFlyerForm = false;
       ui.stagedFlyerAttachment = target?.attachment || null;
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToFormTop();
     });
   });
 
@@ -8832,7 +8841,7 @@ function bindWorkspaceEvents(user) {
       ui.showNewPlanForm = false;
       ui.showFlyerForm = false;
       renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollToFormTop();
     });
   });
 
@@ -9313,6 +9322,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.addEventListener('pointerdown', unlockNotificationAudio, { passive: true });
   document.addEventListener('keydown', unlockNotificationAudio);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && ui.mobileDrawerOpen) {
+      setMobileDrawerState(false);
+      document.getElementById('btn-open-mobile-drawer')?.focus();
+    }
+  });
   const device = getPushDevice();
   if (device && device.userId !== sessionState.currentUserId) {
     void disableClosedAppNotifications().catch(() => {});
