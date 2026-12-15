@@ -1,0 +1,103 @@
+// Load android/keystore.properties (git-ignored) BEFORE the android block so
+// local builds and CI share one stable signing key. One key across releases is
+// what lets a new APK install over an old one without uninstalling and wiping
+// on-device data.
+def keystoreProps = rootProject.file('keystore.properties')
+if (keystoreProps.exists()) {
+    def props = new Properties()
+    keystoreProps.withInputStream { props.load(it) }
+    props.each { key, value ->
+        if (key.toString().startsWith('ITUTOR_')) project.ext.set(key.toString(), value.toString())
+    }
+}
+
+apply plugin: 'com.android.application'
+
+android {
+    namespace = "app.itutor.academy"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.itutor.academy"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        // CI passes -PversionCode=<run number> so every build is a higher
+        // versionCode and Android installs it as an in-place UPDATE over the
+        // existing app (data preserved) instead of refusing the install.
+        versionCode project.findProperty('versionCode') ? project.property('versionCode').toInteger() : 2
+        versionName project.findProperty('versionName') ? project.property('versionName').toString() : "1.1"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // Stable install key. Debug builds are signed with this same key when
+        // the keystore is provided (see android/keystore.properties, git-ignored),
+        // otherwise they fall back to the machine's default debug key.
+        // Keeping ONE key across releases is what lets a new APK install over
+        // an old one without uninstalling and losing local data.
+        release {
+            if (project.hasProperty('ITUTOR_KEYSTORE_FILE')) {
+                storeFile file(project.property('ITUTOR_KEYSTORE_FILE'))
+                // Accept either a classic JKS keystore or a PKCS12 (.p12) one.
+                // The key is generated with OpenSSL in PKCS12 format; AGP reads both.
+                storeType project.findProperty('ITUTOR_KEYSTORE_TYPE') ? project.property('ITUTOR_KEYSTORE_TYPE').toString() : 'PKCS12'
+                storePassword project.property('ITUTOR_KEYSTORE_PASSWORD')
+                keyAlias project.property('ITUTOR_KEY_ALIAS')
+                keyPassword project.property('ITUTOR_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (project.hasProperty('ITUTOR_KEYSTORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+        release {
+            // Publicly distributed APKs must never be debuggable.
+            debuggable false
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (project.hasProperty('ITUTOR_KEYSTORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // FCM is available only when this build is supplied the Firebase client config.
+    implementation platform('com.google.firebase:firebase-bom:33.16.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    implementation 'androidx.work:work-runtime:2.10.0'
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

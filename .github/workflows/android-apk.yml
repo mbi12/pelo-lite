@@ -1,0 +1,30 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  inspect:
+    name: Compute test APK digest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download signed APK from the dock build run
+        uses: actions/download-artifact@v4
+        with:
+          name: itutor-android-release-141
+          path: apk
+          run-id: 49513753872
+          github-token: ${{ github.token }}
+      - name: Hash APK and report digest
+        run: |
+          set -euo pipefail
+          DIGEST=$(sha256sum apk/app-release.apk | cut -d' ' -f1)
+          BYTES=$(wc -c < apk/app-release.apk)
+          echo "APK: $BYTES bytes"
+          echo "SHA256: $DIGEST"
+          echo "::notice title=Liquid dock test APK digest::sha256=$DIGEST bytes=$BYTES"
