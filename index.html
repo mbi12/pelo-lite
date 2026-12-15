@@ -1,168 +1,947 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Sweetie Assistant</title>
-  <style>
-    body {
-      font-family: 'Segoe UI', sans-serif;
-      background-color: #121212;
-      color: #fff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      height: 100vh;
-      padding: 20px;
-    }
-    #output {
-      background: #1e1e1e;
-      border-radius: 12px;
-      padding: 20px;
-      width: 90%;
-      max-width: 600px;
-      overflow-y: auto;
-      height: 60vh;
-      margin-bottom: 20px;
-    }
-    #start-btn {
-      padding: 10px 20px;
-      font-size: 16px;
-      border: none;
-      border-radius: 8px;
-      background-color: #ff69b4;
-      color: #000;
-      cursor: pointer;
-      margin-bottom: 20px;
-    }
-    .message {
-      margin: 10px 0;
-    }
-    .user {
-      color: #0ff;
-    }
-    .pelo {
-      color: #0f0;
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#070b18" />
+<title>iTutor — Liquid Glass Learning</title>
+<meta name="description" content="iTutor: a tutoring app with an instant AI tutor, mentors, subjects and focus timer — wrapped in a liquid glass interface." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎓%3C/text%3E%3C/svg%3E" />
+<style>
+  /* ---------- Reset & base ---------- */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 110px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+    color: var(--text);
+    background: var(--bg);
+    overflow-x: hidden;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    transition: background .5s ease, color .5s ease;
+  }
+  img { max-width: 100%; display: block; }
+  a { color: inherit; text-decoration: none; }
+  button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  ul { list-style: none; }
+
+  /* ---------- Theme tokens ---------- */
+  :root {
+    --bg: #070b18;
+    --text: #eef2ff;
+    --text-dim: rgba(238, 242, 255, .66);
+    --glass: rgba(255, 255, 255, .08);
+    --glass-strong: rgba(255, 255, 255, .14);
+    --stroke: rgba(255, 255, 255, .22);
+    --ring: rgba(255, 255, 255, .75);
+    --shadow: 0 24px 60px rgba(2, 4, 16, .45);
+    --accent: #7c9cff;
+    --accent-2: #5eead4;
+    --accent-3: #f472b6;
+    --grad-btn: linear-gradient(120deg, #6d8dff, #5eead4);
+    --blob-1: #4f7cff;
+    --blob-2: #22d3ee;
+    --blob-3: #f472b6;
+    --blob-4: #fbbf24;
+    --blob-5: #a78bfa;
+    --aurora-opacity: .5;
+    --glare: rgba(255, 255, 255, .35);
+  }
+  [data-theme="light"] {
+    --bg: #e9edfb;
+    --text: #10142b;
+    --text-dim: rgba(16, 20, 43, .64);
+    --glass: rgba(255, 255, 255, .5);
+    --glass-strong: rgba(255, 255, 255, .72);
+    --stroke: rgba(255, 255, 255, .9);
+    --ring: rgba(255, 255, 255, .95);
+    --shadow: 0 24px 55px rgba(60, 80, 160, .18);
+    --accent: #4f6ef7;
+    --accent-2: #0d9488;
+    --accent-3: #db2777;
+    --grad-btn: linear-gradient(120deg, #4f6ef7, #14b8a6);
+    --blob-1: #93b0ff;
+    --blob-2: #7dd3fc;
+    --blob-3: #f9a8d4;
+    --blob-4: #fcd34d;
+    --blob-5: #c4b5fd;
+    --aurora-opacity: .65;
+    --glare: rgba(255, 255, 255, .75);
+  }
+
+  /* ---------- Liquid background ---------- */
+  .aurora { position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none; }
+  .blob {
+    position: absolute; border-radius: 50%;
+    filter: blur(80px);
+    opacity: var(--aurora-opacity);
+    will-change: transform;
+  }
+  .blob.b1 { width: 46vw; height: 46vw; background: var(--blob-1); top: -12%; left: -10%; animation: drift1 26s ease-in-out infinite alternate; }
+  .blob.b2 { width: 40vw; height: 40vw; background: var(--blob-2); top: 30%; right: -12%; animation: drift2 30s ease-in-out infinite alternate; }
+  .blob.b3 { width: 36vw; height: 36vw; background: var(--blob-3); bottom: -14%; left: 24%; animation: drift3 34s ease-in-out infinite alternate; }
+  .blob.b4 { width: 26vw; height: 26vw; background: var(--blob-4); top: 12%; left: 44%; opacity: calc(var(--aurora-opacity) * .7); animation: drift2 24s ease-in-out infinite alternate-reverse; }
+  .blob.b5 { width: 30vw; height: 30vw; background: var(--blob-5); bottom: 6%; right: 18%; opacity: calc(var(--aurora-opacity) * .8); animation: drift1 38s ease-in-out infinite alternate-reverse; }
+  @keyframes drift1 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(9vw, 7vh, 0) scale(1.18); } }
+  @keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.1); } to { transform: translate3d(-8vw, -6vh, 0) scale(.92); } }
+  @keyframes drift3 { from { transform: translate3d(0,0,0) scale(.95); } to { transform: translate3d(6vw, -8vh, 0) scale(1.2); } }
+
+  .grain {
+    position: fixed; inset: 0; z-index: -2; pointer-events: none; opacity: .05;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* ---------- Liquid glass primitive ---------- */
+  .glass {
+    position: relative;
+    background: var(--glass);
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    border: 1px solid var(--stroke);
+    border-radius: 26px;
+    box-shadow: var(--shadow),
+      inset 0 1px 0 rgba(255, 255, 255, .5),
+      inset 0 -22px 34px -26px rgba(255, 255, 255, .4);
+    overflow: hidden;
+  }
+  /* specular refraction ring along the edge */
+  .glass::before {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(140deg,
+      var(--ring) 0%,
+      rgba(255, 255, 255, .12) 28%,
+      rgba(255, 255, 255, 0) 52%,
+      rgba(255, 255, 255, .28) 82%,
+      var(--ring) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: .8;
+  }
+  /* soft top sheen */
+  .glass::after {
+    content: "";
+    position: absolute; inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(165deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, 0) 34%);
+    pointer-events: none;
+  }
+  .glass > * { position: relative; z-index: 1; }
+
+  /* light-following glare for interactive cards */
+  .tilt { --mx: 50%; --my: 0%; }
+  .tilt .glare {
+    position: absolute; inset: 0; border-radius: inherit; z-index: 2;
+    background: radial-gradient(420px circle at var(--mx) var(--my), var(--glare), transparent 62%);
+    opacity: 0; transition: opacity .35s ease; pointer-events: none;
+  }
+  .tilt:hover .glare { opacity: 1; }
+  .tilt { transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease; }
+  .tilt:hover { transform: translateY(-6px); box-shadow: 0 34px 70px rgba(2, 4, 16, .5), inset 0 1px 0 rgba(255, 255, 255, .55); }
+
+  /* ---------- Layout ---------- */
+  .wrap { width: min(1160px, calc(100% - 40px)); margin-inline: auto; }
+
+  /* ---------- Nav ---------- */
+  .nav-wrap { position: sticky; top: 16px; z-index: 50; padding-top: 16px; }
+  .nav {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px;
+    padding: 10px 12px 10px 20px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; letter-spacing: -.02em; }
+  .brand-mark {
+    display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px;
+    background: var(--grad-btn); font-size: 1rem;
+    box-shadow: 0 6px 18px rgba(80, 120, 255, .45), inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .nav-links { display: flex; gap: 6px; }
+  .nav-links a {
+    padding: 8px 16px; border-radius: 999px; font-size: .92rem; color: var(--text-dim);
+    transition: background .25s, color .25s;
+  }
+  .nav-links a:hover { background: var(--glass); color: var(--text); }
+  .nav-actions { display: flex; align-items: center; gap: 10px; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--glass); border: 1px solid var(--stroke); font-size: 1rem;
+    transition: transform .25s, background .25s;
+  }
+  .icon-btn:hover { transform: rotate(-18deg) scale(1.08); background: var(--glass-strong); }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 11px 22px; border-radius: 999px; font-weight: 600; font-size: .95rem;
+    transition: transform .25s, box-shadow .25s, background .25s;
+    white-space: nowrap;
+  }
+  .btn:active { transform: scale(.96); }
+  .btn-primary {
+    background: var(--grad-btn); color: #08101f;
+    box-shadow: 0 10px 26px rgba(80, 140, 255, .38), inset 0 1px 0 rgba(255, 255, 255, .7);
+  }
+  [data-theme="light"] .btn-primary { color: #fff; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(80, 140, 255, .5), inset 0 1px 0 rgba(255, 255, 255, .7); }
+  .btn-ghost {
+    background: var(--glass); border: 1px solid var(--stroke); color: var(--text);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .btn-ghost:hover { background: var(--glass-strong); transform: translateY(-2px); }
+  .btn-lg { padding: 15px 30px; font-size: 1.02rem; }
+
+  /* ---------- Reveal on scroll ---------- */
+  .reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .8, .2, 1); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center;
+    padding: 84px 0 70px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 18px; border-radius: 999px; font-size: .84rem; font-weight: 600;
+    background: var(--glass); border: 1px solid var(--stroke);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    color: var(--text-dim); margin-bottom: 22px;
+  }
+  h1 {
+    font-size: clamp(2.6rem, 5.4vw, 4.3rem);
+    line-height: 1.06; letter-spacing: -.035em; font-weight: 850;
+  }
+  .gradient-text {
+    background: linear-gradient(115deg, var(--accent) 0%, var(--accent-2) 45%, var(--accent-3) 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { margin-top: 20px; font-size: 1.12rem; color: var(--text-dim); max-width: 52ch; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 32px; }
+  .stats { display: flex; gap: 14px; margin-top: 40px; flex-wrap: wrap; }
+  .stat {
+    padding: 14px 22px; border-radius: 20px;
+    background: var(--glass); border: 1px solid var(--stroke);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    display: flex; flex-direction: column; min-width: 118px;
+  }
+  .stat strong { font-size: 1.35rem; letter-spacing: -.02em; }
+  .stat span { font-size: .8rem; color: var(--text-dim); }
+
+  /* hero visual */
+  .hero-visual { position: relative; min-height: 440px; }
+  .plan-card { padding: 26px; }
+  .plan-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .plan-head h3 { font-size: 1.05rem; letter-spacing: -.01em; }
+  .chip {
+    font-size: .74rem; font-weight: 700; padding: 5px 12px; border-radius: 999px;
+    background: rgba(94, 234, 212, .18); color: var(--accent-2); border: 1px solid rgba(94, 234, 212, .4);
+  }
+  .task {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px;
+    background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
+    margin-bottom: 12px; transition: transform .3s, background .3s;
+  }
+  [data-theme="light"] .task { background: rgba(255,255,255,.45); border-color: rgba(255,255,255,.8); }
+  .task:hover { transform: translateX(6px); background: rgba(255, 255, 255, .12); }
+  .task-ico {
+    width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
+    font-size: 1.1rem; background: var(--glass-strong); border: 1px solid var(--stroke);
+  }
+  .task-info { flex: 1; }
+  .task-info b { display: block; font-size: .93rem; }
+  .task-info span { font-size: .78rem; color: var(--text-dim); }
+  .check {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: .7rem; font-weight: 900;
+    background: var(--grad-btn); color: #08101f;
+  }
+  .check.todo { background: transparent; border: 2px dashed var(--stroke); color: transparent; }
+  .float-chip {
+    position: absolute; padding: 12px 18px; border-radius: 18px; font-size: .85rem; font-weight: 700;
+    background: var(--glass-strong); border: 1px solid var(--stroke);
+    backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: 0 16px 40px rgba(2, 4, 16, .35), inset 0 1px 0 rgba(255, 255, 255, .55);
+    animation: bob 5s ease-in-out infinite;
+    z-index: 3;
+  }
+  .float-chip.fc1 { top: -22px; right: 6%; }
+  .float-chip.fc2 { bottom: 44px; left: -26px; animation-delay: -2.4s; }
+  .float-chip.fc3 { top: 44%; right: -18px; animation-delay: -1.2s; }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-14px) rotate(1.5deg); } }
+
+  /* ---------- Section headers ---------- */
+  section { padding: 46px 0; }
+  .sec-head { margin-bottom: 34px; }
+  .sec-head .kicker {
+    font-size: .8rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+    color: var(--accent-2);
+  }
+  .sec-head h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: -.03em; margin-top: 8px; }
+  .sec-head p { color: var(--text-dim); margin-top: 10px; max-width: 60ch; }
+
+  /* ---------- Subjects ---------- */
+  .subjects-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .subject { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+  .subject .s-top { display: flex; align-items: center; justify-content: space-between; }
+  .subject .s-ico {
+    width: 54px; height: 54px; border-radius: 18px; display: grid; place-items: center;
+    font-size: 1.5rem; background: var(--glass-strong); border: 1px solid var(--stroke);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55);
+  }
+  .subject .s-count { font-size: .75rem; color: var(--text-dim); font-weight: 600; }
+  .subject h3 { font-size: 1.12rem; letter-spacing: -.01em; }
+  .subject p { font-size: .86rem; color: var(--text-dim); min-height: 40px; }
+  .bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  [data-theme="light"] .bar { background: rgba(16, 20, 43, .1); }
+  .bar i {
+    display: block; height: 100%; border-radius: inherit;
+    background: var(--grad-btn);
+    box-shadow: 0 0 12px rgba(94, 234, 212, .6);
+  }
+  .s-meta { display: flex; justify-content: space-between; font-size: .76rem; color: var(--text-dim); font-weight: 600; }
+
+  /* ---------- Tutor (chat + timer) ---------- */
+  .tutor-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px; align-items: stretch; }
+  .chat { display: flex; flex-direction: column; min-height: 560px; }
+  .chat-head {
+    display: flex; align-items: center; gap: 14px; padding: 20px 24px;
+    border-bottom: 1px solid rgba(255, 255, 255, .14);
+  }
+  [data-theme="light"] .chat-head { border-bottom-color: rgba(16, 20, 43, .1); }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 1.25rem; background: var(--grad-btn);
+    box-shadow: 0 8px 20px rgba(80, 140, 255, .4), inset 0 1px 0 rgba(255, 255, 255, .65);
+  }
+  .chat-head .who b { display: block; font-size: 1rem; }
+  .chat-head .who span { font-size: .78rem; color: var(--accent-2); display: flex; align-items: center; gap: 6px; }
+  .dot-live { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 8px #34d399; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .chat-log {
+    flex: 1; overflow-y: auto; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px;
+    max-height: 400px; scrollbar-width: thin;
+  }
+  .msg { max-width: 82%; padding: 13px 17px; border-radius: 20px; font-size: .93rem; line-height: 1.5; animation: pop .35s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+  .msg.bot {
+    align-self: flex-start;
+    background: var(--glass-strong); border: 1px solid var(--stroke);
+    border-bottom-left-radius: 8px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--grad-btn); color: #08101f; font-weight: 500;
+    border-bottom-right-radius: 8px;
+    box-shadow: 0 10px 24px rgba(80, 140, 255, .3);
+  }
+  [data-theme="light"] .msg.user { color: #fff; }
+  .msg.bot b { color: var(--accent-2); }
+  .typing { display: inline-flex; gap: 5px; align-items: center; padding: 15px 18px; }
+  .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); animation: bounce 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; }
+  .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 30% { transform: translateY(-6px); opacity: .5; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 14px; }
+  .qchip {
+    font-size: .78rem; font-weight: 600; padding: 8px 14px; border-radius: 999px;
+    background: rgba(255, 255, 255, .07); border: 1px solid var(--stroke); color: var(--text-dim);
+    transition: all .25s;
+  }
+  [data-theme="light"] .qchip { background: rgba(255,255,255,.55); }
+  .qchip:hover { background: var(--glass-strong); color: var(--text); transform: translateY(-2px); }
+  .chat-input {
+    display: flex; gap: 10px; padding: 16px 20px 20px;
+    border-top: 1px solid rgba(255, 255, 255, .14);
+  }
+  [data-theme="light"] .chat-input { border-top-color: rgba(16, 20, 43, .1); }
+  .chat-input input {
+    flex: 1; padding: 14px 20px; border-radius: 999px; font-size: .95rem;
+    background: rgba(255, 255, 255, .08); border: 1px solid var(--stroke); color: var(--text);
+    outline: none; transition: box-shadow .25s, background .25s;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  [data-theme="light"] .chat-input input { background: rgba(255,255,255,.65); }
+  .chat-input input::placeholder { color: var(--text-dim); }
+  .chat-input input:focus { box-shadow: 0 0 0 3px rgba(124, 156, 255, .35); background: var(--glass-strong); }
+  .send-btn {
+    width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--grad-btn); color: #08101f; font-size: 1.05rem;
+    box-shadow: 0 10px 24px rgba(80, 140, 255, .4), inset 0 1px 0 rgba(255, 255, 255, .7);
+    transition: transform .25s;
+  }
+  [data-theme="light"] .send-btn { color: #fff; }
+  .send-btn:hover { transform: scale(1.08) rotate(8deg); }
+
+  /* timer */
+  .timer { padding: 28px 26px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+  .mode-chips { display: flex; gap: 8px; background: rgba(255,255,255,.07); padding: 5px; border-radius: 999px; border: 1px solid var(--stroke); }
+  [data-theme="light"] .mode-chips { background: rgba(255,255,255,.55); }
+  .mode-chips button {
+    padding: 8px 18px; border-radius: 999px; font-size: .82rem; font-weight: 700; color: var(--text-dim);
+    transition: all .3s;
+  }
+  .mode-chips button.active { background: var(--grad-btn); color: #08101f; box-shadow: 0 6px 16px rgba(80,140,255,.35); }
+  [data-theme="light"] .mode-chips button.active { color: #fff; }
+  .ring-wrap { position: relative; width: 230px; height: 230px; }
+  .ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+  .ring-bg { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 11; }
+  [data-theme="light"] .ring-bg { stroke: rgba(16, 20, 43, .1); }
+  .ring-fg {
+    fill: none; stroke: url(#ringGrad); stroke-width: 11; stroke-linecap: round;
+    stroke-dasharray: 339.29; stroke-dashoffset: 0;
+    transition: stroke-dashoffset .9s linear;
+    filter: drop-shadow(0 0 8px rgba(94, 234, 212, .65));
+  }
+  .time {
+    position: absolute; inset: 0; display: grid; place-items: center; flex-direction: column;
+    text-align: center;
+  }
+  .time b { font-size: 3.2rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .time span { font-size: .78rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: .16em; margin-top: 8px; }
+  .timer-controls { display: flex; gap: 10px; }
+  .timer-note { font-size: .8rem; color: var(--text-dim); text-align: center; }
+
+  /* ---------- Mentors ---------- */
+  .mentors-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .mentor { padding: 26px 22px; text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .m-ava {
+    width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 1.7rem; font-weight: 800; color: #fff;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .55);
+    border: 2px solid rgba(255, 255, 255, .5);
+  }
+  .mentor h3 { font-size: 1.05rem; letter-spacing: -.01em; }
+  .mentor .m-sub { font-size: .82rem; color: var(--accent-2); font-weight: 700; }
+  .mentor .m-bio { font-size: .82rem; color: var(--text-dim); }
+  .m-stats { display: flex; gap: 14px; font-size: .76rem; color: var(--text-dim); font-weight: 600; }
+  .mentor .btn { width: 100%; margin-top: 6px; }
+
+  /* ---------- Footer ---------- */
+  footer { padding: 40px 0 50px; }
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+    padding: 24px 32px; border-radius: 26px; flex-wrap: wrap;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid var(--stroke);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  .foot-links { display: flex; gap: 20px; font-size: .88rem; color: var(--text-dim); flex-wrap: wrap; }
+  .foot-links a:hover { color: var(--text); }
+  .foot small { color: var(--text-dim); font-size: .82rem; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .hero { grid-template-columns: 1fr; padding-top: 56px; }
+    .hero-visual { min-height: 400px; }
+    .subjects-grid { grid-template-columns: repeat(2, 1fr); }
+    .tutor-grid { grid-template-columns: 1fr; }
+    .mentors-grid { grid-template-columns: repeat(2, 1fr); }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 620px) {
+    .wrap { width: calc(100% - 28px); }
+    .subjects-grid, .mentors-grid { grid-template-columns: 1fr; }
+    .float-chip.fc2 { left: 4px; }
+    .float-chip.fc3 { right: 4px; }
+    .stats { gap: 10px; }
+    .stat { min-width: 96px; padding: 12px 16px; }
+    .nav { padding-left: 14px; }
+    .btn-lg { padding: 13px 22px; }
+    .time b { font-size: 2.6rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
 </head>
 <body>
-  <h1>🎀 Sweetie - Voice Assistant</h1>
-  <button id="start-btn">🎤 Start Listening</button>
-  <div id="output"></div>
 
-  <script>
-    const output = document.getElementById("output");
-    const startBtn = document.getElementById("start-btn");
-    const synth = window.speechSynthesis;
-    let voices = [];
+<!-- animated liquid backdrop -->
+<div class="aurora" aria-hidden="true">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div class="blob b4"></div>
+  <div class="blob b5"></div>
+</div>
+<div class="grain" aria-hidden="true"></div>
 
-    function populateVoices() {
-      voices = synth.getVoices();
+<!-- nav -->
+<div class="nav-wrap">
+  <div class="wrap">
+    <nav class="nav glass" aria-label="Main">
+      <a class="brand" href="#home"><span class="brand-mark">🎓</span> iTutor</a>
+      <ul class="nav-links">
+        <li><a href="#subjects">Subjects</a></li>
+        <li><a href="#tutor">AI Tutor</a></li>
+        <li><a href="#mentors">Mentors</a></li>
+      </ul>
+      <div class="nav-actions">
+        <button class="icon-btn" id="theme-btn" aria-label="Toggle light / dark theme" title="Toggle theme">🌙</button>
+        <a class="btn btn-primary" href="#tutor">Start free</a>
+      </div>
+    </nav>
+  </div>
+</div>
+
+<main class="wrap">
+
+  <!-- hero -->
+  <section class="hero" id="home">
+    <div class="hero-copy reveal">
+      <span class="pill">✦ Liquid Glass Edition · 2.0</span>
+      <h1>Learn anything,<br /><span class="gradient-text">crystal clear.</span></h1>
+      <p class="lede">iTutor pairs you with an instant AI tutor and world-class mentors — flashcards, focus sessions and progress tracking, wrapped in a buttery liquid-glass interface.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" href="#tutor">Try the AI tutor →</a>
+        <a class="btn btn-ghost btn-lg" href="#subjects">Browse subjects</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><strong>120+</strong><span>video lessons</span></div>
+        <div class="stat"><strong>24/7</strong><span>AI homework help</span></div>
+        <div class="stat"><strong>4.9★</strong><span>mentor rating</span></div>
+      </div>
+    </div>
+
+    <div class="hero-visual reveal">
+      <div class="glass plan-card tilt">
+        <span class="glare"></span>
+        <div class="plan-head">
+          <h3>📅 Today's plan</h3>
+          <span class="chip">+120 XP</span>
+        </div>
+        <div class="task">
+          <div class="task-ico">➗</div>
+          <div class="task-info"><b>Algebra · Quadratics</b><span>12 min · lesson + practice</span></div>
+          <div class="check">✓</div>
+        </div>
+        <div class="task">
+          <div class="task-ico">⚛️</div>
+          <div class="task-info"><b>Physics · Newton's laws</b><span>18 min · video + quiz</span></div>
+          <div class="check">✓</div>
+        </div>
+        <div class="task">
+          <div class="task-ico">🧪</div>
+          <div class="task-info"><b>Chemistry · Moles recap</b><span>10 min · flashcards</span></div>
+          <div class="check todo">✓</div>
+        </div>
+        <div class="task" style="margin-bottom:0">
+          <div class="task-ico">✍️</div>
+          <div class="task-info"><b>English · Essay outline</b><span>15 min · with mentor</span></div>
+          <div class="check todo">✓</div>
+        </div>
+      </div>
+      <div class="float-chip fc1">🔥 7-day streak</div>
+      <div class="float-chip fc2">✅ Physics quiz · 10:00</div>
+      <div class="float-chip fc3">🧠 Flashcards mastered</div>
+    </div>
+  </section>
+
+  <!-- subjects -->
+  <section id="subjects">
+    <div class="sec-head reveal">
+      <div class="kicker">Subjects</div>
+      <h2>Pick a path, start today</h2>
+      <p>Six core subjects with structured lessons, auto-graded practice and a progress bar that actually moves.</p>
+    </div>
+    <div class="subjects-grid">
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">➗</div><span class="s-count">24 lessons</span></div>
+        <h3>Mathematics</h3>
+        <p>Algebra, geometry and calculus broken into bite-size steps.</p>
+        <div class="s-meta"><span>Progress</span><span>72%</span></div>
+        <div class="bar"><i style="width:72%"></i></div>
+      </article>
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">⚛️</div><span class="s-count">18 lessons</span></div>
+        <h3>Physics</h3>
+        <p>From Newton's laws to waves — with interactive simulations.</p>
+        <div class="s-meta"><span>Progress</span><span>54%</span></div>
+        <div class="bar"><i style="width:54%"></i></div>
+      </article>
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">🧪</div><span class="s-count">16 lessons</span></div>
+        <h3>Chemistry</h3>
+        <p>Reactions, moles and the periodic table, demystified.</p>
+        <div class="s-meta"><span>Progress</span><span>38%</span></div>
+        <div class="bar"><i style="width:38%"></i></div>
+      </article>
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">🧬</div><span class="s-count">14 lessons</span></div>
+        <h3>Biology</h3>
+        <p>Cells to ecosystems with annotated diagrams and quizzes.</p>
+        <div class="s-meta"><span>Progress</span><span>61%</span></div>
+        <div class="bar"><i style="width:61%"></i></div>
+      </article>
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">✍️</div><span class="s-count">20 lessons</span></div>
+        <h3>English</h3>
+        <p>Grammar, comprehension and essays mentors love to read.</p>
+        <div class="s-meta"><span>Progress</span><span>80%</span></div>
+        <div class="bar"><i style="width:80%"></i></div>
+      </article>
+      <article class="glass subject tilt reveal"><span class="glare"></span>
+        <div class="s-top"><div class="s-ico">💻</div><span class="s-count">22 lessons</span></div>
+        <h3>Coding</h3>
+        <p>Python and JavaScript fundamentals with in-browser practice.</p>
+        <div class="s-meta"><span>Progress</span><span>45%</span></div>
+        <div class="bar"><i style="width:45%"></i></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- AI tutor + timer -->
+  <section id="tutor">
+    <div class="sec-head reveal">
+      <div class="kicker">AI Tutor</div>
+      <h2>Homework help at 2am</h2>
+      <p>Ask anything — math, science, study plans. The tutor answers instantly, then keeps you focused with a built-in Pomodoro timer.</p>
+    </div>
+    <div class="tutor-grid">
+      <!-- chat -->
+      <div class="glass chat reveal">
+        <div class="chat-head">
+          <div class="avatar">🎓</div>
+          <div class="who"><b>iTutor AI</b><span><span class="dot-live"></span> online · replies instantly</span></div>
+        </div>
+        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+        <div class="chips" id="chips">
+          <button class="qchip">Solve 12 * (3 + 4)</button>
+          <button class="qchip">Explain the quadratic formula</button>
+          <button class="qchip">What is photosynthesis?</button>
+          <button class="qchip">Give me a study tip</button>
+        </div>
+        <form class="chat-input" id="chat-form">
+          <input id="chat-text" type="text" placeholder="Ask your tutor anything…" autocomplete="off" aria-label="Message the AI tutor" />
+          <button class="send-btn" type="submit" aria-label="Send">➤</button>
+        </form>
+      </div>
+
+      <!-- pomodoro -->
+      <div class="glass timer reveal">
+        <div class="mode-chips" role="tablist">
+          <button class="active" data-mode="focus">Focus · 25</button>
+          <button data-mode="break">Break · 5</button>
+        </div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#7c9cff" />
+                <stop offset="100%" stop-color="#5eead4" />
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="60" cy="60" r="54" />
+            <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="54" />
+          </svg>
+          <div class="time"><b id="time-text">25:00</b><span id="time-label">focus session</span></div>
+        </div>
+        <div class="timer-controls">
+          <button class="btn btn-primary" id="timer-toggle">▶ Start</button>
+          <button class="btn btn-ghost" id="timer-reset">↺ Reset</button>
+        </div>
+        <p class="timer-note">Pomodoro technique · 4 focus rounds = a well-earned break 🌴</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- mentors -->
+  <section id="mentors">
+    <div class="sec-head reveal">
+      <div class="kicker">Mentors</div>
+      <h2>Real humans, when you want them</h2>
+      <p>Book a 1-on-1 session with a vetted mentor — or stay solo with the AI tutor. Your call.</p>
+    </div>
+    <div class="mentors-grid">
+      <article class="glass mentor tilt reveal"><span class="glare"></span>
+        <div class="m-ava" style="background:linear-gradient(135deg,#6d8dff,#22d3ee)">AN</div>
+        <h3>Dr. Amara N.</h3>
+        <div class="m-sub">Mathematics</div>
+        <p class="m-bio">PhD in Applied Maths · makes calculus feel like a game.</p>
+        <div class="m-stats"><span>⭐ 4.9</span><span>320 sessions</span></div>
+        <button class="btn btn-ghost book-btn">Book session</button>
+      </article>
+      <article class="glass mentor tilt reveal"><span class="glare"></span>
+        <div class="m-ava" style="background:linear-gradient(135deg,#f472b6,#fbbf24)">LO</div>
+        <h3>Liam O.</h3>
+        <div class="m-sub">Physics</div>
+        <p class="m-bio">Ex-lecturer · explains hard things with everyday analogies.</p>
+        <div class="m-stats"><span>⭐ 5.0</span><span>210 sessions</span></div>
+        <button class="btn btn-ghost book-btn">Book session</button>
+      </article>
+      <article class="glass mentor tilt reveal"><span class="glare"></span>
+        <div class="m-ava" style="background:linear-gradient(135deg,#34d399,#22d3ee)">SK</div>
+        <h3>Sofia K.</h3>
+        <div class="m-sub">Chemistry</div>
+        <p class="m-bio">Lab researcher · turns reactions into visual stories.</p>
+        <div class="m-stats"><span>⭐ 4.8</span><span>175 sessions</span></div>
+        <button class="btn btn-ghost book-btn">Book session</button>
+      </article>
+      <article class="glass mentor tilt reveal"><span class="glare"></span>
+        <div class="m-ava" style="background:linear-gradient(135deg,#a78bfa,#f472b6)">JR</div>
+        <h3>James R.</h3>
+        <div class="m-sub">Coding</div>
+        <p class="m-bio">Software engineer · ships your first app in 6 weeks.</p>
+        <div class="m-stats"><span>⭐ 4.9</span><span>260 sessions</span></div>
+        <button class="btn btn-ghost book-btn">Book session</button>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="#home"><span class="brand-mark">🎓</span> iTutor</a>
+      <div class="foot-links">
+        <a href="#subjects">Subjects</a>
+        <a href="#tutor">AI Tutor</a>
+        <a href="#mentors">Mentors</a>
+        <a href="https://github.com/mbi12/pelo-lite" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <small>© <span id="year"></span> iTutor · Liquid Glass Edition</small>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ================= Theme ================= */
+const themeBtn = document.getElementById('theme-btn');
+const savedTheme = localStorage.getItem('itutor-theme');
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+const sun = '☀️', moon = '🌙';
+function syncThemeBtn() {
+  themeBtn.textContent = document.documentElement.dataset.theme === 'light' ? moon : sun;
+}
+syncThemeBtn();
+themeBtn.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('itutor-theme', next);
+  syncThemeBtn();
+});
+
+/* ================= Reveal on scroll ================= */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* ================= Light-following glare ================= */
+document.querySelectorAll('.tilt').forEach(card => {
+  card.addEventListener('pointermove', (ev) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', ((ev.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+    card.style.setProperty('--my', ((ev.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+  });
+});
+
+/* ================= Safe math evaluator (recursive descent) ================= */
+function evalMath(src) {
+  let i = 0;
+  const ws = () => { while (src[i] === ' ') i++; };
+  function expr() {
+    let v = term(); ws();
+    while (src[i] === '+' || src[i] === '-') {
+      const op = src[i++]; const r = term();
+      v = op === '+' ? v + r : v - r; ws();
     }
-    populateVoices();
-    if (speechSynthesis.onvoiceschanged !== undefined) {
-      speechSynthesis.onvoiceschanged = populateVoices;
+    return v;
+  }
+  function term() {
+    let v = power(); ws();
+    while (src[i] === '*' || src[i] === '/' || src[i] === '%') {
+      const op = src[i++]; const r = power();
+      v = op === '*' ? v * r : op === '/' ? v / r : v % r; ws();
     }
-
-    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
-    recognition.lang = 'en-US';
-    recognition.interimResults = false;
-    recognition.continuous = true;
-
-    function addMessage(text, sender = 'user') {
-      const div = document.createElement("div");
-      div.className = `message ${sender}`;
-      div.textContent = `${sender === 'user' ? '🧑' : '🤖'} ${text}`;
-      output.appendChild(div);
-      output.scrollTop = output.scrollHeight;
+    return v;
+  }
+  function power() {
+    const base = unary(); ws();
+    if (src[i] === '^') { i++; return Math.pow(base, power()); }
+    return base;
+  }
+  function unary() {
+    ws();
+    if (src[i] === '-') { i++; return -unary(); }
+    if (src[i] === '+') { i++; return unary(); }
+    return primary();
+  }
+  function primary() {
+    ws();
+    if (src[i] === '(') {
+      i++; const v = expr();
+      if (src[i] === ')') i++;
+      return v;
     }
+    const start = i;
+    while (src[i] && /[0-9.]/.test(src[i])) i++;
+    if (start === i) throw new Error('bad');
+    return parseFloat(src.slice(start, i));
+  }
+  const val = expr(); ws();
+  if (i < src.length) throw new Error('trailing');
+  if (!isFinite(val)) throw new Error('inf');
+  return val;
+}
 
-    function speak(text) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      const preferred = voices.find(v =>
-        v.name.includes("Google UK English Female") || v.name.includes("Samantha") ||
-        (v.name.includes("English") && v.name.toLowerCase().includes("female"))
-      );
-      if (preferred) utterance.voice = preferred;
-      utterance.pitch = 1.2;
-      utterance.rate = 0.95;
-      synth.speak(utterance);
+/* ================= AI tutor (local knowledge base) ================= */
+const KB = [
+  { keys: ['quadratic'], reply: 'The <b>quadratic formula</b> solves ax² + bx + c = 0:\n\n<b>x = (−b ± √(b² − 4ac)) / 2a</b>\n\n• Discriminant b²−4ac > 0 → two real roots\n• = 0 → one repeated root\n• < 0 → two complex roots\n\nWant me to walk through an example like x² − 5x + 6 = 0?' },
+  { keys: ['photosynthesis'], reply: '<b>Photosynthesis</b> is how plants turn light into food:\n\n6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂\n\nIt happens in the <b>chloroplast</b>: the light-dependent reactions (in the thylakoid) make ATP and NADPH, then the Calvin cycle (in the stroma) builds glucose. Fun fact: almost every breath you take is a by-product of it 🌿' },
+  { keys: ["newton", 'gravity', 'laws of motion'], reply: "<b>Newton's three laws</b>:\n\n1️⃣ Inertia — an object keeps its velocity unless a force acts on it (F = ma).\n2️⃣ Force equals mass × acceleration — double the force, double the acceleration.\n3️⃣ Every action has an equal and opposite reaction.\n\nGravity is the classic application: a falling apple and the orbiting Moon are both obeying law 1 under the same force 🍎" },
+  { keys: ['python', 'coding', 'code', 'javascript'], reply: '<b>Quick start in Python</b>:\n\n<b>def</b> greet(name):\n&nbsp;&nbsp;&nbsp;&nbsp;return f"Hi {name}, ready to learn?"\n\nprint(greet("student"))\n\nKey ideas: indentation defines blocks, everything is an object, and <b>f-strings</b> make formatting easy. Want a 5-day practice plan instead?' },
+  { keys: ['essay', 'writing', 'paragraph'], reply: '<b>Essay blueprint</b> you can reuse:\n\n1. <b>Hook</b> — a surprising fact or question.\n2. <b>Thesis</b> — one sentence stating your claim.\n3. <b>Body ×3</b> — each: topic sentence → evidence → analysis.\n4. <b>Counter-argument</b> — address the other side, then rebut it.\n5. <b>Conclusion</b> — restate thesis + bigger-picture "so what".\n\nGive me your topic and I\'ll draft an outline with you.' },
+  { keys: ['study tip', 'study tips', 'how to study', 'focus', 'memorize', 'remember'], reply: '<b>Three evidence-based study moves</b>:\n\n🔹 <b>Active recall</b> — close the notes and write everything you remember.\n🔹 <b>Spaced repetition</b> — review at 1 day, 3 days, 7 days, 21 days.\n🔹 <b>Interleaving</b> — mix problem types instead of grinding one kind.\n\nPair any of them with the focus timer on the right → 25 minutes, phone away, one task only.' },
+  { keys: ['photosynthesis', 'mitosis', 'cell'], reply: 'Biology refresher coming right up! 🧬 Ask me about <b>photosynthesis</b>, <b>mitosis</b> (PMAT: prophase → metaphase → anaphase → telophase), or how <b>cells</b> convert glucose into ATP.' },
+  { keys: ['hello', 'hi ', 'hey', 'yo ', 'good morning', 'good evening'], reply: 'Hey there 👋 I\'m your iTutor. I can solve equations, explain concepts, build study plans or quiz you. What are we working on today?' },
+  { keys: ['who are you', 'your name', 'what are you'], reply: 'I\'m <b>iTutor AI</b> — your built-in tutor. I run entirely in your browser (no account, no server), so I\'m fast and private. Ask me anything from algebra to essay structure!' },
+  { keys: ['thank', 'thanks', 'ty ', 'appreciate'], reply: 'Anytime 🙌 Keep the streak going — one 25-minute focus session is enough to move the needle today.' },
+];
+
+function botReply(text) {
+  const t = text.toLowerCase();
+
+  // pure math expressions
+  if (/^[\d\s+\-*/().^%]+$/.test(t) && /\d/.test(t) && /[+\-*/^%]/.test(t)) {
+    try {
+      const v = evalMath(t);
+      return `<b>= ${Number(v.toFixed(6))}</b>\n\nStep by step? Just say "show steps" and I'll expand it.`;
+    } catch (e) { /* fall through */ }
+  }
+  const mathMatch = t.match(/(?:solve|compute|calculate|what is|evaluate)\s+([\d\s+\-*/().^%]+)/);
+  if (mathMatch && /\d/.test(mathMatch[1])) {
+    try {
+      const v = evalMath(mathMatch[1].trim());
+      return `<b>= ${Number(v.toFixed(6))}</b>\n\nI evaluated the expression for you. Want the working shown step by step?`;
+    } catch (e) { /* fall through */ }
+  }
+
+  for (const item of KB) {
+    if (item.keys.some(k => t.includes(k))) return item.reply;
+  }
+
+  return `Good question! Here's how I'd approach it:\n\n1. <b>Break it down</b> — what exactly is being asked?\n2. <b>Recall</b> — which formula, rule or definition applies?\n3. <b>Apply</b> — work one small step, then check it.\n\nTry rephrasing with a keyword (e.g. <b>quadratic</b>, <b>photosynthesis</b>, <b>Newton</b>, <b>essay</b>, <b>study tips</b>) or give me a math expression to solve.`;
+}
+
+/* ================= Chat UI ================= */
+const chatLog = document.getElementById('chat-log');
+const chatForm = document.getElementById('chat-form');
+const chatText = document.getElementById('chat-text');
+
+function addMsg(html, who) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.innerHTML = html;
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return div;
+}
+function botSays(html) {
+  const typing = document.createElement('div');
+  typing.className = 'msg bot typing';
+  typing.innerHTML = '<i></i><i></i><i></i>';
+  chatLog.appendChild(typing);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(() => {
+    typing.remove();
+    addMsg(html, 'bot');
+  }, 450 + Math.random() * 450);
+}
+function send(text) {
+  const clean = text.trim();
+  if (!clean) return;
+  addMsg(clean.replace(/</g, '&lt;'), 'user');
+  botSays(botReply(clean));
+}
+chatForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  send(chatText.value);
+  chatText.value = '';
+});
+document.getElementById('chips').addEventListener('click', (e) => {
+  const btn = e.target.closest('.qchip');
+  if (btn) send(btn.textContent);
+});
+addMsg('Hi! I\'m <b>iTutor AI</b> 🎓 Ask me a homework question, or try one of the chips below.', 'bot');
+
+/* ================= Pomodoro timer ================= */
+const CIRC = 2 * Math.PI * 54; // ≈ 339.29
+const ringFg = document.getElementById('ring-fg');
+const timeText = document.getElementById('time-text');
+const timeLabel = document.getElementById('time-label');
+const toggleBtn = document.getElementById('timer-toggle');
+const resetBtn = document.getElementById('timer-reset');
+const modeBtns = document.querySelectorAll('.mode-chips button');
+
+const MODES = { focus: 25 * 60, brk: 5 * 60 };
+let mode = 'focus', remaining = MODES.focus, running = false, interval = null;
+
+function renderTime() {
+  const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const s = String(remaining % 60).padStart(2, '0');
+  timeText.textContent = `${m}:${s}`;
+  const frac = 1 - remaining / MODES[mode];
+  ringFg.style.strokeDashoffset = (CIRC * frac).toFixed(2);
+  timeLabel.textContent = mode === 'focus' ? 'focus session' : 'break time';
+  document.title = running ? `${m}:${s} · iTutor` : 'iTutor — Liquid Glass Learning';
+}
+function stopTimer() {
+  running = false;
+  clearInterval(interval);
+  toggleBtn.textContent = '▶ Start';
+  renderTime();
+}
+function startTimer() {
+  running = true;
+  toggleBtn.textContent = '⏸ Pause';
+  interval = setInterval(() => {
+    remaining--;
+    if (remaining <= 0) {
+      remaining = 0;
+      renderTime();
+      stopTimer();
+      botSays(mode === 'focus'
+        ? '🏁 <b>Focus session complete!</b> Stand up, stretch, drink some water — 5-minute break is on me.'
+        : '☕ <b>Break\'s over.</b> Ready for another 25-minute round? You\'ve got this.');
+      return;
     }
+    renderTime();
+  }, 1000);
+  renderTime();
+}
+toggleBtn.addEventListener('click', () => running ? stopTimer() : startTimer());
+resetBtn.addEventListener('click', () => { stopTimer(); remaining = MODES[mode]; renderTime(); });
+modeBtns.forEach(btn => btn.addEventListener('click', () => {
+  modeBtns.forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  mode = btn.dataset.mode === 'break' ? 'brk' : 'focus';
+  stopTimer();
+  remaining = MODES[mode];
+  renderTime();
+}));
+ringFg.style.strokeDasharray = CIRC.toFixed(2);
+renderTime();
 
-    function respond(command) {
-      command = command.toLowerCase();
-      addMessage(command, 'user');
-
-      if (command.includes("open google")) {
-        speak("Opening Google");
-        addMessage("Opening Google", 'pelo');
-        window.open("https://www.google.com", "_blank");
-      } else if (command.includes("what's the weather")) {
-        getWeather();
-      } else if (command.includes("open youtube")) {
-        speak("Opening YouTube");
-        addMessage("Opening YouTube", 'pelo');
-        window.open("https://www.youtube.com", "_blank");
-      } else if (command.includes("dark mode")) {
-        document.body.style.backgroundColor = "#121212";
-        document.body.style.color = "#ffffff";
-        speak("Dark mode activated");
-        addMessage("Dark mode activated", 'pelo');
-      } else if (command.includes("light mode")) {
-        document.body.style.backgroundColor = "#ffffff";
-        document.body.style.color = "#000000";
-        speak("Light mode activated");
-        addMessage("Light mode activated", 'pelo');
-      } else if (command.includes("tell me a joke")) {
-        const joke = "Why don’t skeletons fight each other? Because they don’t have the guts.";
-        speak(joke);
-        addMessage(joke, 'pelo');
-      } else {
-        const reply = "I'm still learning. You said: " + command;
-        speak(reply);
-        addMessage(reply, 'pelo');
-      }
-    }
-
-    async function getWeather() {
-      if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(async pos => {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          const apiKey = 'your_openweathermap_api_key'; // Replace with your real key
-          const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${apiKey}`;
-          const res = await fetch(url);
-          const data = await res.json();
-          const desc = data.weather[0].description;
-          const temp = data.main.temp;
-          const city = data.name;
-          const msg = `It is currently ${temp}°C with ${desc} in ${city}.`;
-          speak(msg);
-          addMessage(msg, 'pelo');
-        });
-      } else {
-        speak("I can't get your location.");
-        addMessage("I can't get your location.", 'pelo');
-      }
-    }
-
-    window.onload = () => {
-      speak("Hello, I'm Sweetie. Ready and listening for your commands.");
-      recognition.start();
-    };
-
-    recognition.onresult = function(event) {
-      const transcript = event.results[event.results.length - 1][0].transcript.toLowerCase();
-      console.log("Heard:", transcript);
-      respond(transcript);
-    };
-
-    startBtn.onclick = () => {
-      recognition.start();
-      speak("Listening started.");
-    };
-  </script>
+/* ================= Misc ================= */
+document.getElementById('year').textContent = new Date().getFullYear();
+document.querySelectorAll('.book-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    b.textContent = 'Requested ✓';
+    b.style.color = 'var(--accent-2)';
+    setTimeout(() => { b.textContent = 'Book session'; b.style.color = ''; }, 1800);
+  });
+});
+</script>
 </body>
 </html>
