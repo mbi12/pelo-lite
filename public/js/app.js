@@ -1,4 +1,5 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
+import { installButtonFeedback } from './buttonFeedback.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
 import { latestMessagesByRoom, updateRenderedMarkup, captureChatMessageIds, animateNewChatMessages } from './chatPerformance.js';
@@ -38,6 +39,8 @@ import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
+
+installButtonFeedback();
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.
