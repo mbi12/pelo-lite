@@ -1,10 +1,10 @@
-// A delegated click handler also catches dynamically rendered controls and
-// keyboard activation. The separate pulse survives an immediate app re-render.
+// Delegated press feedback starts on contact, not on release. Keyboard and
+// assistive-technology clicks are handled separately without double feedback.
 const BUTTON_SELECTOR = "button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']";
 
 export function installButtonFeedback(doc = document, win = window) {
   const buttonTimers = new WeakMap();
-  function onClick(event) {
+  function showFeedback(event) {
     const target = event.target?.closest ? event.target : event.target?.parentElement;
     const button = target?.closest?.(BUTTON_SELECTOR);
     if (!button || button.matches(':disabled') || button.closest('[aria-disabled="true"]') ||
@@ -22,7 +22,7 @@ export function installButtonFeedback(doc = document, win = window) {
     buttonTimers.set(button, win.setTimeout(() => {
       button.classList.remove('itutor-button-activated');
       buttonTimers.delete(button);
-    }, 550));
+    }, 400));
 
     const pulse = doc.createElement('span');
     pulse.className = 'itutor-button-pulse';
@@ -36,8 +36,28 @@ export function installButtonFeedback(doc = document, win = window) {
     pulse.addEventListener('animationend', remove, { once: true });
     doc.body.appendChild(pulse);
     // A fallback covers interrupted animations and hidden documents.
-    win.setTimeout(remove, 700);
+    win.setTimeout(remove, 550);
   }
-  doc.addEventListener('click', onClick, true);
-  return () => doc.removeEventListener('click', onClick, true);
+  const listeners = [];
+  function listen(type, handler, options = true) {
+    doc.addEventListener(type, handler, options);
+    listeners.push([type, handler, options]);
+  }
+  if (win.PointerEvent) {
+    listen('pointerdown', event => {
+      if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      showFeedback(event);
+    });
+  } else {
+    // Older Safari lacks Pointer Events and can synthesize a mouse event after
+    // touch. Ignore that synthetic mouse press so one tap gives one pulse.
+    let lastTouch = -Infinity;
+    listen('touchstart', event => { lastTouch = Date.now(); showFeedback(event); }, { capture: true, passive: true });
+    listen('mousedown', event => {
+      if (event.button !== 0 || Date.now() - lastTouch < 800) return;
+      showFeedback(event);
+    });
+  }
+  listen('click', event => { if (event.detail === 0) showFeedback(event); });
+  return () => listeners.forEach(([type, handler, options]) => doc.removeEventListener(type, handler, options));
 }
