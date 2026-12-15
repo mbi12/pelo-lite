@@ -1,4 +1,5 @@
-import { apiFetch, isNativeApp, getAuthToken, resolveApiUrl } from './nativeRuntime.js';
+import { isNativeApp, getAuthToken, resolveApiUrl } from './nativeRuntime.js';
+import { fetchWithTimeout } from './fetchWithTimeout.js';
 const KEY = 'itutor_message_alerts_v1';
 
 export function getAlertSettings(userId) {
@@ -81,10 +82,10 @@ export function getPushDevice() {
 }
 
 async function pushRequest(path, body) {
-  const response = await apiFetch(path, {
+  const response = await fetchWithTimeout(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(15000)
-  });
+    body: JSON.stringify(body)
+  }, 15000);
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Push setup failed. Please retry.');
   return result;
@@ -137,7 +138,7 @@ export async function disableClosedAppNotifications() {
 
 async function enableNativeNotifications(user, { sound, refresh = false }) {
   const plugin = nativePushPlugin();
-  const response = await apiFetch('/api/native-push/config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const response = await fetchWithTimeout('/api/native-push/config', { cache: 'no-store' }, 10000);
   const config = await response.json();
   if (!response.ok || !config.enabled) throw new Error('Android notifications need server setup before they can be enabled.');
   let previous = getPushDevice();
@@ -183,7 +184,7 @@ export async function enableClosedAppNotifications(user, { sound = true } = {}) 
   // Request while the user gesture is still active (especially important on iOS).
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error('Allow notifications in your browser or phone settings, then retry.');
-  const response = await apiFetch('/api/push/config', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const response = await fetchWithTimeout('/api/push/config', { cache: 'no-store' }, 10000);
   const config = await response.json();
   if (!response.ok || !config.enabled) throw new Error('Closed-app notifications need server setup before they can be enabled.');
   const previous = getPushDevice();

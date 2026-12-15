@@ -1,0 +1,66 @@
+// Read-only browser audit against local, synthetic accounts. No production API is contacted.
+import { createApp } from '../server.js';
+import { chromium } from 'playwright-core';
+import axe from 'axe-core';
+
+const server = await new Promise(resolve => {
+  const instance = createApp().listen(0, '127.0.0.1', () => resolve(instance));
+});
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome',
+  args: ['--no-sandbox'], headless: true
+});
+const scenarios = [
+  ['admin-itutor', 'admin', ['overview', 'progress', 'subjects', 'admissions', 'assignments', 'messages', 'timetable', 'toolkit', 'broadcasts', 'tuition', 'account']],
+  ['tch-naledi', 'teacher', ['overview', 'subjects', 'assignments', 'messages', 'account']],
+  ['stu-thabo', 'student', ['overview', 'progress', 'assignments', 'messages', 'account']],
+  ['par-grace', 'parent', ['overview', 'progress', 'assignments', 'messages', 'account']]
+];
+const findings = new Map();
+let screens = 0;
+try {
+  for (const [id, role, views] of scenarios) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    await context.addInitScript((userId) => {
+      localStorage.setItem('itutor_secure_session_v1', 'local-browser-test-only');
+      localStorage.setItem('itutor_session_v4', JSON.stringify({ currentUserId: userId, theme: 'light', simulateOffline: true }));
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    }, id);
+    await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Offline test"}' }));
+    const page = await context.newPage();
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.locator('#splash-skip-btn').click();
+    await page.locator('#btn-open-mobile-drawer').waitFor({ state: 'visible', timeout: 20000 });
+    for (const view of views) {
+      await page.locator('#btn-open-mobile-drawer').click();
+      const drawer = page.locator('#mobile-drawer-panel');
+      const target = drawer.locator(`[data-nav="${view}"]`).first();
+      const isInClosedMore = await target.evaluate(el => Boolean(el.closest('details:not([open])')));
+      if (isInClosedMore) await drawer.locator('[data-more-navigation] > summary').click();
+      await target.click();
+      await page.locator('.stage-body').waitFor({ state: 'visible' });
+      await page.addScriptTag({ content: axe.source });
+      const results = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+      screens++;
+      for (const violation of results.violations) {
+        const key = `${violation.id}:${violation.impact}`;
+        const entry = findings.get(key) || { id: violation.id, impact: violation.impact, screens: 0, count: 0, samples: [] };
+        entry.screens++; entry.count += violation.nodes.length;
+        for (const node of violation.nodes.slice(0, 2)) {
+          if (entry.samples.length < 4) entry.samples.push(`${role}/${view}: ${node.target.join(' ')}`);
+        }
+        findings.set(key, entry);
+      }
+    }
+    await context.close();
+  }
+  console.log(`Audited ${screens} mobile screens with synthetic accounts; no production data used.`);
+  for (const item of [...findings.values()].sort((a, b) => b.count - a.count)) {
+    console.log(`::warning::${item.id} (${item.impact}) ${item.count} elements across ${item.screens} screens. ${item.samples.join(' | ')}`);
+  }
+  if (!findings.size) console.log('No automated WCAG A/AA violations detected in sampled screens.');
+} finally {
+  await browser.close();
+  await new Promise(resolve => server.close(resolve));
+}

@@ -42,3 +42,28 @@ test('notification preferences persist separately per account and tolerate block
   assert.equal(getAlertSettings('a').enabled, true);
   assert.doesNotThrow(() => saveAlertSettings('a', { sound: false }));
 });
+
+test('web push setup works on browsers without AbortSignal.timeout', async (t) => {
+  const keys = ['window', 'navigator', 'Notification', 'fetch', 'Capacitor'];
+  const old = Object.fromEntries(keys.map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  const timeout = Object.getOwnPropertyDescriptor(AbortSignal, 'timeout');
+  t.after(() => {
+    for (const key of keys) {
+      if (old[key]) Object.defineProperty(globalThis, key, old[key]);
+      else delete globalThis[key];
+    }
+    if (timeout) Object.defineProperty(AbortSignal, 'timeout', timeout);
+  });
+  Object.defineProperty(AbortSignal, 'timeout', { configurable: true, value: undefined });
+  const notification = { requestPermission: async () => 'granted' };
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { isSecureContext: true, PushManager: {}, Notification: notification } });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: {} } });
+  Object.defineProperty(globalThis, 'Notification', { configurable: true, value: notification });
+  Object.defineProperty(globalThis, 'Capacitor', { configurable: true, value: undefined });
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal);
+    return { ok: true, json: async () => ({ enabled: false }) };
+  } });
+  const { enableClosedAppNotifications } = await import('../public/js/notifications.js');
+  await assert.rejects(enableClosedAppNotifications({ id: 'student' }), /need server setup/);
+});
