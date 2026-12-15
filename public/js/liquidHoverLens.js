@@ -3,8 +3,9 @@
 // follows the finger with rubber-banded edges and grows to 1.22x, haptics
 // tick on press (14), item crossing (9), release (16) and commit
 // ([18,40,26]), a shine sweeps on release, and releasing onto a different
-// item activates it — exactly like the dock's tabs. At rest it springs onto
-// the active selection; hover previews items with the same rest spring.
+// item activates it — exactly like the dock's tabs. The lens never parks on
+// a selection: it appears under the pointer, tracks it continuously, and
+// fades out the moment the finger lifts or leaves the list.
 // Same constants, sub-stepped integration, idle-stop discipline.
 const springStep = (state, target, response, dampingRatio, dt) => {
   const omega = (2 * Math.PI) / response;
@@ -158,23 +159,17 @@ export function installLiquidHoverLens(doc = document, win = window) {
   };
 
   const aim = (record) => {
+    // Appear in place under the pointer — never fly in from a parked spot.
+    if (!record.lens.classList.contains('is-on')) snapRecord(record);
     record.lens.classList.add('is-on');
     if (reduceQuery?.matches) { snapRecord(record); return; }
     kick();
   };
 
-  const aimItem = (record, item, pressing) => {
-    if (!item) return;
-    const box = centerOf(record.container, item);
-    record.target = { x: box.cx, y: box.cy, w: box.w, h: box.h, s: pressing ? DRAG_SCALE : 1 };
-    record.radius = refWin.getComputedStyle(item).borderRadius || '13px';
-    aim(record);
-  };
-
-  // Dock's targets() while dragging: the lens position IS the finger
+  // Dock's targets() while dragging: the lens position IS the pointer
   // (rubber-banded along the list axis), with a small perpendicular wobble
-  // around the active item, scaled up to 1.22.
-  const aimFinger = (record) => {
+  // around the active item; 1.22 while pressed, 1 while hovering.
+  const aimFinger = (record, pressing) => {
     const items = itemsOf(record.container);
     if (!items.length) return;
     const first = centerOf(record.container, items[0]);
@@ -196,7 +191,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     const nearest = nearestItem(record.container, record.container.getBoundingClientRect().left + fx,
       record.container.getBoundingClientRect().top + fy) || anchor;
     const size = centerOf(record.container, nearest);
-    record.target = { x: cx, y: cy, w: size.w, h: size.h, s: DRAG_SCALE };
+    record.target = { x: cx, y: cy, w: size.w, h: size.h, s: pressing ? DRAG_SCALE : 1 };
     record.radius = refWin.getComputedStyle(nearest).borderRadius || '13px';
     aim(record);
   };
@@ -296,37 +291,27 @@ export function installLiquidHoverLens(doc = document, win = window) {
     records.add(record);
     container.addEventListener('scroll', () => {
       if (!record.lens.isConnected || record.mode === 'press') return;
-      const anchor = record.itemEl && record.itemEl.isConnected ? record.itemEl : activeEl(container);
-      if (anchor) aimItem(record, anchor, false);
+      hideLens(record);
     }, { passive: true });
-    // Rest immediately on the active selection, like the dock's measure().
-    const restNow = activeEl(container);
-    if (restNow) {
-      record.itemEl = restNow;
-      record.previewEl = restNow;
-      setPop(record, restNow);
-      const box = centerOf(container, restNow);
-      record.target = { x: box.cx, y: box.cy, w: box.w, h: box.h, s: 1 };
-      record.radius = win.getComputedStyle(restNow).borderRadius || '13px';
-      for (const key of ['x', 'y', 'w', 'h']) {
-        record.springs[key].position = record.target[key];
-        record.springs[key].velocity = 0;
-      }
-      writeLens(record);
-      lens.classList.add('is-on');
-    }
     return record;
   };
   ensureFn = ensureRecord;
 
-  const restOnActive = (record) => {
+  // The lens never parks on a selected option: it exists only while the
+  // pointer is engaged and fades out when the finger lifts or leaves.
+  const hideLens = (record) => {
+    if (record.mode === 'press') return;
     record.mode = 'idle';
-    const active = activeEl(record.container);
-    record.itemEl = active;
-    record.previewEl = active;
-    setPop(record, active);
-    if (active && record.lens.isConnected) aimItem(record, active, false);
-    else record.lens.classList.remove('is-on');
+    setPop(record, null);
+    record.previewEl = null;
+    record.itemEl = null;
+    record.lens.classList.remove('is-on');
+  };
+
+  const scheduleHide = (record) => {
+    win.setTimeout?.(() => {
+      if (record.lens.isConnected && record.mode === 'idle' && pressRecord !== record) hideLens(record);
+    }, 450); // let the release shine land first
   };
 
   const previewNearest = (record, clientX, clientY) => {
@@ -353,8 +338,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     record.pointerY = event.clientY - cr.top;
     record.mode = 'hover';
     previewNearest(record, event.clientX, event.clientY);
-    const item = record.previewEl || activeEl(container);
-    if (item) { record.itemEl = item; aimItem(record, item, false); }
+    aimFinger(record, false);
   };
 
   const onMove = (event) => {
@@ -364,7 +348,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
       pressRecord.pointerX = event.clientX - cr.left;
       pressRecord.pointerY = event.clientY - cr.top;
       previewNearest(pressRecord, event.clientX, event.clientY);
-      aimFinger(pressRecord);
+      aimFinger(pressRecord, true);
       return;
     }
     if (event.pointerType === 'touch') return;
@@ -376,14 +360,8 @@ export function installLiquidHoverLens(doc = document, win = window) {
     record.pointerX = event.clientX - cr.left;
     record.pointerY = event.clientY - cr.top;
     record.mode = 'hover';
-    const changed = previewNearest(record, event.clientX, event.clientY);
-    const item = record.previewEl || activeEl(container);
-    if (item && (changed || record.itemEl !== item || !record.lens.classList.contains('is-on'))) {
-      record.itemEl = item;
-      aimItem(record, item, false);
-    } else {
-      kick(); // keep the finger light tracking even when the target is unchanged
-    }
+    previewNearest(record, event.clientX, event.clientY);
+    aimFinger(record, false);
   };
 
   const onOut = (event) => {
@@ -395,7 +373,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     if (related && related.nodeType === 1 && outermost(related) === container) return;
     const record = [...records].find((r) => r.container === container);
     if (!record || record.mode === 'press') return;
-    restOnActive(record);
+    hideLens(record);
   };
 
   const onDown = (event) => {
@@ -415,7 +393,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     buzz(14);
     previewNearest(record, event.clientX, event.clientY);
     record.lens.classList.add('is-pressed');
-    aimFinger(record);
+    aimFinger(record, true);
   };
 
   const onRelease = (event) => {
@@ -438,31 +416,13 @@ export function installLiquidHoverLens(doc = document, win = window) {
       // Dock commit: releasing on a different item activates it.
       buzz([18, 40, 26], true);
       sweep(record);
-      restOnActive(record);
       win.setTimeout?.(() => destination.click(), 0);
+      scheduleHide(record);
       return;
     }
     buzz(16, true);
     sweep(record);
-    restOnActive(record);
-    // Let click handlers update active state, then rest on the new selection.
-    win.setTimeout?.(() => {
-      if (record.lens.isConnected && record.mode === 'idle') restOnActive(record);
-    }, 0);
-  };
-
-  const onFocusIn = (event) => {
-    const container = outermost(event.target);
-    if (!container) return;
-    const item = event.target?.closest?.(ITEM_SELECTOR);
-    if (!item || !container.contains(item) || pressRecord) return;
-    const record = ensureRecord(container);
-    if (record.mode === 'press') return;
-    record.mode = 'hover';
-    record.previewEl = item;
-    setPop(record, item);
-    record.itemEl = item;
-    aimItem(record, item, false);
+    scheduleHide(record);
   };
 
   doc.addEventListener('pointerover', onOver, { passive: true });
@@ -471,13 +431,12 @@ export function installLiquidHoverLens(doc = document, win = window) {
   doc.addEventListener('pointerdown', onDown, { passive: true });
   doc.addEventListener('pointerup', onRelease, { passive: true });
   doc.addEventListener('pointercancel', onRelease, { passive: true });
-  doc.addEventListener('focusin', onFocusIn, { passive: true });
   // A press interrupted by window blur would otherwise stay "dragging" forever.
   win.addEventListener?.('blur', () => onRelease(null), { passive: true });
 }
 
 // Called after every app render: nav containers are rebuilt with innerHTML,
-// so recreated surfaces get their resting lens back (the dock's measure()).
+// so recreated surfaces get their (hidden, ready-to-show) lens record back.
 export function notifyLiquidHoverLens() {
   if (!installed || !refDoc) return;
   const containers = [...refDoc.querySelectorAll(CONTAINER_SELECTOR)].filter((container) => {
