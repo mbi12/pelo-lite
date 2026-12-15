@@ -6032,7 +6032,7 @@ function renderApp(opts = {}) {
           ${ICONS.assignment}<span>Homework</span>
         </button>
         <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
-          ${ICONS.messages}<span>Teachers</span>
+          ${ICONS.messages}<span>Teachers</span><span class="mob-tab-badge" title="Demo unread count — wire to real messages">3</span>
         </button>
       `
           : `
@@ -6056,7 +6056,7 @@ function renderApp(opts = {}) {
           ${ICONS.assignment}<span>Homework</span>
         </button>
         <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
-          ${ICONS.messages}<span>Chats</span>
+          ${ICONS.messages}<span>Chats</span><span class="mob-tab-badge" title="Demo unread count — wire to real messages">3</span>
         </button>
       `
       }

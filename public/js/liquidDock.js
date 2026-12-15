@@ -64,12 +64,36 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
   });
   clone.appendChild(cloneBar);
   lens.appendChild(clone);
+  const shine = doc.createElement('span');
+  shine.className = 'liquid-tab-shine';
+  shine.setAttribute('aria-hidden', 'true');
+  lens.appendChild(shine);
   bar.prepend(lens);
+
+  let sweepTimer = 0;
+  const sweep = () => {
+    if (reducedMotion) return;
+    lens.classList.remove('is-sweep');
+    void lens.offsetWidth;
+    lens.classList.add('is-sweep');
+    win.clearTimeout?.(sweepTimer);
+    sweepTimer = win.setTimeout?.(() => lens.classList.remove('is-sweep'), 700);
+  };
 
   const cloneItems = [...cloneBar.querySelectorAll('.liquid-tab-clone-item')];
   const setPreview = (index) => {
+    const changed = index !== previewIndex;
     previewIndex = index;
     cloneItems.forEach((item, itemIndex) => item.classList.toggle('is-selected', itemIndex === index));
+    if (changed && !reducedMotion) {
+      const item = cloneItems[index];
+      if (item) {
+        item.classList.remove('is-tap-ripple');
+        void item.offsetWidth;
+        item.classList.add('is-tap-ripple');
+        win.setTimeout?.(() => item.classList.remove('is-tap-ripple'), 520);
+      }
+    }
   };
 
   let items = [];
@@ -105,8 +129,8 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     if (!target) return false;
     const lensX = X.position - lensWidth / 2;
     const lensY = Y.position - lensHeight / 2;
-    const speedX = clamp(Math.abs(X.velocity) / 3600, 0, 0.18);
-    const speedY = clamp(Math.abs(Y.velocity) / 3600, 0, 0.18);
+    const speedX = clamp(Math.abs(X.velocity) / 2800, 0, 0.24);
+    const speedY = clamp(Math.abs(Y.velocity) / 2800, 0, 0.24);
     lens.style.transform = `translate3d(${lensX.toFixed(2)}px, ${lensY.toFixed(2)}px, 0) scale(${(Scale.position * (1 + speedX - speedY * 0.5)).toFixed(4)}, ${(Scale.position * (1 + speedY - speedX * 0.5)).toFixed(4)})`;
     clone.style.transform = `translate3d(${(-lensX).toFixed(2)}px, ${(-lensY).toFixed(2)}px, 0)`;
     lens.style.setProperty('--liquid-light-x', `${clamp(((fingerX - lensX) / lensWidth) * 100, 0, 100).toFixed(1)}%`);
@@ -126,9 +150,9 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
       lastFrame = now;
       while (remaining > 0) {
         const dt = Math.min(remaining, 1 / 240);
-        springStep(X, target.x, dragging ? 0.17 : 0.34, dragging ? 0.88 : 0.68, dt);
-        springStep(Y, target.y, dragging ? 0.17 : 0.34, dragging ? 0.88 : 0.68, dt);
-        springStep(Scale, target.scale, 0.26, 0.58, dt);
+        springStep(X, target.x, dragging ? 0.15 : 0.30, dragging ? 0.84 : 0.62, dt);
+        springStep(Y, target.y, dragging ? 0.15 : 0.30, dragging ? 0.84 : 0.62, dt);
+        springStep(Scale, target.scale, 0.24, 0.60, dt);
         remaining -= dt;
       }
     }
@@ -175,7 +199,7 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     if (!items.length) measure();
     dragging = true;
     pointerId = event.pointerId;
-    buzz(7);
+    buzz(14);
     try { bar.setPointerCapture?.(pointerId); } catch (_) { /* Older WebViews can still drag. */ }
     setPreview(nearestFromFinger());
     lens.classList.add('is-pressed');
@@ -187,7 +211,7 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     const next = nearestFromFinger();
     if (next !== previewIndex) {
       setPreview(next);
-      buzz(5);
+      buzz(9);
     }
     kick();
   };
@@ -199,13 +223,14 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     pointerId = null;
     lens.classList.remove('is-pressed');
     setPreview(destination);
+    sweep();
     if (destination !== selectedIndex()) {
       suppressNativeButton = buttons[destination];
-      buzz([10, 24, 16], true);
+      buzz([18, 40, 26], true);
       buttons[destination].click();
       win.setTimeout?.(() => { suppressNativeButton = null; }, 350);
     } else {
-      buzz(10, true);
+      buzz(16, true);
       kick();
     }
   };
@@ -240,6 +265,24 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
   win.visualViewport?.addEventListener('resize', resize, { passive: true });
   listeners.push([win, 'resize', resize, { passive: true }]);
   if (win.visualViewport) listeners.push([win.visualViewport, 'resize', resize, { passive: true }]);
+
+  // Hide the dock while scrolling down (more content room), glide it back on scroll-up.
+  let lastScrollY = doc.scrollingElement?.scrollTop ?? win.scrollY ?? 0;
+  let scrollFrame = 0;
+  const onScroll = () => {
+    const y = doc.scrollingElement?.scrollTop ?? win.scrollY ?? 0;
+    const delta = y - lastScrollY;
+    lastScrollY = y;
+    if (scrollFrame) return;
+    scrollFrame = win.requestAnimationFrame?.(() => {
+      scrollFrame = 0;
+      if (destroyed) return;
+      if (delta > 6 && y > 110) bar.classList.add('is-dock-hidden');
+      else if (delta < -6 || y < 60) bar.classList.remove('is-dock-hidden');
+    });
+  };
+  win.addEventListener?.('scroll', onScroll, { passive: true });
+  listeners.push([win, 'scroll', onScroll, { passive: true }]);
 
   const cleanup = () => {
     destroyed = true;
