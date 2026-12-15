@@ -666,6 +666,12 @@ a {
 
 /* --- ANIMATED MOBILE SLIDE-OUT DRAWER --- */
 
+html.drawer-scroll-locked,
+body.drawer-scroll-locked {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .mobile-drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -676,6 +682,8 @@ a {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.28s ease;
+  touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .mobile-drawer-backdrop.is-open {
@@ -697,6 +705,9 @@ a {
   flex-direction: column;
   justify-content: space-between;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   transform: translateX(-104%);
   transition: transform 0.34s var(--ease-spring);
   box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38);

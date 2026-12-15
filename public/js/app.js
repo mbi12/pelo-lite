@@ -1119,8 +1119,14 @@ const readReceiptController = createReadReceiptController({
   }
 });
 
+function syncDrawerScrollLock() {
+  document.documentElement.classList.toggle('drawer-scroll-locked', ui.mobileDrawerOpen);
+  document.body?.classList.toggle('drawer-scroll-locked', ui.mobileDrawerOpen);
+}
+
 function setMobileDrawerState(open) {
   ui.mobileDrawerOpen = open;
+  syncDrawerScrollLock();
   document.getElementById('mobile-drawer-backdrop')?.classList.toggle('is-open', open);
   document.getElementById('mobile-drawer-panel')?.classList.toggle('is-open', open);
   document.getElementById('btn-open-mobile-drawer')?.setAttribute('aria-expanded', String(open));
@@ -5603,6 +5609,7 @@ function buildTuitionContactsStage(user) {
 
 function renderApp(opts = {}) {
   closeActiveInAppPopover();
+  syncDrawerScrollLock();
   const messageAlert = document.getElementById('message-alert');
   if (messageAlert && messageAlert.dataset.account !== getActiveUser()?.id) messageAlert.remove();
   applyTheme();
@@ -9386,6 +9393,15 @@ window.addEventListener(
 window.addEventListener('resize', () => {
   if (activeFloatingPopover) closeActiveInAppPopover();
 });
+
+// The drawer is a modal surface: do not let touch or wheel movement on its
+// backdrop scroll the page still shown underneath it.
+const blockDrawerBackdropScroll = (event) => {
+  if (!ui.mobileDrawerOpen) return;
+  if (event.target === document.getElementById('mobile-drawer-backdrop')) event.preventDefault();
+};
+document.addEventListener('touchmove', blockDrawerBackdropScroll, { passive: false });
+document.addEventListener('wheel', blockDrawerBackdropScroll, { passive: false });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {

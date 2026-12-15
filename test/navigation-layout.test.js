@@ -32,6 +32,7 @@ test('grouping tolerates role-specific missing sections without inventing access
 
 test('menus retain key actions, native disclosures, update access and chat controls', () => {
   const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+  const styles = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
   assert.match(app, /<details class="nav-more" data-more-navigation=/);
   assert.match(app, /More sections/);
@@ -41,6 +42,10 @@ test('menus retain key actions, native disclosures, update access and chat contr
   for (const name of ['data-study-backup-save', 'data-action-toggle-offline', 'data-action-night', 'data-action-signout', 'download-progress-report', 'download-homework-calendar', 'toggle-tuition-editor', 'toggle-new-plan-btn', 'data-open-add-subject', 'check-app-update', 'send-msg-form']) {
     assert.ok(app.includes(name), `${name} is still accessible`);
   }
+  assert.match(app, /function syncDrawerScrollLock/);
+  assert.match(app, /blockDrawerBackdropScroll/);
+  assert.match(styles, /html\.drawer-scroll-locked,\s*body\.drawer-scroll-locked/);
+  assert.match(styles, /\.mobile-drawer-backdrop[\s\S]*touch-action: none/);
   assert.match(app, /\.secondary-actions\[open\]/);
   assert.match(app, /menu\.querySelector\('summary'\)\?\.focus\(\)/);
   assert.match(sw, /'\/js\/navigationLayout.js'/);
