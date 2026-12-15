@@ -714,10 +714,12 @@ body.drawer-scroll-locked {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  overflow-y: auto;
+  /* Side navigation never scrolls: content is sized to fit, and touch-action
+     none keeps drags on the panel (liquid lens included) from ever turning
+     into a scroll gesture. */
+  overflow: hidden;
   overscroll-behavior: contain;
-  touch-action: pan-y;
-  -webkit-overflow-scrolling: touch;
+  touch-action: none;
   transform: translateX(-104%);
   transition: transform 0.34s var(--ease-spring);
   background: rgba(239, 231, 220, 0.86);
