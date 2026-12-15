@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<title>i-tutor</title>
+<meta name="claude:search" content="Dark mobile learning app screen for a student called i-tutor with progress, reminders, homework and chats. Features an iOS 26 style floating liquid glass tab bar with a draggable magnifying lens, spring physics, haptic vibration and animated page transitions. Also known as iPhone liquid glass bottom navigation.">
+<style>
+  :root {
+    --bg: #101010; --card: #1d1e1d; --line: #2d2e2d; --muted: #aaaaaa; --gold: #f2b72b; --gold-d: #3a2f12;
+    --ang: 135deg;
+    box-sizing: border-box; color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-padding-top: 90px; }
+  body {
+    margin: 0; background: var(--bg); color: #fff; min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  }
+  button { font-family: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  /* Ambient glow gives the glass something to bend */
+  .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .ambient i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .5; animation: drift 18s ease-in-out infinite alternate; }
+  .ambient i:nth-child(1) { width: 320px; height: 320px; background: #b8860b; top: 18%; right: -120px; }
+  .ambient i:nth-child(2) { width: 300px; height: 300px; background: #0f766e; bottom: 6%; left: -120px; animation-delay: -6s; }
+  .ambient i:nth-child(3) { width: 220px; height: 220px; background: #7c3aed; top: 48%; left: 30%; opacity: .28; animation-delay: -11s; }
+  @keyframes drift { to { transform: translate(50px, -60px) scale(1.2); } }
+
+  /* ---------- HEADER ---------- */
+  .top {
+    position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    background: rgba(16,16,16,.72); border-bottom: 1px solid #262726;
+    -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  }
+  .sq { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid #3a3b3a; background: rgba(255,255,255,.03); cursor: pointer; transition: transform .2s cubic-bezier(.34,1.56,.64,1), background .2s; }
+  .sq:active { transform: scale(.9); background: rgba(255,255,255,.1); }
+  .sq svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .brand { display: flex; align-items: center; gap: 8px; margin-right: auto; margin-left: 2px; }
+  .brand svg { width: 34px; height: 24px; }
+  .brand b { font-size: 24px; letter-spacing: -.5px; font-weight: 800; }
+  .brand b u { text-decoration: none; color: var(--gold); }
+  .sync { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3b3a; background: rgba(255,255,255,.04); font-weight: 700; font-size: 14px; }
+  .sync i { width: 10px; height: 10px; border-radius: 50%; background: #2fd16f; box-shadow: 0 0 0 0 rgba(47,209,111,.6); animation: pulse 2.4s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(47,209,111,0); } 100% { box-shadow: 0 0 0 0 rgba(47,209,111,0); } }
+  .avatar { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #2b1f00; background: linear-gradient(135deg, #ffd978, var(--gold)); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--gold); }
+
+  /* ---------- PAGES ---------- */
+  main { padding: 20px 16px calc(130px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; }
+  .chip { display: inline-block; padding: 7px 14px; border-radius: 999px; background: var(--gold-d); color: var(--gold); font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+  h1 { margin: 0 0 8px; font-size: 29px; line-height: 1.1; letter-spacing: -.8px; font-weight: 800; }
+  .lead { margin: 0 0 20px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+
+  .gold-btn {
+    width: 100%; height: 56px; border: 0; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 12px;
+    font-size: 18px; font-weight: 800; color: #1a1300; cursor: pointer; margin-bottom: 14px;
+    background: linear-gradient(110deg, #e9a925, #f4bc2e 55%, #f0b429);
+    box-shadow: 0 8px 24px rgba(242,183,43,.22), inset 0 1px 0 rgba(255,255,255,.4);
+    transition: transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s;
+  }
+  .gold-btn:active { transform: scale(.97); box-shadow: 0 4px 12px rgba(242,183,43,.2), inset 0 1px 0 rgba(255,255,255,.4); }
+  .gold-btn svg { width: 24px; height: 24px; fill: none; stroke: #1a1300; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .select { position: relative; margin-bottom: 16px; }
+  .select > button { width: 100%; height: 56px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 20px; font-size: 17px; font-weight: 700; cursor: pointer; transition: transform .2s cubic-bezier(.34,1.56,.64,1); }
+  .select > button:active { transform: scale(.98); }
+  .select svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+  .select.open svg { transform: rotate(180deg); }
+  .menu { position: absolute; left: 0; right: 0; top: 62px; z-index: 10; padding: 6px; border-radius: 20px; background: rgba(36,37,36,.86); border: 1px solid #3a3b3a; -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 18px 40px rgba(0,0,0,.5); transform-origin: top; }
+  .menu button { width: 100%; text-align: left; padding: 14px 14px; border: 0; background: none; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .menu button:active, .menu button.on { background: rgba(242,183,43,.14); color: var(--gold); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 18px; min-height: 128px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .card .k { font-size: 12.5px; font-weight: 800; letter-spacing: .09em; color: #cfcfcf; text-transform: uppercase; }
+  .card .v { font-size: 22px; font-weight: 800; letter-spacing: -.4px; line-height: 1.1; }
+  .card .v.big { font-size: 30px; }
+  .card .s { color: var(--muted); font-size: 14.5px; }
+
+  .reco { border-radius: 26px; padding: 20px; background: linear-gradient(160deg, #3a2e17, #272015 70%); border: 1px solid rgba(242,183,43,.45); }
+  .reco .tick { width: 52px; height: 52px; border-radius: 16px; background: #f4efe4; display: grid; place-items: center; margin-bottom: 18px; }
+  .reco .tick svg { width: 26px; height: 26px; fill: none; stroke: var(--gold); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; stroke-dashoffset: 30; }
+  .reco.in .tick svg { animation: draw .7s .35s cubic-bezier(.65,0,.35,1) forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .reco .k { color: var(--gold); font-size: 13px; font-weight: 800; letter-spacing: .09em; }
+  .reco h2 { margin: 4px 0 6px; font-size: 25px; letter-spacing: -.5px; font-weight: 800; }
+  .reco p { margin: 0 0 16px; color: #c4bba6; font-size: 16px; line-height: 1.45; }
+  .ghost-btn { height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid rgba(242,183,43,.6); background: rgba(242,183,43,.1); color: var(--gold); font-weight: 800; font-size: 16px; cursor: pointer; transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .2s; }
+  .ghost-btn:active { transform: scale(.95); background: rgba(242,183,43,.22); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 18px; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; cursor: pointer; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .tile:active { transform: scale(.95); }
+  .tile .ico { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: var(--gold-d); }
+  .tile .ico svg { width: 22px; height: 22px; fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tile b { font-size: 17px; font-weight: 800; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .switch { width: 54px; height: 32px; flex: none; border-radius: 999px; border: 0; background: #3a3b3a; position: relative; cursor: pointer; transition: background .25s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .35s cubic-bezier(.34,1.56,.64,1); box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .switch[aria-checked="true"] { background: var(--gold); }
+  .switch[aria-checked="true"]::after { transform: translateX(22px); }
+  .note { margin: 10px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.4; }
+
+  .empty { text-align: center; padding: 34px 20px; }
+  .empty .tick { margin: 0 auto 16px; }
+  .chat { display: flex; align-items: center; gap: 14px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; margin-bottom: 12px; cursor: pointer; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+  .chat:active { transform: scale(.97); }
+  .chat .pic { width: 50px; height: 50px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #1a1300; }
+  .chat .t { flex: 1; min-width: 0; }
+  .chat .t b { display: block; font-size: 16.5px; margin-bottom: 3px; }
+  .chat .t span { display: block; color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat time { color: var(--muted); font-size: 12.5px; align-self: flex-start; }
+
+  .toast {
+    position: fixed; left: 50%; top: calc(74px + env(safe-area-inset-top, 0px)); z-index: 60; max-width: calc(100% - 32px);
+    padding: 13px 18px; border-radius: 999px; font-weight: 700; font-size: 14.5px; white-space: nowrap;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8); backdrop-filter: blur(16px) saturate(1.8);
+    box-shadow: 0 14px 34px rgba(0,0,0,.4), inset 0 1px 1px rgba(255,255,255,.5);
+    transform: translate(-50%, -30px) scale(.9); opacity: 0; pointer-events: none;
+    transition: transform .5s cubic-bezier(.34,1.56,.64,1), opacity .25s;
+  }
+  .toast.on { transform: translate(-50%, 0) scale(1); opacity: 1; }
+
+  /* ==================================================================
+     LIQUID TAB BAR  (drop-in: this CSS block + #dock markup + JS block)
+     ================================================================== */
+  .dock { position: fixed; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto; z-index: 50; }
+  .tabbar {
+    position: relative; isolation: isolate; display: flex; padding: 6px; border-radius: 999px; touch-action: none;
+    -webkit-user-select: none; user-select: none;
+    background: rgba(255,255,255,.09);
+    -webkit-backdrop-filter: blur(16px) saturate(1.9) brightness(1.1); backdrop-filter: blur(16px) saturate(1.9) brightness(1.1);
+    box-shadow:
+      inset 2px 2px 6px -2px rgba(255,255,255,.7), inset -2px -2px 6px -2px rgba(255,255,255,.4),
+      inset 0 0 18px rgba(255,255,255,.05), 0 16px 38px rgba(0,0,0,.5), 0 2px 8px rgba(0,0,0,.3);
+  }
+  .tabbar::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+    background: linear-gradient(var(--ang), rgba(255,255,255,.95), rgba(255,255,255,.08) 30%, rgba(255,255,255,.04) 68%, rgba(255,255,255,.75));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .tab {
+    flex: 1 1 0; min-width: 0; height: 60px; padding: 0; border: 0; background: none; border-radius: 999px; cursor: pointer;
+    color: rgba(255,255,255,.7); font: 700 11px/1 inherit; font-family: inherit; letter-spacing: .1px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    text-shadow: 0 1px 3px rgba(0,0,0,.35);
+  }
+  .tab:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
+  .tab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+
+  .lens {
+    position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; overflow: hidden; border-radius: 999px; opacity: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.05)), rgba(242,183,43,.10);
+    -webkit-backdrop-filter: blur(5px) saturate(1.8) brightness(1.25); backdrop-filter: blur(5px) saturate(1.8) brightness(1.25);
+    box-shadow:
+      inset 2px 3px 6px -2px rgba(255,255,255,.9), inset -2px -3px 6px -2px rgba(255,255,255,.6),
+      inset 0 0 16px rgba(255,255,255,.16), 0 8px 22px rgba(0,0,0,.35);
+    transition: opacity .35s ease, box-shadow .3s ease; will-change: transform;
+  }
+  .lens.on { opacity: 1; }
+  .lens.press {
+    box-shadow:
+      inset 2px 3px 7px -2px #fff, inset -2px -3px 7px -2px rgba(255,255,255,.75),
+      inset 0 0 24px rgba(255,255,255,.3), 0 20px 44px rgba(0,0,0,.5), 0 0 34px rgba(242,183,43,.28);
+  }
+  .lens::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: 3; pointer-events: none;
+    background: linear-gradient(var(--ang), #fff, rgba(255,255,255,.1) 32%, rgba(255,255,255,.06) 66%, rgba(255,255,255,.9));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .lens::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 2; pointer-events: none;
+    background: radial-gradient(circle at var(--lx, 50%) var(--ly, 25%), rgba(255,255,255,.42), transparent 62%);
+    opacity: .5; transition: opacity .25s;
+  }
+  .lens.press::after { opacity: 1; }
+  .clone { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+  .clone .tabbar { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .clone .tabbar::after { display: none; }
+  .clone .tab { color: rgba(255,255,255,.95); }
+  .clone .tab.act { color: var(--gold); }
+
+  /* tab under the lens fades out so no ghost text shows through the glass */
+  .tab { transition: color .18s ease; }
+  .tab svg { transition: opacity .18s ease; }
+  .tab.hide { color: transparent; text-shadow: none; }
+  .tab.hide svg { opacity: 0; }
+
+  /* ==================================================================
+     LIQUID SIDEBAR DRAWER
+     ================================================================== */
+  .drawer { position: fixed; inset: 0; z-index: 45; visibility: hidden; transition: visibility 0s linear .55s; }
+  .drawer.open { visibility: visible; transition-delay: 0s; }
+  .dscrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .45s ease; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .drawer.open .dscrim { opacity: 1; }
+  .dpanel {
+    position: absolute; left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px)); width: auto; max-width: 520px; margin: 0 auto;
+    display: flex; flex-direction: column; overflow: hidden; border-radius: 32px;
+    -webkit-user-select: none; user-select: none;
+    background: radial-gradient(120% 55% at 0% 0%, rgba(242,183,43,.20), transparent 62%), rgba(26,26,26,.66);
+    -webkit-backdrop-filter: blur(30px) saturate(1.9) brightness(1.08); backdrop-filter: blur(30px) saturate(1.9) brightness(1.08);
+    border: 1px solid rgba(255,255,255,.22);
+    box-shadow: inset 2px 2px 6px -2px rgba(255,255,255,.55), inset -2px -2px 6px -2px rgba(255,255,255,.3), 0 30px 70px rgba(0,0,0,.58);
+    transform: translateY(22px) scale(.97); opacity: 0; transition: transform .48s cubic-bezier(.22,1,.36,1), opacity .3s ease;
+  }
+  .drawer.open .dpanel { transform: translateY(0) scale(1); opacity: 1; }
+  .dpanel::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; z-index: 8;
+    background: linear-gradient(var(--ang), rgba(255,255,255,.9), rgba(255,255,255,.06) 30%, rgba(255,255,255,.03) 68%, rgba(255,255,255,.7));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .dhead { display: flex; align-items: center; gap: 12px; padding: 20px 18px 16px 22px; border-bottom: 1px solid rgba(255,255,255,.1); flex: none; }
+  .dhead > svg { width: 38px; height: 26px; flex: none; }
+  .dbrand { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .dbrand b { font-size: 27px; letter-spacing: -.6px; font-weight: 800; line-height: 1; }
+  .dbrand b u { text-decoration: none; color: var(--gold); }
+  .dbrand span { color: var(--gold); font-weight: 700; font-size: 14.5px; }
+  .dscroll { flex: 1; overflow-y: auto; padding: 12px 14px calc(130px + env(safe-area-inset-bottom, 0px)); touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; }
+  .dscroll::-webkit-scrollbar { display: none; }
+  .dlist { position: relative; }
+  .ditem {
+    width: 100%; height: 48px; margin: 2px 0; padding: 0 16px; display: flex; align-items: center; gap: 16px;
+    border: 0; background: none; border-radius: 22px; cursor: pointer; text-align: left;
+    color: rgba(255,255,255,.88); font: 700 17px/1 inherit; font-family: inherit; letter-spacing: -.2px;
+  }
+  .ditem:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .ditem svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .ditem span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ditem.sub { padding-left: 24px; }
+  .badge { font-style: normal; flex: none; min-width: 34px; height: 30px; padding: 0 9px; border-radius: 15px; display: grid; place-items: center; background: rgba(255,255,255,.14); font-weight: 800; font-size: 15px; }
+  .dmore { width: 100%; height: 56px; margin: 6px 0 2px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border: 0; background: none; cursor: pointer; font: 800 18px/1 inherit; font-family: inherit; color: #fff; }
+  .dmore svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s cubic-bezier(.34,1.56,.64,1); }
+  .dsubwrap.closed + * { }
+  .dmore[aria-expanded="false"] svg { transform: rotate(180deg); }
+  .dsubwrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .45s cubic-bezier(.22,1,.36,1); }
+  .dsubwrap.closed { grid-template-rows: 0fr; }
+  .dsubinner { overflow: hidden; min-height: 0; }
+
+  .dlens {
+    position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; overflow: hidden; border-radius: 22px; opacity: 0;
+    background: linear-gradient(105deg, rgba(240,176,38,.80), rgba(252,222,120,.76));
+    -webkit-backdrop-filter: blur(6px) saturate(1.8) brightness(1.15); backdrop-filter: blur(6px) saturate(1.8) brightness(1.15);
+    box-shadow: inset 2px 3px 6px -2px rgba(255,255,255,.95), inset -2px -3px 6px -2px rgba(255,255,255,.65), inset 0 0 16px rgba(255,255,255,.25), 0 10px 24px rgba(242,183,43,.3);
+    transition: opacity .35s ease, box-shadow .3s ease; will-change: transform;
+  }
+  .dlens.on { opacity: 1; }
+  .dlens.press { box-shadow: inset 2px 3px 7px -2px #fff, inset -2px -3px 7px -2px rgba(255,255,255,.8), inset 0 0 26px rgba(255,255,255,.38), 0 16px 34px rgba(242,183,43,.45); }
+  .dlens::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; z-index: 3; pointer-events: none;
+    background: linear-gradient(var(--ang), #fff, rgba(255,255,255,.12) 32%, rgba(255,255,255,.08) 66%, rgba(255,255,255,.9));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  .dlens::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: 2; pointer-events: none;
+    background: radial-gradient(circle at var(--dlx, 30%) var(--dly, 30%), rgba(255,255,255,.5), transparent 60%);
+    opacity: .5; transition: opacity .25s;
+  }
+  .dlens.press::after { opacity: 1; }
+  .dclone { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+  .dclone .ditem, .dclone .dmore { color: #1d1500; }
+  .dclone .badge { background: rgba(29,21,0,.16); }
+
+  .dsync { margin-top: 16px; padding: 18px 8px 0; border-top: 1px solid rgba(255,255,255,.1); }
+  .dsyncrow { display: flex; align-items: center; gap: 12px; font-size: 18px; }
+  .dsyncrow i { width: 12px; height: 12px; border-radius: 50%; background: #2fd16f; box-shadow: 0 0 0 0 rgba(47,209,111,.6); animation: pulse 2.4s infinite; }
+  .dsync p { margin: 8px 0 14px 24px; color: var(--muted); font-size: 14px; }
+  .dsyncbtn { display: inline-flex; align-items: center; gap: 10px; }
+  .dsyncbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .dsyncbtn.spin svg { animation: spin .9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tabbar { background: rgba(60,60,60,.85); } .top { background: #101010; } .dpanel { background: #1c1c1c; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ambient i, .sync i { animation: none; } }
+
+/* ---------- FUNCTIONAL STUDY TOOLS ---------- */
+.tool-modal{position:fixed;inset:0;z-index:90;display:none;align-items:flex-end;justify-content:center;padding:14px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px)}
+.tool-modal.open{display:flex}
+.tool-sheet{width:min(100%,560px);max-height:min(86vh,820px);overflow:auto;padding:22px;border:1px solid rgba(255,255,255,.2);border-radius:28px;background:rgba(29,30,29,.96);box-shadow:0 24px 80px #0009}
+.tool-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.tool-head h2{margin:0;font-size:23px}
+.tool-close{width:38px;height:38px;border-radius:50%;border:1px solid #555;background:#333;font-size:22px}
+.tool-field{width:100%;padding:14px 15px;margin:6px 0 12px;border:1px solid #444;border-radius:14px;background:#111;color:#fff;font:inherit}
+.tool-label{display:block;margin-top:10px;color:#ddd;font-weight:700;font-size:14px}
+.tool-action{width:100%;padding:14px;margin-top:10px;border:0;border-radius:15px;background:var(--gold);color:#1a1300;font-weight:800;font-size:16px}
+.tool-secondary{padding:11px 14px;border:1px solid #806321;border-radius:13px;background:#3a2f12;color:var(--gold);font-weight:700}
+.tool-item{padding:14px;margin:9px 0;border:1px solid #383938;border-radius:16px;background:#222}
+.tool-item p{color:#bbb;line-height:1.45;margin:7px 0}
+.tool-options{display:grid;gap:8px;margin:12px 0}
+.tool-options button{padding:13px;text-align:left;border:1px solid #555;border-radius:14px;background:#292929;color:#fff;font:inherit}
+.tool-options button.correct{border-color:#2fd16f;background:#143323}
+.tool-options button.wrong{border-color:#e36c6c;background:#3b2020}
+.tool-muted{color:var(--muted);font-size:14px;line-height:1.5}
+.tool-chatlog{max-height:42vh;overflow:auto;padding:8px 0}
+.tool-bubble{max-width:88%;padding:12px 14px;margin:8px 0;border-radius:17px;background:#303130;line-height:1.45}
+.tool-bubble.me{margin-left:auto;background:#4a3916}
+@media(min-width:600px){.tool-modal{align-items:center}.tool-sheet{max-height:82vh}}
+
+</style>
+</head>
+<body>
+
+<div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+<svg id="lenses" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+
+<header class="top">
+  <button class="sq" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/></svg></button>
+  <div class="brand">
+    <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 21a15 15 0 0 1 30 0z" fill="#f2b72b"/><path d="M6 21a11 11 0 0 1 22 0" fill="none" stroke="#c98f12" stroke-width="1.5"/><path d="M17 21V8M10 21l4-10M24 21l-4-10" stroke="#c98f12" stroke-width="1.3" fill="none"/></svg>
+    <b><u>i</u>-tutor</b>
+  </div>
+  <button class="sq" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+  <div class="sync"><i></i>Synced</div>
+  <div class="avatar" aria-label="Profile">M</div>
+</header>
+
+<main id="pages">
+
+  <!-- PROGRESS -->
+  <section class="page" id="p0" role="tabpanel" aria-label="Progress">
+    <span class="chip rise">Learning snapshot</span>
+    <h1 class="rise">Progress &amp; Reminders</h1>
+    <p class="lead rise">Clear next steps for Mbiganyi sebele, calculated from saved marks, attendance and homework.</p>
+
+    <button class="gold-btn rise" id="addRem">
+      <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17.5h6"/></svg>Add Reminders
+    </button>
+
+    <div class="select rise" id="sel">
+      <button id="selBtn" aria-haspopup="listbox" aria-expanded="false"><span id="selLabel">Reports &amp; homework</span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="menu" id="menu" role="listbox" hidden>
+        <button class="on" role="option">Reports &amp; homework</button>
+        <button role="option">Attendance</button>
+        <button role="option">Marks</button>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card rise"><span class="k">Graded average</span><span class="v big">—</span><span class="s">Waiting for graded work</span></div>
+      <div class="card rise"><span class="k">Attendance</span><span class="v big">—</span><span class="s">No attendance recorded</span></div>
+      <div class="card rise"><span class="k">Outstanding</span><span class="v big">0</span><span class="s">0 due within 7 days</span></div>
+      <div class="card rise"><span class="k">Next class</span><span class="v">Double Science</span><span class="s">Tuesday · 15:30</span></div>
+    </div>
+
+    <div class="reco rise" id="reco">
+      <div class="tick"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div>
+      <div class="k">RECOMMENDED NEXT STEP</div>
+      <h2>Keep the momentum</h2>
+      <p>No missing homework is recorded. Complete a quiz or flashcard review next.</p>
+      <button class="ghost-btn" id="startNow">Start now →</button>
+    </div>
+  </section>
+
+  <!-- HUB -->
+  <section class="page" id="p1" role="tabpanel" aria-label="Hub" hidden>
+    <span class="chip rise">Study hub</span>
+    <h1 class="rise">Hello, Mbiganyi</h1>
+    <p class="lead rise">Pick something to practise. Short sessions beat long ones.</p>
+    <div class="tiles">
+      <button class="tile rise"><span class="ico"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.01"/><circle cx="12" cy="12" r="9"/></svg></span><b>Quizzes</b></button>
+      <button class="tile rise"><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h14v12"/></svg></span><b>Flashcards</b></button>
+      <button class="tile rise"><span class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span><b>Study plan</b></button>
+      <button class="tile rise"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span><b>Ask your tutor</b></button>
+    </div>
+    <div class="card rise" style="min-height:0">
+      <div class="row"><div><span class="k">Haptics</span><div class="s" style="margin-top:6px">Vibrate when you use the tab bar</div></div>
+        <button class="switch" id="hSwitch" role="switch" aria-checked="true" aria-label="Haptics"></button></div>
+      <div class="row" style="margin-top:14px"><button class="ghost-btn" id="hTest">Feel it</button></div>
+      <p class="note" id="hStat"></p>
+    </div>
+  </section>
+
+  <!-- HOMEWORK -->
+  <section class="page" id="p2" role="tabpanel" aria-label="Homework" hidden>
+    <span class="chip rise">Homework</span>
+    <h1 class="rise">You’re all caught up</h1>
+    <p class="lead rise">Nothing is due in the next 7 days.</p>
+    <div class="reco empty rise">
+      <div class="tick"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></div>
+      <h2>0 outstanding</h2>
+      <p>New homework from your teachers will show up here.</p>
+    </div>
+  </section>
+
+  <!-- CHATS -->
+  <section class="page" id="p3" role="tabpanel" aria-label="Chats" hidden>
+    <span class="chip rise">Messages</span>
+    <h1 class="rise">Chats</h1>
+    <p class="lead rise">Your tutor, class and study groups.</p>
+    <div class="chat rise"><div class="pic" style="background:linear-gradient(135deg,#ffd978,#f2b72b)">AI</div><div class="t"><b>AI Tutor</b><span>Ready when you are. What shall we revise?</span></div><time>Now</time></div>
+    <div class="chat rise"><div class="pic" style="background:linear-gradient(135deg,#7fe3d4,#2bb5a0)">C</div><div class="t"><b>Class group</b><span>Double Science is on Tuesday at 15:30</span></div><time>11:20</time></div>
+    <div class="chat rise"><div class="pic" style="background:linear-gradient(135deg,#c9b2ff,#8b5cf6)">S</div><div class="t"><b>Study buddies</b><span>Flashcards tonight?</span></div><time>Mon</time></div>
+  </section>
+
+  <!-- GENERIC (sidebar sections without their own screen yet) -->
+  <section class="page" id="p4" role="tabpanel" aria-label="Section" hidden>
+    <span class="chip rise">Section</span>
+    <h1 class="rise" id="gTitle">Section</h1>
+    <p class="lead rise">This screen isn’t built in the preview yet. The menu, lens and haptics are the real thing.</p>
+    <div class="card rise" style="min-height:0"><span class="k">Coming soon</span><span class="s">Your content for this section goes here.</span></div>
+  </section>
+</main>
+
+<!-- SIDEBAR DRAWER -->
+<div class="drawer" id="drawer" aria-hidden="true" inert>
+  <div class="dscrim" id="dscrim"></div>
+  <aside class="dpanel" id="dpanel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="dhead">
+      <svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 21a15 15 0 0 1 30 0z" fill="#f2b72b"/><path d="M6 21a11 11 0 0 1 22 0" fill="none" stroke="#c98f12" stroke-width="1.5"/><path d="M17 21V8M10 21l4-10M24 21l-4-10" stroke="#c98f12" stroke-width="1.3" fill="none"/></svg>
+      <div class="dbrand"><b><u>i</u>-tutor</b><span>Confidence in learning</span></div>
+      <button class="sq" id="dclose" aria-label="Close menu"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="dscroll" id="dscroll">
+      <div class="dlist" id="dlist">
+        <div class="drows" id="drows">
+          <button class="ditem" data-label="Teacher Dashboard"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Teacher Dashboard</span></button>
+          <button class="ditem" data-label="Subjects &amp; Students"><svg viewBox="0 0 24 24"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg><span>Subjects &amp; Students</span><em class="badge">8</em></button>
+          <button class="ditem" data-label="Homework &amp; Media"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 12h6M10 16h6"/></svg><span>Homework &amp; Media</span><em class="badge">3</em></button>
+          <button class="ditem" data-label="Messages &amp; Groups"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Messages &amp; Groups</span></button>
+
+          <button class="dmore" id="dmore" aria-expanded="true"><span>More sections</span><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+          <div class="dsubwrap" id="dsubwrap"><div class="dsubinner" id="dsubinner">
+            <button class="ditem sub" data-label="Flyers &amp; Prices"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg><span>Flyers &amp; Prices</span></button>
+            <button class="ditem sub" data-label="Progress &amp; Reminders"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 20v-7M12 20V6M17 20v-9"/></svg><span>Progress &amp; Reminders</span></button>
+            <button class="ditem sub" data-label="Admissions &amp; Accounts"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 2.2 5 5"/></svg><span>Admissions &amp; Accounts</span></button>
+            <button class="ditem sub" data-label="Schedule &amp; Exams"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M8 14h3M8 17.5h6"/></svg><span>Schedule &amp; Exams</span></button>
+            <button class="ditem sub" data-label="Study Toolkit"><svg viewBox="0 0 24 24"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3z"/><path d="M21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg><span>Study Toolkit</span></button>
+            <button class="ditem sub" data-label="Notices &amp; Attendance"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10z"/><path d="M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11"/></svg><span>Notices &amp; Attendance</span></button>
+            <button class="ditem sub" data-label="My Account &amp; Icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/></svg><span>My Account &amp; Icon</span></button>
+          </div></div>
+        </div>
+        <div class="dlens" id="dlens" aria-hidden="true"></div>
+      </div>
+      <div class="dsync">
+        <div class="dsyncrow"><i></i><b>Cloud Synced</b></div>
+        <p id="dsyncTxt">Last synced just now</p>
+        <button class="ghost-btn dsyncbtn" id="dsyncBtn"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4M4 13a8 8 0 0 0 14.5 4"/><path d="M5 3v4h4M19 21v-4h-4"/></svg>Sync now</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+
+<div class="tool-modal" id="toolModal" aria-hidden="true">
+  <section class="tool-sheet" role="dialog" aria-modal="true" aria-labelledby="toolTitle">
+    <div class="tool-head"><h2 id="toolTitle">Study tool</h2><button class="tool-close" id="toolClose" aria-label="Close">×</button></div>
+    <div id="toolBody"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- LIQUID TAB BAR -->
+<div class="dock" id="dock">
+  <nav class="tabbar" id="tabbar" role="tablist" aria-label="Main">
+    <button class="tab" role="tab" aria-selected="true"  aria-controls="p0"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 20v-7M12 20V6M17 20v-9"/></svg><span>Progress</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p1"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span>Hub</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p2"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 12h6M10 16h6"/></svg><span>Homework</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p3"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Chats</span></button>
+  </nav>
+  <div class="lens" id="lens" aria-hidden="true"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ================= HAPTICS ================= */
+  const canVibrate = 'vibrate' in navigator && (!document.featurePolicy || !document.featurePolicy.allowsFeature || document.featurePolicy.allowsFeature('vibrate'));
+  let hapticsOn = true;
+  try { hapticsOn = localStorage.getItem('itutor-haptics') !== '0'; } catch (_) {}
+  let lastBuzz = 0;
+  const H = { tick: 8, press: 14, select: [12, 30, 18], settle: 10 };
+  const buzz = (pattern, force) => {
+    if (!canVibrate || !hapticsOn) return;
+    const t = performance.now();
+    if (!force && t - lastBuzz < 40) return;
+    lastBuzz = t;
+    try { navigator.vibrate(pattern); } catch (_) {}
+  };
+
+  /* ================= UI BITS ================= */
+  const toast = $('#toast'); let tt;
+  const showToast = msg => { toast.textContent = msg; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 2400); };
+
+  $('#addRem').addEventListener('click', () => { buzz(H.select, true); showToast('Reminder set · Double Science, Tue 15:30'); });
+  $('#startNow').addEventListener('click', () => { buzz(H.press, true); showToast('Opening your next quiz…'); });
+  document.querySelectorAll('.sq, .tile, .chat, .gold-btn, .ghost-btn, .select > button').forEach(b =>
+    b.addEventListener('pointerdown', () => buzz(6)));
+
+  const sel = $('#sel'), selBtn = $('#selBtn'), menu = $('#menu');
+  const setMenu = open => {
+    sel.classList.toggle('open', open); selBtn.setAttribute('aria-expanded', open); menu.hidden = !open;
+    if (open && !still) menu.animate([{ opacity: 0, transform: 'scaleY(.8) translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+  };
+  selBtn.addEventListener('click', () => setMenu(menu.hidden));
+  menu.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    menu.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    $('#selLabel').innerHTML = b.innerHTML; buzz(H.tick, true); setMenu(false);
+  }));
+  document.addEventListener('pointerdown', e => { if (!sel.contains(e.target)) setMenu(false); });
+
+  const sw = $('#hSwitch'), hStat = $('#hStat');
+  const paintSwitch = () => sw.setAttribute('aria-checked', hapticsOn);
+  paintSwitch();
+  sw.addEventListener('click', () => {
+    hapticsOn = !hapticsOn; paintSwitch();
+    try { localStorage.setItem('itutor-haptics', hapticsOn ? '1' : '0'); } catch (_) {}
+    buzz(H.press, true);
+  });
+  $('#hTest').addEventListener('click', () => {
+    if (!hapticsOn) return showToast('Haptics are switched off');
+    buzz([14, 40, 14, 40, 36], true);
+  });
+  hStat.textContent = canVibrate
+    ? 'Haptics are ready on this device.'
+    : 'Vibration is not available here. Open this page directly in Chrome on an Android phone to feel it. iPhone Safari has no vibration API.';
+
+  /* ================= PAGES ================= */
+  const pages = [...document.querySelectorAll('.page')];
+  let curPage = 0;
+  const showPage = (i, dir) => {
+    curPage = i;
+    pages.forEach((p, k) => { p.hidden = k !== i; });
+    window.scrollTo(0, 0);
+    const p = pages[i];
+    const reco = p.querySelector('.reco'); if (reco) { reco.classList.remove('in'); void reco.offsetWidth; reco.classList.add('in'); }
+    if (still) return;
+    p.querySelectorAll('.rise').forEach((el, n) => el.animate(
+      [{ opacity: 0, transform: 'translate(' + dir * 26 + 'px, 12px) scale(.98)' }, { opacity: 1, transform: 'none' }],
+      { duration: 520, delay: n * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+  };
+  pages[0].querySelector('.reco').classList.add('in');
+
+  /* ================================================================
+     LIQUID TAB BAR
+     - The lens always sits on the selected tab.
+     - Press anywhere on the bar: it lifts, grows and magnifies.
+     - Drag: it follows your finger on a tight spring and ticks (haptic)
+       every time it crosses into a new tab.
+     - Release: it springs onto the nearest tab with a small overshoot.
+     ================================================================ */
+  const dock = $('#dock'), bar = $('#tabbar'), lens = $('#lens');
+  const tabs = [...bar.querySelectorAll('.tab')];
+  const items = tabs.map((el, i) => ({ el, i, cx: 0, cy: 0, w: 0, h: 0 }));
+
+  const clone = document.createElement('div');
+  clone.className = 'clone';
+  const cb = bar.cloneNode(true);
+  cb.removeAttribute('id'); cb.removeAttribute('role'); cb.removeAttribute('aria-label');
+  cb.querySelectorAll('[role],[aria-selected],[aria-controls]').forEach(n => { n.removeAttribute('role'); n.removeAttribute('aria-selected'); n.removeAttribute('aria-controls'); });
+  clone.appendChild(cb); clone.inert = true;
+  lens.appendChild(clone);
+  const cloneTabs = [...cb.querySelectorAll('.tab')];
+
+  /* real edge refraction (Chromium: Chrome, Edge, Samsung Internet) */
+  const lensOK = (navigator.userAgentData && navigator.userAgentData.brands || []).some(b => /Chromium/.test(b.brand));
+  const defs = $('#lenses');
+  const buildRefraction = () => {
+    if (!lensOK) return;
+    const w = Math.round(bar.offsetWidth), h = Math.round(bar.offsetHeight);
+    const e = 24, ex = (e / w).toFixed(4), ey = (e / h).toFixed(4);
+    const map =
+      "<svg xmlns='http://www.w3.org/2000/svg' width='" + w + "' height='" + h + "'><defs>" +
+      "<linearGradient id='x'><stop offset='0' stop-color='#ff0000'/><stop offset='" + ex + "' stop-color='#800000'/><stop offset='" + (1 - ex).toFixed(4) + "' stop-color='#800000'/><stop offset='1' stop-color='#000000'/></linearGradient>" +
+      "<linearGradient id='y' x2='0' y2='1'><stop offset='0' stop-color='#00ff00'/><stop offset='" + ey + "' stop-color='#008000'/><stop offset='" + (1 - ey).toFixed(4) + "' stop-color='#008000'/><stop offset='1' stop-color='#000000'/></linearGradient></defs>" +
+      "<rect width='100%' height='100%' fill='#000'/>" +
+      "<rect width='100%' height='100%' fill='url(#x)' style='mix-blend-mode:screen'/>" +
+      "<rect width='100%' height='100%' fill='url(#y)' style='mix-blend-mode:screen'/></svg>";
+    defs.innerHTML = '<filter id="bar-lens" filterUnits="userSpaceOnUse" x="0" y="0" width="' + w + '" height="' + h + '" color-interpolation-filters="sRGB">' +
+      '<feImage href="data:image/svg+xml,' + encodeURIComponent(map) + '" x="0" y="0" width="' + w + '" height="' + h + '" result="m"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="m" scale="30" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    bar.style.backdropFilter = 'url(#bar-lens) blur(2px) saturate(1.9) brightness(1.1)';
+  };
+
+  let sel0 = 0, pv = 0, dragging = false, pid = null, fx = 0, fy = 0, LW = 80, LH = 64;
+  let onTabChange = () => {};
+  const X = { p: 0, v: 0 }, Y = { p: 0, v: 0 }, S = { p: 1, v: 0 };
+  const stepSpring = (o, target, response, zeta, dt) => {
+    const w = 2 * Math.PI / response;
+    o.v += (w * w * (target - o.p) - 2 * zeta * w * o.v) * dt;
+    o.p += o.v * dt;
+  };
+
+  const measure = () => {
+    const dr = dock.getBoundingClientRect();
+    items.forEach(it => {
+      const q = it.el.getBoundingClientRect();
+      it.cx = q.left - dr.left + q.width / 2; it.cy = q.top - dr.top + q.height / 2; it.w = q.width; it.h = q.height;
+    });
+    LW = items[0].w + 4; LH = items[0].h + 4;
+    lens.style.width = LW + 'px'; lens.style.height = LH + 'px';
+    clone.style.width = dr.width + 'px';
+    buildRefraction();
+    if (!dragging) { X.p = items[sel0].cx; Y.p = items[sel0].cy; X.v = Y.v = 0; }
+    kick();
+  };
+
+  const rub = d => 16 * (1 - Math.exp(-d / 48));
+  const targets = () => {
+    const it = items[sel0];
+    if (!dragging) return { x: it.cx, y: it.cy, s: 1 };
+    const minX = items[0].cx, maxX = items[items.length - 1].cx;
+    let x = fx;
+    if (x < minX) x = minX - rub(minX - x); else if (x > maxX) x = maxX + rub(x - maxX);
+    return { x, y: it.cy + clamp((fy - it.cy) * .2, -10, 10), s: 1.26 };
+  };
+  const nearest = x => { let b = 0, bd = 1e9; items.forEach((it, i) => { const d = Math.abs(x - it.cx); if (d < bd) { bd = d; b = i; } }); return b; };
+  const setPreview = n => cloneTabs.forEach((c, i) => c.classList.toggle('act', i === n));
+
+  let raf = 0, last = 0, underIdx = -1;
+  const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  const tick = now => {
+    raf = 0;
+    const t = targets();
+    if (still) { X.p = t.x; Y.p = t.y; S.p = t.s; X.v = Y.v = S.v = 0; }
+    else {
+      let left = Math.min((now - last) / 1000, .05); last = now;
+      const rx = dragging ? .16 : .34, zx = dragging ? .9 : .68;
+      while (left > 0) {
+        const dt = Math.min(left, 1 / 240);
+        stepSpring(X, t.x, rx, zx, dt); stepSpring(Y, t.y, rx, zx, dt); stepSpring(S, t.s, .26, .58, dt);
+        left -= dt;
+      }
+    }
+    const ax = clamp(Math.abs(X.v) / 3200, 0, .22), ay = clamp(Math.abs(Y.v) / 3200, 0, .22);
+    const sx = S.p * (1 + ax - ay * .5), sy = S.p * (1 + ay - ax * .5);
+    const un = nearest(X.p);
+    if (un !== underIdx) { underIdx = un; tabs.forEach((t, i) => t.classList.toggle('hide', i === un)); }
+    const Lx = X.p - LW / 2, Ly = Y.p - LH / 2;
+    lens.style.transform = 'translate3d(' + Lx.toFixed(2) + 'px,' + Ly.toFixed(2) + 'px,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    clone.style.transform = 'translate3d(' + (-Lx).toFixed(2) + 'px,' + (-Ly).toFixed(2) + 'px,0)';
+    if (dragging) {
+      lens.style.setProperty('--lx', clamp((fx - Lx) / LW * 100, 0, 100).toFixed(1) + '%');
+      lens.style.setProperty('--ly', clamp((fy - Ly) / LH * 100, 0, 100).toFixed(1) + '%');
+    }
+    const moving = dragging || Math.abs(X.v) > .3 || Math.abs(Y.v) > .3 || Math.abs(S.v) > .002 ||
+                   Math.abs(X.p - t.x) > .05 || Math.abs(Y.p - t.y) > .05 || Math.abs(S.p - t.s) > .0005;
+    if (moving) raf = requestAnimationFrame(tick);
+  };
+
+  const commit = n => {
+    if (n !== sel0) {
+      const dir = n > sel0 ? 1 : -1;
+      sel0 = n;
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', i === n); t.tabIndex = i === n ? 0 : -1; });
+      showPage(n, dir); buzz(H.select, true); onTabChange(n);
+    } else { if (curPage !== n) showPage(n, 0); buzz(H.settle, true); }
+    pv = n; setPreview(n); kick();
+  };
+
+  const rel = e => { const r = dock.getBoundingClientRect(); fx = e.clientX - r.left; fy = e.clientY - r.top; };
+  bar.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    rel(e); dragging = true; pid = e.pointerId;
+    try { bar.setPointerCapture(pid); } catch (_) {}
+    pv = nearest(fx); setPreview(pv);
+    lens.classList.add('press'); buzz(H.press, true); kick();
+  });
+  bar.addEventListener('pointermove', e => {
+    if (!dragging || e.pointerId !== pid) return;
+    rel(e);
+    const n = nearest(clamp(fx, items[0].cx, items[items.length - 1].cx));
+    if (n !== pv) { pv = n; setPreview(n); buzz(H.tick); }
+    kick();
+  });
+  const end = e => {
+    if (!dragging || e.pointerId !== pid) return;
+    dragging = false; lens.classList.remove('press');
+    commit(e.type === 'pointercancel' ? sel0 : pv);
+  };
+  bar.addEventListener('pointerup', end);
+  bar.addEventListener('pointercancel', end);
+
+  /* keyboard: Enter/Space fires click with detail 0; arrows move between tabs */
+  tabs.forEach((t, i) => {
+    t.tabIndex = i === 0 ? 0 : -1;
+    t.addEventListener('click', e => { if (e.detail === 0) commit(i); });
+    t.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const n = clamp(i + (e.key === 'ArrowRight' ? 1 : -1), 0, tabs.length - 1);
+      tabs[n].focus(); commit(n); e.preventDefault();
+    });
+  });
+
+  /* the glass catches the light as you tilt the phone */
+  let lastAng = 135;
+  window.addEventListener('deviceorientation', e => {
+    if (e.gamma == null) return;
+    const a = Math.round(135 + clamp(e.gamma, -45, 45) * 1.1 - clamp((e.beta || 0) - 45, -30, 30) * .4);
+    if (Math.abs(a - lastAng) < 2) return;
+    lastAng = a; document.documentElement.style.setProperty('--ang', a + 'deg');
+  }, { passive: true });
+
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(measure, 120); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(measure, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+  setPreview(0);
+  measure();
+  requestAnimationFrame(() => lens.classList.add('on'));
+
+  /* ================================================================
+     SIDEBAR DRAWER: the same liquid lens, sliding between the rows
+     - Mouse: hover or press-drag moves the lens, ticking per row.
+     - Touch: tap lifts the lens onto the row (a scroll cancels it).
+     - Swipe left or tap outside to close.
+     ================================================================ */
+  const drawer = $('#drawer'), dscrim = $('#dscrim'), dpanel = $('#dpanel');
+  const dlist = $('#dlist'), drows = $('#drows'), dlens = $('#dlens');
+  const dsubwrap = $('#dsubwrap'), dsubinner = $('#dsubinner'), dmore = $('#dmore');
+  const menuBtn = document.querySelector('.top .sq[aria-label="Menu"]');
+  const rows = [...drows.querySelectorAll('.ditem')];
+  const R = rows.map((el, i) => ({ el, i, top: 0, h: 48, left: 0, w: 300, vis: true }));
+  const TAB_OF = { 'Progress & Reminders': 0, 'Homework & Media': 2, 'Messages & Groups': 3 };
+  const LABEL_OF = { 0: 'Progress & Reminders', 2: 'Homework & Media', 3: 'Messages & Groups' };
+
+  let dSel = rows.findIndex(r => r.dataset.label === 'Progress & Reminders');
+  let dPv = dSel, dHover = -1, dDown = false, dPress = false, dPid = null, dTouch = false, dTimer = 0;
+  let dfx = 0, dfy = 0, dX0 = 0, dY0 = 0, dOpen = false, closeT = 0, lensT = 0, dclone = null, DW = 300, DH = 48;
+  const DX = { p: 0, v: 0 }, DY = { p: 0, v: 0 }, DS = { p: 1, v: 0 };
+
+  const measureD = () => {
+    const lr = dlist.getBoundingClientRect();
+    R.forEach(r => {
+      const q = r.el.getBoundingClientRect();
+      r.top = q.top - lr.top; r.h = q.height; r.left = q.left - lr.left; r.w = q.width;
+      r.vis = q.height > 1 && !r.el.closest('.dsubinner[inert]');
+    });
+    DW = R[0].w; DH = R[0].h;
+    dlens.style.width = DW + 'px'; dlens.style.height = DH + 'px';
+  };
+  const rebuildDClone = () => {
+    if (dclone) dclone.remove();
+    const c = document.createElement('div'); c.className = 'dclone';
+    const cp = drows.cloneNode(true);
+    cp.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); cp.removeAttribute('id');
+    cp.querySelectorAll('button').forEach(b => b.tabIndex = -1);
+    c.appendChild(cp); c.inert = true; c.style.width = dlist.offsetWidth + 'px';
+    dlens.appendChild(c); dclone = c;
+  };
+
+  const dTarget = () => {
+    let r = R[dPress ? dPv : (dHover >= 0 ? dHover : dSel)];
+    if (!r || !r.vis) r = R[dSel];
+    let x = r.left + r.w / 2, y = r.top + r.h / 2, s = 1;
+    if (dPress) { y += clamp((dfy - y) * .15, -8, 8); x += clamp((dfx - x) * .04, -6, 6); s = 1.06; }
+    else if (dHover >= 0 && dHover !== dSel) s = 1.025;
+    return { x, y, s };
+  };
+  const rowOf = y => { let b = null, bd = 1e9; R.forEach(r => { if (!r.vis) return; const d = (y >= r.top && y <= r.top + r.h) ? 0 : Math.min(Math.abs(y - r.top), Math.abs(y - r.top - r.h)); if (d < bd) { bd = d; b = r; } }); return b; };
+  const rowAt = y => R.find(r => r.vis && y >= r.top && y <= r.top + r.h) || null;
+
+  let draf = 0, dlast = 0;
+  const dkick = () => { if (!draf) { dlast = performance.now(); draf = requestAnimationFrame(dtick); } };
+  const dtick = now => {
+    draf = 0;
+    const t = dTarget();
+    if (still) { DX.p = t.x; DY.p = t.y; DS.p = t.s; DX.v = DY.v = DS.v = 0; }
+    else {
+      let left = Math.min((now - dlast) / 1000, .05); dlast = now;
+      const rr = dPress ? .16 : .34, zz = dPress ? .9 : .68;
+      while (left > 0) {
+        const dt = Math.min(left, 1 / 240);
+        stepSpring(DX, t.x, rr, zz, dt); stepSpring(DY, t.y, rr, zz, dt); stepSpring(DS, t.s, .26, .58, dt);
+        left -= dt;
+      }
+    }
+    const ay = clamp(Math.abs(DY.v) / 3200, 0, .2), ax = clamp(Math.abs(DX.v) / 3200, 0, .1);
+    const sx = DS.p * (1 + ax - ay * .5), sy = DS.p * (1 + ay - ax * .5);
+    const Lx = DX.p - DW / 2, Ly = DY.p - DH / 2;
+    dlens.style.transform = 'translate3d(' + Lx.toFixed(2) + 'px,' + Ly.toFixed(2) + 'px,0) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    if (dclone) dclone.style.transform = 'translate3d(' + (-Lx).toFixed(2) + 'px,' + (-Ly).toFixed(2) + 'px,0)';
+    if (dDown) {
+      dlens.style.setProperty('--dlx', clamp((dfx - Lx) / DW * 100, 0, 100).toFixed(1) + '%');
+      dlens.style.setProperty('--dly', clamp((dfy - Ly) / DH * 100, 0, 100).toFixed(1) + '%');
+    }
+    const moving = dDown || Math.abs(DX.v) > .3 || Math.abs(DY.v) > .3 || Math.abs(DS.v) > .002 ||
+                   Math.abs(DX.p - t.x) > .05 || Math.abs(DY.p - t.y) > .05 || Math.abs(DS.p - t.s) > .0005;
+    if (moving) draf = requestAnimationFrame(dtick);
+  };
+  const snapD = (pop) => { const t = dTarget(); DX.p = t.x; DY.p = t.y; DX.v = DY.v = 0; DS.p = pop && !still ? .88 : 1; DS.v = 0; dkick(); };
+
+  /* ---- navigation ---- */
+  const goTab = n => {
+    if (n !== sel0) {
+      const dir = n > sel0 ? 1 : -1; sel0 = n;
+      tabs.forEach((t, i) => { t.setAttribute('aria-selected', i === n); t.tabIndex = i === n ? 0 : -1; });
+      showPage(n, dir); pv = n; setPreview(n); kick();
+    } else if (curPage !== n) showPage(n, 1);
+  };
+  const goPage = label => {
+    const t = TAB_OF[label];
+    if (t !== undefined) goTab(t);
+    else { $('#gTitle').textContent = label; showPage(4, 1); }
+  };
+  onTabChange = n => {
+    const lab = LABEL_OF[n]; if (lab === undefined) return;
+    const i = rows.findIndex(r => r.dataset.label === lab);
+    if (i >= 0) { dSel = i; dPv = i; }
+  };
+
+  const chooseRow = i => {
+    const changed = i !== dSel;
+    dSel = i; dPv = i; dHover = -1;
+    if (!still) DS.v += 5;
+    buzz(changed ? H.select : H.settle, true);
+    goPage(rows[i].dataset.label);
+    clearTimeout(closeT); closeT = setTimeout(() => closeDrawer(), 340);
+    dkick();
+  };
+
+  /* ---- open / close ---- */
+  const openDrawer = () => {
+    if (dOpen) return; dOpen = true; clearTimeout(closeT);
+    drawer.inert = false; drawer.setAttribute('aria-hidden', 'false'); menuBtn.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+    drawer.classList.add('open');
+    dHover = -1; dPv = dSel;
+    try { rows[dSel].scrollIntoView({ block: 'nearest' }); } catch (_) {}
+    measureD(); rebuildDClone(); snapD(true);
+    buzz(H.press, true);
+    if (!still) dpanel.querySelectorAll('.dhead, .ditem, .dmore, .dsync').forEach((el, n) => el.animate(
+      [{ opacity: 0, transform: 'translateX(-18px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 480, delay: 80 + n * 28, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
+    clearTimeout(lensT); lensT = setTimeout(() => { if (dOpen && R[dSel].vis) dlens.classList.add('on'); }, still ? 0 : 480);
+    setTimeout(() => { const c = $('#dclose'); if (dOpen && c) c.focus({ preventScroll: true }); }, 60);
+  };
+  const cancelPress = () => { clearTimeout(dTimer); dDown = false; dPress = false; dPv = dSel; dlens.classList.remove('press'); dkick(); };
+  const closeDrawer = () => {
+    if (!dOpen) return; dOpen = false; clearTimeout(lensT); clearTimeout(closeT);
+    cancelPress(); dlens.classList.remove('on');
+    drawer.classList.remove('open'); drawer.inert = true; drawer.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = ''; menuBtn.setAttribute('aria-expanded', 'false');
+    buzz(H.tick, true);
+  };
+  menuBtn.setAttribute('aria-expanded', 'false');
+  menuBtn.addEventListener('click', openDrawer);
+  $('#dclose').addEventListener('click', closeDrawer);
+  dscrim.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dOpen) closeDrawer(); });
+
+  /* swipe left to close (works from anywhere on the panel or scrim) */
+  let sw0 = null;
+  [dpanel, dscrim].forEach(el => {
+    el.addEventListener('pointerdown', e => { sw0 = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointermove', e => {
+      if (!sw0) return;
+      const dx = e.clientX - sw0.x, dy = e.clientY - sw0.y;
+      if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.5) { sw0 = null; closeDrawer(); }
+    });
+    el.addEventListener('pointerup', () => { sw0 = null; });
+    el.addEventListener('pointercancel', () => { sw0 = null; });
+  });
+
+  /* collapse / expand "More sections" */
+  dmore.addEventListener('click', () => {
+    const closed = dsubwrap.classList.toggle('closed');
+    dmore.setAttribute('aria-expanded', String(!closed)); dsubinner.inert = closed;
+    buzz(H.tick, true);
+    dlens.classList.remove('on'); clearTimeout(lensT);
+    lensT = setTimeout(() => {
+      measureD(); rebuildDClone();
+      if (dOpen && R[dSel].vis) { snapD(true); dlens.classList.add('on'); }
+    }, still ? 0 : 480);
+  });
+
+  /* ---- pointer interaction on the rows ---- */
+  const relD = e => { const lr = dlist.getBoundingClientRect(); dfx = e.clientX - lr.left; dfy = e.clientY - lr.top; };
+  const startPress = () => {
+    if (!dDown || dPress) return;
+    dPress = true; dlens.classList.add('press'); buzz(H.press, true); dkick();
+  };
+  drows.addEventListener('pointerdown', e => {
+    const btn = e.target.closest('.ditem'); if (!btn) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    dDown = true; dPid = e.pointerId; dTouch = e.pointerType !== 'mouse';
+    dX0 = e.clientX; dY0 = e.clientY; relD(e);
+    dPv = rows.indexOf(btn); dHover = -1;
+    clearTimeout(dTimer);
+    if (dTouch) dTimer = setTimeout(startPress, 90);      /* a scroll should not trigger the lens */
+    else { try { drows.setPointerCapture(e.pointerId); } catch (_) {} startPress(); }
+    dkick();
+  });
+  drows.addEventListener('pointermove', e => {
+    relD(e);
+    if (dDown && e.pointerId === dPid) {
+      const dx = e.clientX - dX0, dy = e.clientY - dY0;
+      if (dx < -70 && Math.abs(dx) > Math.abs(dy) * 1.5) { cancelPress(); closeDrawer(); return; }
+      if (!dTouch && dPress) {
+        const r = rowOf(dfy);
+        if (r && r.i !== dPv) { dPv = r.i; buzz(H.tick); }
+      }
+      dkick();
+    } else if (e.pointerType === 'mouse' && !dDown) {
+      const r = rowAt(dfy), h = r ? r.i : -1;
+      if (h !== dHover) { dHover = h; dkick(); }
+    }
+  });
+  const dEnd = e => {
+    if (!dDown || e.pointerId !== dPid) return;
+    clearTimeout(dTimer);
+    const cancelled = e.type === 'pointercancel', target = dPv;
+    dDown = false; dPress = false; dlens.classList.remove('press');
+    if (cancelled) { dPv = dSel; dkick(); return; }
+    chooseRow(target);
+  };
+  drows.addEventListener('pointerup', dEnd);
+  drows.addEventListener('pointercancel', dEnd);
+  drows.addEventListener('pointerleave', () => { if (!dDown && dHover !== -1) { dHover = -1; dkick(); } });
+
+  /* keyboard: Enter/Space = click with detail 0, arrows move focus */
+  rows.forEach((r, i) => {
+    r.addEventListener('click', e => { if (e.detail === 0) chooseRow(i); });
+    r.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const d = e.key === 'ArrowDown' ? 1 : -1; let j = i + d;
+      while (j >= 0 && j < rows.length && !R[j].vis) j += d;
+      if (rows[j]) { rows[j].focus(); e.preventDefault(); }
+    });
+  });
+
+  /* sync button */
+  const syncBtn = $('#dsyncBtn'), syncTxt = $('#dsyncTxt');
+  syncBtn.addEventListener('click', () => {
+    buzz(H.press, true); syncBtn.classList.add('spin'); syncTxt.textContent = 'Syncing…';
+    setTimeout(() => { syncBtn.classList.remove('spin'); syncTxt.textContent = 'Last synced just now'; buzz(H.select, true); showToast('Everything is up to date'); }, 1100);
+  });
+
+  /* init + keep measurements fresh */
+  drawer.inert = true;
+  measureD(); rebuildDClone();
+  { const t0 = dTarget(); DX.p = t0.x; DY.p = t0.y; dkick(); }
+  const remeasureD = () => { measureD(); rebuildDClone(); snapD(false); };
+  let rt2; window.addEventListener('resize', () => { clearTimeout(rt2); rt2 = setTimeout(remeasureD, 140); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasureD);
+
+  /* ================= FUNCTIONAL STUDY EXPERIENCE ================= */
+  const modal = $('#toolModal'), toolTitle = $('#toolTitle'), toolBody = $('#toolBody');
+  const STORE = 'itutor-study-data-v1';
+  let studyData = { reminders: [], homework: [], chats: [] };
+  try { studyData = { ...studyData, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch (_) {}
+  const saveStudy = () => { try { localStorage.setItem(STORE, JSON.stringify(studyData)); } catch (_) {} };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const openTool = (title, body) => {
+    toolTitle.textContent = title; toolBody.innerHTML = body;
+    modal.classList.add('open'); modal.setAttribute('aria-hidden','false');
+    document.body.style.overflow = 'hidden';
+    const first = toolBody.querySelector('input,textarea,button'); if(first) setTimeout(()=>first.focus(),80);
+  };
+  const closeTool = () => { modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); document.body.style.overflow = dOpen ? 'hidden' : ''; };
+  $('#toolClose').addEventListener('click', closeTool);
+  modal.addEventListener('click', e => { if(e.target === modal) closeTool(); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && modal.classList.contains('open')) closeTool(); });
+
+  const renderReminderList = () => {
+    const list = studyData.reminders.length ? studyData.reminders.map((r,i)=>`<div class="tool-item"><b>${esc(r.title)}</b><p>${esc(r.date || 'No date')} · ${esc(r.time || 'Any time')}</p><button class="tool-secondary" data-delete-rem="${i}">Delete</button></div>`).join('') : '<p class="tool-muted">No reminders yet. Add one to keep your study sessions on track.</p>';
+    return `<form id="remForm"><label class="tool-label">Reminder</label><input class="tool-field" name="title" required placeholder="e.g. Revise Biology"><label class="tool-label">Date</label><input class="tool-field" name="date" type="date"><label class="tool-label">Time</label><input class="tool-field" name="time" type="time"><button class="tool-action">Save reminder</button></form><h3>Your reminders</h3>${list}`;
+  };
+  const showReminders = () => {
+    openTool('My reminders', renderReminderList());
+    $('#remForm').addEventListener('submit', e => { e.preventDefault(); const f=new FormData(e.currentTarget); studyData.reminders.push({title:f.get('title'),date:f.get('date'),time:f.get('time')}); saveStudy(); showReminders(); showToast('Reminder saved on this device'); });
+    toolBody.querySelectorAll('[data-delete-rem]').forEach(b=>b.addEventListener('click',()=>{studyData.reminders.splice(+b.dataset.deleteRem,1);saveStudy();showReminders();}));
+  };
+  $('#addRem').addEventListener('click', e => { e.stopImmediatePropagation(); buzz(H.select,true); showReminders(); });
+
+  const quizQuestions = [
+    {q:'Which process do green plants use to make food?',a:['Respiration','Photosynthesis','Digestion','Transpiration'],c:1,why:'Photosynthesis uses light energy to make glucose from carbon dioxide and water.'},
+    {q:'What is the value of 7 × 8?',a:['54','56','64','48'],c:1,why:'7 multiplied by 8 equals 56.'},
+    {q:'Which word is a verb?',a:['Carefully','Happiness','Run','Blue'],c:2,why:'A verb expresses an action or state. “Run” is an action.'}
+  ];
+  let quizIndex=0, quizScore=0;
+  const showQuiz = () => {
+    if(quizIndex>=quizQuestions.length){openTool('Quiz complete',`<h2>You scored ${quizScore}/${quizQuestions.length}</h2><p class="tool-muted">Keep practising to build confidence.</p><button class="tool-action" id="quizAgain">Try again</button>`);$('#quizAgain').onclick=()=>{quizIndex=0;quizScore=0;showQuiz();};return;}
+    const q=quizQuestions[quizIndex];
+    openTool(`Quick quiz · ${quizIndex+1}/${quizQuestions.length}`,`<h3>${esc(q.q)}</h3><div class="tool-options">${q.a.map((a,i)=>`<button data-answer="${i}">${esc(a)}</button>`).join('')}</div><p class="tool-muted" id="quizFeedback">Choose an answer.</p><button class="tool-action" id="quizNext" disabled>Next question</button>`);
+    toolBody.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{
+      toolBody.querySelectorAll('[data-answer]').forEach(x=>x.disabled=true);
+      const correct=+b.dataset.answer===q.c;if(correct)quizScore++;
+      b.classList.add(correct?'correct':'wrong');
+      toolBody.querySelector(`[data-answer="${q.c}"]`).classList.add('correct');
+      $('#quizFeedback').textContent=(correct?'Correct! ':'Not quite. ')+q.why;
+      $('#quizNext').disabled=false;
+    });
+    $('#quizNext').onclick=()=>{quizIndex++;showQuiz();};
+  };
+  const flashcards = [
+    ['Photosynthesis','The process by which green plants use light energy to make glucose.'],
+    ['Mitochondrion','The cell structure where most aerobic respiration takes place.'],
+    ['Fraction','A number that represents part of a whole.'],
+    ['Evaporation','The change of a liquid into a gas at its surface.']
+  ];
+  let flashIndex=0, flipped=false;
+  const showFlashcards=()=>{
+    const f=flashcards[flashIndex];
+    openTool('Flashcards',`<p class="tool-muted">Card ${flashIndex+1} of ${flashcards.length} · Tap the card to reveal the answer.</p><button class="tool-item" id="flashCard" style="width:100%;min-height:170px;text-align:center;color:white"><h2>${esc(flipped?f[1]:f[0])}</h2><p>${flipped?'Answer':'Question / term'}</p></button><div class="row"><button class="tool-secondary" id="flashPrev">Previous</button><button class="tool-secondary" id="flashFlip">Flip card</button><button class="tool-secondary" id="flashNext">Next</button></div>`);
+    $('#flashCard').onclick=$('#flashFlip').onclick=()=>{flipped=!flipped;showFlashcards();};
+    $('#flashPrev').onclick=()=>{flashIndex=(flashIndex+flashcards.length-1)%flashcards.length;flipped=false;showFlashcards();};
+    $('#flashNext').onclick=()=>{flashIndex=(flashIndex+1)%flashcards.length;flipped=false;showFlashcards();};
+  };
+  const showStudyPlan=()=>{
+    openTool('Your study plan',`<p class="tool-muted">A simple starter routine. Adjust the sessions to fit your school timetable.</p><div class="tool-item"><b>Monday · 25 minutes</b><p>Review class notes and list anything you do not understand.</p></div><div class="tool-item"><b>Tuesday · 25 minutes</b><p>Practise Mathematics questions and check your answers.</p></div><div class="tool-item"><b>Wednesday · 25 minutes</b><p>Revise Science using flashcards and a short quiz.</p></div><div class="tool-item"><b>Thursday · 20 minutes</b><p>Read and summarise one English topic.</p></div><div class="tool-item"><b>Friday · 15 minutes</b><p>Review the week and prepare questions for your tutor.</p></div><button class="tool-action" id="planReminder">Add a study reminder</button>`);
+    $('#planReminder').onclick=showReminders;
+  };
+  const showTutor=()=>{
+    const messages=studyData.chats || [];
+    openTool('Ask your tutor',`<div class="tool-chatlog" id="tutorLog"><div class="tool-bubble">Hi! I can help explain a topic, work through an example, or make a revision plan. What are you studying?</div>${messages.map(m=>`<div class="tool-bubble me">${esc(m.text)}</div><div class="tool-bubble">${esc(m.reply)}</div>`).join('')}</div><form id="tutorForm"><textarea class="tool-field" name="question" rows="3" required placeholder="Type your question..."></textarea><button class="tool-action">Send question</button></form><p class="tool-muted">This demo gives simple offline study guidance; it is not connected to a live tutor.</p>`);
+    $('#tutorForm').addEventListener('submit',e=>{e.preventDefault();const q=new FormData(e.currentTarget).get('question').trim();if(!q)return;const reply=offlineTutorReply(q);studyData.chats.push({text:q,reply});saveStudy();showTutor();});
+  };
+  function offlineTutorReply(q){
+    const s=q.toLowerCase();
+    if(/photosynthesis|plant/.test(s))return 'Photosynthesis is how green plants make glucose. They use light energy, water and carbon dioxide, and release oxygen. Try remembering: light + water + carbon dioxide → glucose + oxygen.';
+    if(/fraction|math|equation|algebra|multiply|division/.test(s))return 'Let’s break it down. First write what is given, identify what you need to find, then solve one step at a time. Send the exact question and I can guide you through it.';
+    if(/essay|english|grammar|verb|noun/.test(s))return 'Start by identifying the task and audience. Make a short plan, write one clear idea per paragraph, and check spelling and punctuation at the end.';
+    return 'Good question. Break the topic into smaller parts: define the key terms, write down what you already know, then practise one example. If you share the exact school question and subject, I can help step by step.';
+  }
+
+  document.querySelectorAll('.tile').forEach(tile=>tile.addEventListener('click',()=>{
+    const name=tile.querySelector('b').textContent;
+    if(name==='Quizzes')showQuiz();else if(name==='Flashcards')showFlashcards();else if(name==='Study plan')showStudyPlan();else showTutor();
+  }));
+  document.querySelectorAll('.chat').forEach((chat,i)=>chat.addEventListener('click',()=>i===0?showTutor():openTool(chat.querySelector('b').textContent,`<p class="tool-muted">This conversation is a preview. Group messaging will be available when an account and messaging service are connected.</p>`)));
+
+  const showSearch=()=>{
+    openTool('Search i-tutor',`<input class="tool-field" id="appSearch" placeholder="Search sections and tools..." autocomplete="off"><div id="searchResults"></div>`);
+    const entries=['Progress & Reminders','Homework & Media','Quizzes','Flashcards','Study plan','Ask your tutor','Attendance','Marks','Schedule & Exams','Subjects & Students'];
+    const render=()=>{const q=$('#appSearch').value.toLowerCase();$('#searchResults').innerHTML=entries.filter(x=>x.toLowerCase().includes(q)).map(x=>`<button class="tool-item" data-search="${esc(x)}" style="display:block;width:100%;text-align:left;color:white">${esc(x)} →</button>`).join('')||'<p class="tool-muted">No matching sections.</p>';toolBody.querySelectorAll('[data-search]').forEach(b=>b.onclick=()=>{const x=b.dataset.search;closeTool();if(x==='Quizzes')showQuiz();else if(x==='Flashcards')showFlashcards();else if(x==='Study plan')showStudyPlan();else if(x==='Ask your tutor')showTutor();else goPage(x);});};
+    $('#appSearch').addEventListener('input',render);render();
+  };
+  document.querySelector('.top .sq[aria-label="Search"]').addEventListener('click',showSearch);
+  $('#startNow').addEventListener('click',e=>{e.stopImmediatePropagation();showQuiz();});
+
+  /* Turn the generic homework section into a usable local task list. */
+  const homeworkSection=$('#p2');
+  homeworkSection.insertAdjacentHTML('beforeend',`<button class="gold-btn" id="addHomework">＋ Add homework</button><div id="homeworkList"></div>`);
+  const renderHomework=()=>{
+    $('#homeworkList').innerHTML=studyData.homework.length?studyData.homework.map((h,i)=>`<div class="tool-item"><div class="row"><b>${esc(h.title)}</b><input type="checkbox" data-done="${i}" ${h.done?'checked':''} aria-label="Mark complete"></div><p>${esc(h.subject||'General')} · Due ${esc(h.due||'No date')}</p><button class="tool-secondary" data-remove-homework="${i}">Delete</button></div>`).join(''):'<p class="tool-muted">Your added homework will appear here.</p>';
+    $('#homeworkList').querySelectorAll('[data-done]').forEach(c=>c.onchange=()=>{studyData.homework[+c.dataset.done].done=c.checked;saveStudy();});
+    $('#homeworkList').querySelectorAll('[data-remove-homework]').forEach(b=>b.onclick=()=>{studyData.homework.splice(+b.dataset.removeHomework,1);saveStudy();renderHomework();});
+  };
+  $('#addHomework').onclick=()=>openTool('Add homework',`<form id="homeworkForm"><label class="tool-label">Task</label><input class="tool-field" name="title" required placeholder="e.g. Complete exercise 4"><label class="tool-label">Subject</label><input class="tool-field" name="subject" placeholder="e.g. Mathematics"><label class="tool-label">Due date</label><input class="tool-field" name="due" type="date"><button class="tool-action">Save homework</button></form>`);
+  toolBody.addEventListener('submit',e=>{if(e.target.id!=='homeworkForm')return;e.preventDefault();const f=new FormData(e.target);studyData.homework.push({title:f.get('title'),subject:f.get('subject'),due:f.get('due'),done:false});saveStudy();closeTool();renderHomework();showToast('Homework saved');});
+  renderHomework();
+
+  /* Make section navigation useful rather than leaving every menu item on the same placeholder. */
+  const sectionCopy={
+    'Teacher Dashboard':'A space for teachers to review classes, learning activity and student progress.',
+    'Subjects & Students':'Manage subject lists, student records and class groups. Sample data is shown in this preview.',
+    'Homework & Media':'Create homework tasks, track completion and organise learning resources.',
+    'Messages & Groups':'Open the Chats tab to see the tutor and study group conversation previews.',
+    'Flyers & Prices':'View tutoring announcements, service information and pricing when configured by the school.',
+    'Admissions & Accounts':'Admission enquiries and account management tools will appear here when connected.',
+    'Schedule & Exams':'Plan lessons, record exam dates and prepare revision sessions.',
+    'Study Toolkit':'Use quizzes, flashcards and a weekly study plan from the Study Hub.',
+    'Notices & Attendance':'School notices and attendance records will appear here when supplied.',
+    'My Account & Icon':'Profile settings and account preferences for this preview.'
+  };
+  const originalGoPage=goPage;
+  /* The existing sidebar calls goPage; update the visible generic description on each selection. */
+  const observer=new MutationObserver(()=>{const h=$('#gTitle');if(h&&h.textContent!=='Section'){const p=$('#p4 .lead');if(p)p.textContent=sectionCopy[h.textContent]||'Explore this section of i-tutor.';}});
+  observer.observe($('#gTitle'),{childList:true,subtree:true});
+
+})();
+</script>
+</body>
+</html>
