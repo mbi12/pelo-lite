@@ -6152,7 +6152,7 @@ function renderApp(opts = {}) {
     freshTabbar.replaceWith(prevTabbar);
     notifyLiquidTabbar();
   } else {
-    enhanceLiquidTabbar(freshTabbar);
+    enhanceLiquidTabbar(rootEl.querySelector('.mobile-tabbar'));
   }
   enhanceInAppControls(rootEl);
   configureAttendanceLiveUpdates(user);
