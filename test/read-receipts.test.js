@@ -51,7 +51,7 @@ test('client marks only visible messages and displays only confirmed receipts', 
   const ctl = createReadReceiptController({ getContext: () => ({ userId: 'p1', roomId: 'r1', root }) });
   ctl.scan();
   await ctl.poll();
-  assert.equal(badge.textContent, '✓✓');
+  assert.equal(badge.dataset.state, 'read');
   assert.equal(badge.title, 'Read by a participant');
   assert.equal(requests.length, 1);
   callback([{ target: bubble, isIntersecting: false, intersectionRatio: 0 }]);
@@ -97,4 +97,51 @@ test('delivery acknowledgments include only incoming messages and retry on failu
   const messages = [{ id: 'mine', room_id: 'r1', sender_id: 'p1' }, { id: 'theirs', room_id: 'r1', sender_id: 'p2' }];
   await ack('p1', messages); await ack('p1', messages); await ack('p1', messages);
   assert.deepEqual(calls, [{ room: 'r1', ids: ['theirs'] }, { room: 'r1', ids: ['theirs'] }]);
+});
+
+
+test('receipts work when Safari lacks AbortSignal.timeout', async (t) => {
+  const originalTimeout = AbortSignal.timeout;
+  const old = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch, IntersectionObserver: globalThis.IntersectionObserver };
+  t.after(() => { AbortSignal.timeout = originalTimeout; Object.assign(globalThis, old); });
+  AbortSignal.timeout = undefined;
+  globalThis.document = { hidden: false };
+  globalThis.window = { IntersectionObserver: true };
+  globalThis.localStorage = { getItem: () => '' };
+  let callback;
+  globalThis.IntersectionObserver = class { constructor(cb) { callback = cb; } observe() {} disconnect() {} };
+  const bubble = { dataset: { incomingMessage: 'theirs' } };
+  const badge = { dataset: { receiptFor: 'mine' }, getBoundingClientRect: () => ({ top: 1, bottom: 2 }), setAttribute() {} };
+  const root = { isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => ({ top: 0, bottom: 100 }), querySelectorAll: s => s === '[data-incoming-message]' ? [bubble] : [badge] };
+  const requests = [];
+  globalThis.fetch = async (url, options) => { requests.push({ url, options }); return { ok: true, json: async () => ({ saved: ['mine'], delivered: ['mine'], read: [] }) }; };
+  const { createReadReceiptController } = await import('../public/js/readReceipts.js');
+  const ctl = createReadReceiptController({ getContext: () => ({ userId: 'p1', roomId: 'r1', root }) });
+  ctl.scan(); await ctl.poll();
+  assert.equal(badge.dataset.state, 'delivered');
+  callback([{ target: bubble, isIntersecting: true, intersectionRatio: 1 }]);
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.equal(requests.length, 2);
+  assert.equal(requests[1].options.method, 'POST');
+  const { createDeliveryAcknowledger } = await import('../public/js/messageDelivery.js');
+  await createDeliveryAcknowledger()('p1', [{ id: 'theirs', room_id: 'r1', sender_id: 'p2' }]);
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].url, '/api/message-deliveries');
+});
+
+test('fallback for browsers without IntersectionObserver only marks a visible bubble', async (t) => {
+  const old = { document: globalThis.document, window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  t.after(() => Object.assign(globalThis, old));
+  globalThis.document = { hidden: false };
+  globalThis.window = { innerHeight: 500, innerWidth: 300 };
+  globalThis.localStorage = { getItem: () => '' };
+  const visible = { dataset: { incomingMessage: 'visible' }, getBoundingClientRect: () => ({ top: 5, bottom: 105, left: 0, right: 100, width: 100, height: 100 }) };
+  const offscreen = { dataset: { incomingMessage: 'offscreen' }, getBoundingClientRect: () => ({ top: 600, bottom: 700, left: 0, right: 100, width: 100, height: 100 }) };
+  const root = { isConnected: true, getClientRects: () => [1], getBoundingClientRect: () => ({ top: 0, bottom: 400, left: 0, right: 300 }), querySelectorAll: s => s === '[data-incoming-message]' ? [visible, offscreen] : [] };
+  const requests = [];
+  globalThis.fetch = async (url, options) => { requests.push(JSON.parse(options.body)); return { ok: true }; };
+  const { createReadReceiptController } = await import('../public/js/readReceipts.js');
+  createReadReceiptController({ getContext: () => ({ userId: 'p1', roomId: 'r1', root }) }).scan();
+  await new Promise(resolve => setTimeout(resolve, 550));
+  assert.deepEqual(requests, [{ room: 'r1', ids: ['visible'] }]);
 });

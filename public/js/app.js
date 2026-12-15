@@ -1154,7 +1154,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
           </div>
           ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
           ${renderAttachmentGalleryHTML(msgAtts, { compact: true })}
-          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" aria-label="Waiting to send or confirm" title="Waiting to send or confirm">◷</span>` : ''}
+          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" data-state="pending" role="img" aria-label="Waiting to send or confirm" title="Waiting to send or confirm"><svg class="receipt-clock" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5v4l2.6 1.5"/></svg><svg class="receipt-check" viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 8l4 4L13 3.5"/><path class="receipt-second" d="M7 10l2 2L17 3.5"/></svg></span>` : ''}
         </div>
       `;
     })
@@ -9375,6 +9375,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   applyTheme();
+  const updateChatViewport = () => {
+    const height = window.visualViewport?.height || window.innerHeight;
+    if (height) document.documentElement.style.setProperty('--chat-viewport-height', `${Math.round(height)}px`);
+  };
+  updateChatViewport();
+  window.addEventListener('resize', updateChatViewport, { passive: true });
+  window.visualViewport?.addEventListener('resize', updateChatViewport, { passive: true });
   const rootEl = document.getElementById('app');
   if (!rootEl) return;
 
@@ -9496,16 +9503,17 @@ document.addEventListener('DOMContentLoaded', () => {
     runLiveBackgroundSync(false);
   });
 
-  // Faster chat polling without overlapping slow background requests.
+  // Avoid continuous polling when the page is hidden, and reduce phone workload.
   let lastBgPollAt = Date.now();
   setInterval(() => {
-    const intervalMs = document.hidden ? 15000 : ui.view === 'messages' ? 1500 : 5000;
+    if (document.hidden || ui.showAuthPortal || !getActiveUser() || getActiveUser().role === 'visitor') return;
+    const intervalMs = ui.view === 'messages' ? 5000 : 15000;
     if (Date.now() - lastBgPollAt >= intervalMs) {
       lastBgPollAt = Date.now();
       if (ui.view === 'messages' && !document.hidden) { readReceiptController.scan(); void readReceiptController.poll(); }
       runLiveBackgroundSync();
     }
-  }, 500);
+  }, 1000);
 
   runAnimatedSplash(rootEl, () => {
     renderApp();

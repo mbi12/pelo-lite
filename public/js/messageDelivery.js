@@ -1,4 +1,4 @@
-import { apiFetch } from './nativeRuntime.js';
+import { fetchWithTimeout } from './fetchWithTimeout.js';
 
 // A sync response is only acknowledged after the recipient actually receives it.
 export function createDeliveryAcknowledger() {
@@ -19,8 +19,8 @@ export function createDeliveryAcknowledger() {
       .slice(-50).map(m => m.id);
     running = true;
     try {
-      const res = await apiFetch('/api/message-deliveries', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ room: message.room_id, ids }), signal: AbortSignal.timeout(10000) });
+      const res = await fetchWithTimeout('/api/message-deliveries', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room: message.room_id, ids }) });
       if (res.ok && user === account) {
         ids.forEach(id => acknowledged.add(id));
         const recent = [...acknowledged].slice(-2000);

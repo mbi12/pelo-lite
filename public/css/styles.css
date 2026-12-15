@@ -5415,11 +5415,18 @@ button:disabled { cursor: wait; opacity: 0.58; }
 /* Keep the chat composer above the phone navigation bar. Only the message
    history (and conversation list) scroll; the create/edit form keeps its
    normal page layout. Dynamic viewport units follow the onscreen keyboard. */
-.msg-read-receipt { display: block; margin-top: .25rem; text-align: right; font-size: .75rem; font-weight: 800; letter-spacing: -0.14em; color: #5c5d5a; }
-.msg-read-receipt.is-read { color: #087fd1; }
+.msg-read-receipt { display: flex; justify-content: flex-end; margin-top: .15rem; color: #666963; line-height: 1; }
+.msg-read-receipt svg { width: 19px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.msg-read-receipt .receipt-check, .msg-read-receipt[data-state="pending"] .receipt-check { display: none; }
+.msg-read-receipt:not([data-state="pending"]) .receipt-clock { display: none; }
+.msg-read-receipt:not([data-state="pending"]) .receipt-check { display: block; }
+.msg-read-receipt[data-state="sent"] .receipt-second { display: none; }
+.msg-read-receipt[data-state="read"] { color: #087fd1; }
+[data-theme='night'] .msg-read-receipt { color: #c5c7bd; }
+[data-theme='night'] .msg-read-receipt[data-state="read"] { color: #4ebcff; }
 .msg-read-receipt[hidden] { display: none; }
 @media (max-width: 920px) {
-  .main-stage.is-chat-layout { height: 100dvh; min-height: 0; padding-bottom: 0; overflow: hidden; }
+  .main-stage.is-chat-layout { height: 100dvh; height: var(--chat-viewport-height, 100vh); min-height: 0; padding-bottom: 0; overflow: hidden; }
   .main-stage.is-chat-layout .stage-topbar { flex: 0 0 auto; }
   .main-stage.is-chat-layout .stage-body { flex: 1 1 auto; min-height: 0; overflow: hidden; padding-bottom: calc(4.8rem + env(safe-area-inset-bottom)); }
   .main-stage.is-chat-layout .stage-body > .page-header-row { flex: 0 0 auto; }
@@ -5435,4 +5442,18 @@ button:disabled { cursor: wait; opacity: 0.58; }
   .main-stage.is-chat-layout .stage-body > .page-header-row { display: none; }
   .main-stage.is-chat-layout .stage-body { gap: .4rem; padding-top: .4rem; }
   .main-stage.is-chat-layout .chat-stage-pane { padding: .55rem; gap: .4rem; }
+}
+
+/* Reduce continuous GPU work and keep the narrow phone chat within the viewport. */
+@media (max-width: 920px) {
+  .app-shell::before, .app-shell::after { display: none; }
+  .stage-topbar, .mobile-tabbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .main-stage.is-chat-layout .messenger-split { width: 100%; min-width: 0; }
+  .main-stage.is-chat-layout .chat-stage-pane, .main-stage.is-chat-layout .panel-head,
+  .main-stage.is-chat-layout .chat-composer-bar { width: 100%; min-width: 0; max-width: 100%; }
+  .main-stage.is-chat-layout .chat-text-field { width: 0; }
+  .main-stage.is-chat-layout .stage-body > .page-header-row { gap: .4rem; }
+  .main-stage.is-chat-layout .stage-body > .page-header-row p { display: none; }
+  .main-stage.is-chat-layout .stage-body > .page-header-row h1 { font-size: 1.1rem; }
+  .main-stage.is-chat-layout .chat-messages-scroll { -webkit-overflow-scrolling: touch; }
 }
