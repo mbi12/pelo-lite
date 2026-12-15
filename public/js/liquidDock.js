@@ -129,8 +129,8 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     if (!target) return false;
     const lensX = X.position - lensWidth / 2;
     const lensY = Y.position - lensHeight / 2;
-    const speedX = clamp(Math.abs(X.velocity) / 2800, 0, 0.24);
-    const speedY = clamp(Math.abs(Y.velocity) / 2800, 0, 0.24);
+    const speedX = clamp(Math.abs(X.velocity) / 3200, 0, 0.18);
+    const speedY = clamp(Math.abs(Y.velocity) / 3200, 0, 0.18);
     lens.style.transform = `translate3d(${lensX.toFixed(2)}px, ${lensY.toFixed(2)}px, 0) scale(${(Scale.position * (1 + speedX - speedY * 0.5)).toFixed(4)}, ${(Scale.position * (1 + speedY - speedX * 0.5)).toFixed(4)})`;
     clone.style.transform = `translate3d(${(-lensX).toFixed(2)}px, ${(-lensY).toFixed(2)}px, 0)`;
     lens.style.setProperty('--liquid-light-x', `${clamp(((fingerX - lensX) / lensWidth) * 100, 0, 100).toFixed(1)}%`);
@@ -150,9 +150,9 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
       lastFrame = now;
       while (remaining > 0) {
         const dt = Math.min(remaining, 1 / 240);
-        springStep(X, target.x, dragging ? 0.15 : 0.30, dragging ? 0.84 : 0.62, dt);
-        springStep(Y, target.y, dragging ? 0.15 : 0.30, dragging ? 0.84 : 0.62, dt);
-        springStep(Scale, target.scale, 0.24, 0.60, dt);
+        springStep(X, target.x, dragging ? 0.17 : 0.34, dragging ? 0.90 : 0.74, dt);
+        springStep(Y, target.y, dragging ? 0.17 : 0.34, dragging ? 0.90 : 0.74, dt);
+        springStep(Scale, target.scale, 0.28, 0.70, dt);
         remaining -= dt;
       }
     }

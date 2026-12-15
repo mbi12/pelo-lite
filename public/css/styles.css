@@ -123,6 +123,13 @@ a {
   animation: ambientFloatB 17s ease-in-out infinite alternate;
 }
 
+@media (max-width: 920px) {
+  /* Constant full-screen blur compositing starves mid-range phones — freeze the
+     ambient orbs on mobile so scrolling and the dock stay at full frame rate. */
+  .app-shell::before,
+  .app-shell::after { animation: none; }
+}
+
 /* ==========================================================================
    1. 10-SECOND ANIMATED LOADING SCREEN
    ========================================================================== */
@@ -766,8 +773,8 @@ body.drawer-scroll-locked {
   top: 0;
   z-index: 25;
   background: rgba(239, 231, 220, 0.82);
-  backdrop-filter: blur(18px) saturate(1.7) brightness(1.03);
-  -webkit-backdrop-filter: blur(18px) saturate(1.7) brightness(1.03);
+  backdrop-filter: blur(14px) saturate(1.5) brightness(1.03);
+  -webkit-backdrop-filter: blur(14px) saturate(1.5) brightness(1.03);
   border-bottom: 1px solid var(--border-warm);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 30px -22px rgba(0, 0, 0, 0.4);
   padding: 0.78rem 1.4rem;
@@ -779,8 +786,8 @@ body.drawer-scroll-locked {
 
 [data-theme='night'] .stage-topbar {
   background: rgba(20, 21, 19, 0.82);
-  backdrop-filter: blur(18px) saturate(1.5) brightness(1.1);
-  -webkit-backdrop-filter: blur(18px) saturate(1.5) brightness(1.1);
+  backdrop-filter: blur(14px) saturate(1.4) brightness(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4) brightness(1.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 14px 30px -22px rgba(0, 0, 0, 0.7);
 }
 
@@ -1297,8 +1304,6 @@ body.drawer-scroll-locked {
   border-radius: 20px;
   padding: 1.1rem;
   box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-  backdrop-filter: blur(16px) saturate(1.5);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
@@ -1820,8 +1825,6 @@ body.drawer-scroll-locked {
   border-radius: 18px;
   padding: 0.95rem;
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(12px) saturate(1.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -5739,20 +5742,20 @@ button:disabled { cursor: wait; opacity: 0.58; }
     gap: 0;
     background: rgba(24, 25, 23, 0.68);
     -webkit-backdrop-filter: blur(20px) saturate(1.8) brightness(1.08);
-    backdrop-filter: blur(20px) saturate(1.8) brightness(1.08);
+    backdrop-filter: blur(14px) saturate(1.6) brightness(1.06);
     box-shadow:
       inset 2px 2px 7px -2px rgba(255, 255, 255, 0.72),
       inset -2px -2px 7px -2px rgba(255, 255, 255, 0.34),
       inset 0 0 18px rgba(255, 255, 255, 0.07),
       0 18px 42px rgba(0, 0, 0, 0.48),
-      0 34px 70px -18px rgba(0, 0, 0, 0.5),
       0 3px 10px rgba(0, 0, 0, 0.34);
     transform: translateX(-50%);
     touch-action: pan-y;
     -webkit-user-select: none;
     user-select: none;
     isolation: isolate;
-    transition: transform 0.34s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.34s ease;
+    will-change: transform;
+    transition: transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.42s ease;
   }
   .mobile-tabbar.liquid-tabbar.is-dock-hidden {
     transform: translateX(-50%) translateY(calc(100% + 34px));

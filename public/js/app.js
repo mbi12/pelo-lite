@@ -938,6 +938,53 @@ function getActiveRoom(user) {
   return rooms.find((r) => r.id === ui.selectedRoomId) || rooms[0];
 }
 
+function getRoomReads() {
+  if (!vaultState.roomReads || typeof vaultState.roomReads !== 'object') vaultState.roomReads = {};
+  return vaultState.roomReads;
+}
+
+function ensureRoomBaselines(rooms, user) {
+  if (!user || user.role === 'visitor' || !rooms.length) return;
+  const reads = getRoomReads();
+  const now = new Date().toISOString();
+  let changed = false;
+  rooms.forEach((r) => {
+    if (typeof reads[r.id] !== 'string') { reads[r.id] = now; changed = true; }
+  });
+  if (changed) {
+    vaultState.roomReads = reads;
+    saveVault(vaultState);
+  }
+}
+
+function markRoomRead(roomId) {
+  if (!roomId) return;
+  const reads = getRoomReads();
+  reads[roomId] = new Date().toISOString();
+  vaultState.roomReads = reads;
+  saveVault(vaultState);
+}
+
+function getUnreadMessagesTotal(user, rooms = getVisibleRooms(user), activeId = getActiveRoom(user)?.id || null) {
+  if (!user || user.role === 'visitor') return 0;
+  const reads = getRoomReads();
+  const sinceByRoom = new Map();
+  rooms.forEach((r) => {
+    if (r.id === activeId) return;
+    const since = Date.parse(reads[r.id] || '');
+    if (!Number.isNaN(since)) sinceByRoom.set(r.id, since);
+  });
+  if (!sinceByRoom.size) return 0;
+  let total = 0;
+  for (const m of vaultState.messages || []) {
+    const since = sinceByRoom.get(m.room_id);
+    if (since === undefined || m.sender_id === user.id) continue;
+    const sentAt = Date.parse(m.created_at || '');
+    if (!Number.isNaN(sentAt) && sentAt > since) total += 1;
+  }
+  return total;
+}
+
 function formatMessageTime(isoStr) {
   if (!isoStr) return '';
   try {
@@ -5639,6 +5686,13 @@ function renderApp(opts = {}) {
   const outboxCount = loadOutbox().length;
   const avgConf = getOverallConfidence(personalState);
   const visibleRooms = getVisibleRooms(user);
+  const activeNowRoomId = ui.view === 'messages' ? (getActiveRoom(user)?.id || null) : null;
+  if (activeNowRoomId !== ui._trackedActiveRoomId) {
+    if (ui._trackedActiveRoomId) markRoomRead(ui._trackedActiveRoomId);
+    ui._trackedActiveRoomId = activeNowRoomId;
+  }
+  ensureRoomBaselines(visibleRooms, user);
+  const unreadCount = getUnreadMessagesTotal(user, visibleRooms, activeNowRoomId);
   const pendingAdmissions = getPendingAdmissionsCount();
   const superEdit = canEditEverything(user);
   const isParent = user.role === 'parent';
@@ -5676,7 +5730,7 @@ function renderApp(opts = {}) {
           id: 'messages',
           label: 'Teacher Chats',
           icon: ICONS.messages,
-          badge: visibleRooms.length ? String(visibleRooms.length) : ''
+          badge: unreadCount > 0 ? String(unreadCount) : ''
         },
         { id: 'timetable', label: 'Class Timetable', icon: ICONS.timetable, badge: '' },
         { id: 'tuition', label: 'Fees & Flyers', icon: ICONS.tuition, badge: '' },
@@ -5718,7 +5772,7 @@ function renderApp(opts = {}) {
           id: 'messages',
           label: 'Messages & Groups',
           icon: ICONS.messages,
-          badge: visibleRooms.length ? String(visibleRooms.length) : ''
+          badge: unreadCount > 0 ? String(unreadCount) : ''
         },
         { id: 'timetable', label: 'Schedule & Exams', icon: ICONS.timetable, badge: '' },
         { id: 'toolkit', label: 'Study Toolkit', icon: ICONS.toolkit, badge: '' },
@@ -6032,7 +6086,7 @@ function renderApp(opts = {}) {
           ${ICONS.assignment}<span>Homework</span>
         </button>
         <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
-          ${ICONS.messages}<span>Teachers</span><span class="mob-tab-badge" title="Demo unread count — wire to real messages">3</span>
+          ${ICONS.messages}<span>Teachers</span>${unreadCount > 0 ? `<span class="mob-tab-badge" aria-label="${unreadCount} unread messages">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
         </button>
       `
           : `
@@ -6056,7 +6110,7 @@ function renderApp(opts = {}) {
           ${ICONS.assignment}<span>Homework</span>
         </button>
         <button class="mob-tab-btn${ui.view === 'messages' ? ' is-active' : ''}" data-nav="messages" ${ui.view === 'messages' ? 'aria-current="page"' : ''}>
-          ${ICONS.messages}<span>Chats</span><span class="mob-tab-badge" title="Demo unread count — wire to real messages">3</span>
+          ${ICONS.messages}<span>Chats</span>${unreadCount > 0 ? `<span class="mob-tab-badge" aria-label="${unreadCount} unread messages">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
         </button>
       `
       }
