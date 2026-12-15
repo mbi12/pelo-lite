@@ -1,5 +1,6 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
 import { installButtonFeedback } from './buttonFeedback.js';
+import { installLiquidGlassPointer } from './liquidGlass.js';
 import { groupNavigation } from './navigationLayout.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
@@ -42,6 +43,7 @@ import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } 
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
 
 installButtonFeedback();
+installLiquidGlassPointer();
 
 // The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
 // timeline on every platform so the packaged Android app cannot cut it off.

@@ -5516,6 +5516,54 @@ button:disabled { cursor: wait; opacity: 0.58; }
 }
 
 
+
+/* Touch-tracking Liquid Glass light. The highlight follows an active finger or mouse pointer; the control itself stays still. */
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):not(:disabled):not([aria-disabled='true']) {
+  position: relative;
+  isolation: isolate;
+  --itutor-light-x: 50%;
+  --itutor-light-y: 50%;
+  --itutor-light-opacity: 0;
+}
+
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at var(--itutor-light-x) var(--itutor-light-y), rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.18) 26%, transparent 62%),
+    radial-gradient(circle at var(--itutor-light-x) var(--itutor-light-y), transparent 38%, rgba(255, 255, 255, 0.2) 48%, transparent 61%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, transparent 36%, rgba(255, 255, 255, 0.1) 82%);
+  opacity: var(--itutor-light-opacity);
+  transition: opacity 0.18s ease;
+  mix-blend-mode: screen;
+}
+
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):hover {
+  --itutor-light-opacity: 0.72;
+}
+
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):active,
+:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']).itutor-liquid-active {
+  --itutor-light-opacity: 1;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  :is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):not(:disabled):not([aria-disabled='true']):hover {
+    --itutor-light-opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button'])::before {
+    display: none;
+    transition: none;
+  }
+}
+
 /* Universal pressable feedback: brighten and ring every usable button without moving its body or icon. */
 :is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):not(:disabled):not([aria-disabled='true']) {
   transition:
