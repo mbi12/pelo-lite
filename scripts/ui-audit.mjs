@@ -41,12 +41,23 @@ try {
       if (isInClosedMore) await drawer.locator('[data-more-navigation] > summary').click();
       await target.click();
       await page.locator('.stage-body').waitFor({ state: 'visible' });
+      const actualTheme = await page.locator('html').getAttribute('data-theme');
+      if (actualTheme !== theme) throw new Error(`Expected ${theme} theme, got ${actualTheme}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      if (overflow) throw new Error(`Horizontal page overflow: ${role}/${view}/${theme}`);
       if (role === 'admin' && view === 'subjects') {
         const trigger = page.locator('#admin-assign-teacher-select + .itutor-select-wrap .itutor-select-trigger');
+        await page.locator('#admin-assign-teacher-select').evaluate(select => {
+          const option = document.createElement('option');
+          option.textContent = 'Disabled audit option';
+          option.disabled = true;
+          select.appendChild(option);
+        });
         await trigger.focus();
         await page.keyboard.press('Enter');
         const listbox = page.locator('.itutor-floating-popover[role=listbox]');
         await listbox.waitFor({ state: 'visible' });
+        if (!await listbox.getByRole('option', { name: 'Disabled audit option' }).isDisabled()) throw new Error('Disabled dropdown option can be selected');
         if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown did not focus an option');
         await page.keyboard.press('ArrowDown');
         if (!await listbox.locator(':focus[role=option]').count()) throw new Error('Dropdown arrow navigation lost focus');

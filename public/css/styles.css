@@ -2227,7 +2227,11 @@ a {
 
 .status-chip.active {
   background: rgba(30, 126, 72, 0.14);
-  color: #1E7E48;
+  color: #125A33;
+}
+
+[data-theme='night'] .status-chip.active {
+  color: #8DE2AD;
 }
 
 .status-chip.pending {
