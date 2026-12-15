@@ -547,7 +547,7 @@ a {
 .nav-item-btn:hover {
   background: rgba(255, 255, 255, 0.07);
   color: #FFFFFF;
-  transform: translateX(4px);
+  transform: translate(4px, -2px);
 }
 
 .nav-item-btn:active {
@@ -5836,10 +5836,6 @@ button:disabled { cursor: wait; opacity: 0.58; }
   :is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']) {
     transition: none;
   }
-}
-/* Keep button bodies and icons still; only their visible text responds. */
-:is(button, input[type='button'], input[type='submit'], input[type='reset'], summary, [role='button']):is(:hover, :active) {
-  transform: none !important;
 }
 .brand-header-btn:hover .brand-emblem-svg { transform: none; }
 .nav-item-btn.is-active .nav-svg,
