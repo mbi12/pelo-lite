@@ -541,7 +541,7 @@ a {
   margin-top: 0.9rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .nav-section-label {
@@ -554,13 +554,14 @@ a {
 }
 
 .nav-item-btn {
+  position: relative;
   appearance: none;
   border: none;
   background: transparent;
   color: rgba(246, 241, 231, 0.76);
   width: 100%;
-  padding: 0.64rem 0.75rem;
-  border-radius: 13px;
+  padding: 0.66rem 0.78rem;
+  border-radius: 14px;
   font-size: 0.85rem;
   font-weight: 650;
   display: flex;
@@ -592,7 +593,24 @@ a {
   background: linear-gradient(95deg, rgba(242, 183, 40, 0.2) 0%, rgba(242, 183, 40, 0.09) 100%);
   color: #FFFFFF;
   font-weight: 750;
-  box-shadow: inset 0 0 0 1px rgba(242, 183, 40, 0.36), 0 4px 14px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+/* Selection bloom: the gold ring fades up once when an item activates.
+   It rides a pseudo-element so the nav-more stagger (which animates the
+   item itself) can never override it. */
+.nav-item-btn.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(242, 183, 40, 0.36);
+  animation: navSelectRing 0.55s var(--ease-spring);
+}
+
+@keyframes navSelectRing {
+  from { box-shadow: inset 0 0 0 1px rgba(242, 183, 40, 0); }
 }
 
 /* Hover and selected stay independent: the active item still responds. */
@@ -653,12 +671,16 @@ a {
 }
 
 .offline-vault-box {
-  background: var(--sidebar-card);
-  border-radius: 14px;
-  padding: 0.7rem;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.012) 100%),
+    var(--sidebar-card);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 16px;
+  padding: 0.8rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 0.48rem;
+  gap: 0.5rem;
 }
 
 .vault-status-row {
@@ -694,11 +716,11 @@ a {
 
 .rail-mini-btn {
   appearance: none;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
   color: #F6F1E7;
-  padding: 0.42rem 0.45rem;
-  border-radius: 9px;
+  padding: 0.46rem 0.5rem;
+  border-radius: 10px;
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
@@ -757,16 +779,21 @@ body.drawer-scroll-locked {
   z-index: 74;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
-  padding: 1.1rem 0.95rem calc(1.2rem + env(safe-area-inset-bottom));
+  padding: max(1.1rem, env(safe-area-inset-top)) 0.95rem calc(1.2rem + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  /* Side navigation never scrolls: content is sized to fit, and touch-action
-     none keeps drags on the panel (liquid lens included) from ever turning
-     into a scroll gesture. */
-  overflow: hidden;
+  /* The panel itself stays fixed; its content scrolls with the finger.
+     touch-action pan-y hands vertical gestures to native scrolling while
+     horizontal gestures stay with the pull-to-close spring (which already
+     bails out as soon as a move turns vertical). */
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  touch-action: none;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   transform: translateX(-104%);
   transform-origin: left center;
   /* Motion is spring-driven in setMobileDrawerState (dock-style physics).
@@ -788,6 +815,13 @@ body.drawer-scroll-locked {
   box-shadow: 18px 0 44px rgba(0, 0, 0, 0.5), inset 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
+.mobile-drawer-panel::-webkit-scrollbar { width: 5px; }
+.mobile-drawer-panel::-webkit-scrollbar-track { background: transparent; }
+.mobile-drawer-panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
 .drawer-head-row {
   display: flex;
   align-items: center;
@@ -802,9 +836,9 @@ body.drawer-scroll-locked {
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.06);
   color: #F8F3EC;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5934,6 +5968,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 
 /* Familiar places stay visible; everything else is behind labelled menus. */
 .nav-more, .rail-options { width: 100%; min-width: 0; }
+.nav-more { margin-top: 0.4rem; }
 .nav-more-summary, .rail-options > summary {
   list-style: none; cursor: pointer; display: flex; align-items: center;
   gap: .5rem; min-height: 44px; padding: .6rem .75rem; border-radius: 10px;
@@ -5941,7 +5976,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 }
 .nav-more-summary::-webkit-details-marker, .rail-options > summary::-webkit-details-marker,
 .secondary-actions > summary::-webkit-details-marker { display: none; }
-.nav-more-summary:hover, .rail-options > summary:hover { background: rgba(255,255,255,.08); }
+.nav-more-summary:hover, .rail-options > summary:hover { background: rgba(255,255,255,.08); color: var(--sidebar-text); }
 .nav-more-chevron, .rail-options > summary > span:last-child { margin-left: auto; transition: transform 0.34s var(--ease-spring); }
 .nav-more[open] .nav-more-chevron, .rail-options[open] > summary > span:last-child { transform: rotate(180deg); }
 
@@ -5952,7 +5987,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .nav-more[open] .nav-more-items > *:nth-child(4) { animation-delay: 0.12s; }
 .nav-more[open] .nav-more-items > *:nth-child(5) { animation-delay: 0.16s; }
 .nav-more[open] .nav-more-items > *:nth-child(6) { animation-delay: 0.2s; }
-@keyframes navMoreIn { from { opacity: 0; transform: translateY(8px); } }
+@keyframes navMoreIn { from { opacity: 0; transform: translateY(8px) scale(0.975); } }
 @media (prefers-reduced-motion: reduce) {
   .nav-more[open] .nav-more-items > * { animation: none; }
 }
@@ -6316,7 +6351,7 @@ html.perf-lite .subject-modal-card {
 .mobile-drawer-panel.is-arriving .sidebar-nav > *:nth-child(6) { animation-delay: 0.2s; }
 .mobile-drawer-panel.is-arriving .sidebar-nav > *:nth-child(7) { animation-delay: 0.25s; }
 .mobile-drawer-panel.is-arriving .sidebar-footer { animation-delay: 0.22s; }
-@keyframes drawerItemIn { from { opacity: 0; transform: translateY(10px); } }
+@keyframes drawerItemIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) {
   .mobile-drawer-panel.is-arriving .drawer-head-row,
   .mobile-drawer-panel.is-arriving .sidebar-nav > *,
