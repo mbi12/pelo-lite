@@ -55,7 +55,7 @@ import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
-import { installLiquidHoverLens, notifyLiquidHoverLens } from './liquidHoverLens.js';
+import { installLiquidHoverLens, notifyLiquidHoverLens, CONTAINER_SELECTOR } from './liquidHoverLens.js';
 
 installButtonFeedback();
 installLiquidGlassPointer();
@@ -1126,6 +1126,16 @@ const drawerSpringStep = (state, target, response, dampingRatio, dt) => {
 const DRAWER_SPRING = { response: 0.36, damping: 0.74 };
 let drawerAnim = null;
 
+const drawerBuzz = (pattern) => { try { navigator.vibrate?.(pattern); } catch {} };
+let drawerArriveTimer = 0;
+const drawerPullRubber = (value, min, max) => {
+  const give = Math.abs(max - min) * 0.12; // rubber give at the stops
+  const falloff = Math.abs(max - min) * 0.16;
+  if (value < min) return min - give * (1 - Math.exp(-(min - value) / falloff));
+  if (value > max) return max + give * (1 - Math.exp(-(value - max) / falloff));
+  return value;
+};
+
 function animateDrawer(panel, backdrop, open) {
   if (!panel) return;
   const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -1148,13 +1158,22 @@ function animateDrawer(panel, backdrop, open) {
   if (reduced) {
     panel.style.transform = `translateX(${targetX}px)`;
     if (backdrop) backdrop.style.opacity = String(targetO);
+    if (Math.abs(startX - targetX) > 12) drawerBuzz(open ? 11 : 9);
     drawerAnim = null;
     return;
   }
   // Reuse velocity from an in-flight animation so interruptions feel continuous.
-  const xState = { position: startX, velocity: drawerAnim?.x?.velocity || 0 };
+  const xState = { position: startX, velocity: Number(panel.dataset.launch || 0) || drawerAnim?.x?.velocity || 0 };
   const oState = { position: startO, velocity: drawerAnim?.o?.velocity || 0 };
   drawerAnim = { x: xState, o: oState, raf: 0 };
+  delete panel.dataset.launch;
+  if (open && !reduced) {
+    panel.classList.add('is-arriving');
+    clearTimeout(drawerArriveTimer);
+    drawerArriveTimer = setTimeout(() => panel.classList.remove('is-arriving'), 780);
+  } else {
+    panel.classList.remove('is-arriving');
+  }
   const started = performance.now();
   let last = started;
   const step = (now) => {
@@ -1168,13 +1187,15 @@ function animateDrawer(panel, backdrop, open) {
       drawerSpringStep(oState, targetO, DRAWER_SPRING.response, DRAWER_SPRING.damping, dt);
       remaining -= dt;
     }
-    panel.style.transform = `translateX(${xState.position.toFixed(2)}px)`;
+    const stretch = 1 + Math.min(Math.abs(xState.velocity) / 5000, 0.05);
+    panel.style.transform = `translateX(${xState.position.toFixed(2)}px) scaleX(${stretch.toFixed(4)})`;
     if (backdrop) backdrop.style.opacity = Math.min(1, Math.max(0, oState.position)).toFixed(3);
     const settled = Math.abs(targetX - xState.position) < 0.4 && Math.abs(xState.velocity) < 6 &&
       Math.abs(targetO - oState.position) < 0.006 && Math.abs(oState.velocity) < 0.06;
     if (settled || now - started > 700) {
       panel.style.transform = `translateX(${targetX}px)`;
       if (backdrop) backdrop.style.opacity = String(targetO);
+      if (Math.abs(startX - targetX) > 12) drawerBuzz(open ? 11 : 9);
       drawerAnim.raf = 0;
       return;
     }
@@ -6473,7 +6494,122 @@ function startAttendanceCameraForView(user) {
   });
 }
 
+function installDrawerFeel() {
+  const panel = document.getElementById('mobile-drawer-panel');
+  if (!panel || panel.dataset.feelInstalled === '1') return;
+  panel.dataset.feelInstalled = '1';
+
+  // Pull-to-close: grab the header or panel padding and drag the drawer shut.
+  let drag = null;
+  panel.addEventListener('pointerdown', (event) => {
+    if (!ui.mobileDrawerOpen) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.target?.closest?.(CONTAINER_SELECTOR)) return;
+    if (event.target?.closest?.('button, a[href], input, select, textarea, summary')) return;
+    drag = {
+      id: event.pointerId,
+      x0: event.clientX,
+      y0: event.clientY,
+      decided: false,
+      startX: 0,
+      lastX: event.clientX,
+      lastT: performance.now(),
+      v: 0,
+      ticked: false,
+    };
+    try { drag.startX = new DOMMatrix(getComputedStyle(panel).transform).m41 || 0; } catch { drag.startX = 0; }
+  });
+  panel.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x0;
+    const dy = event.clientY - drag.y0;
+    if (!drag.decided) {
+      if (Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }
+      if (Math.abs(dx) < 14) return;
+      drag.decided = true;
+      document.body.style.userSelect = 'none';
+      try { panel.setPointerCapture(event.pointerId); } catch {}
+    }
+    const width = panel.offsetWidth;
+    const x = drawerPullRubber(drag.startX + dx, -width, 0);
+    const now = performance.now();
+    const dt = (now - drag.lastT) / 1000;
+    if (dt > 0.008) {
+      drag.v = (event.clientX - drag.lastX) / dt;
+      drag.lastX = event.clientX;
+      drag.lastT = now;
+    }
+    const stretch = 1 + Math.min(Math.abs(drag.v) / 5000, 0.05);
+    panel.style.transform = `translateX(${x.toFixed(2)}px) scaleX(${stretch.toFixed(4)})`;
+    const backdrop = document.getElementById('mobile-drawer-backdrop');
+    if (backdrop) backdrop.style.opacity = String(Math.max(0.3, 1 - (Math.abs(x) / width) * 0.7));
+    if (!drag.ticked && x < -width * 0.35) {
+      drag.ticked = true;
+      drawerBuzz(9);
+    }
+  });
+  const endPull = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    document.body.style.removeProperty('user-select');
+    if (!d.decided) return;
+    const width = panel.offsetWidth;
+    let x = 0;
+    try { x = new DOMMatrix(getComputedStyle(panel).transform).m41 || 0; } catch { x = 0; }
+    const shouldClose = x < -width * 0.3 || (d.v < -700 && x < -width * 0.08);
+    panel.dataset.launch = String(shouldClose ? Math.min(d.v, -150) : Math.max(d.v, 150));
+    setMobileDrawerState(!shouldClose);
+  };
+  panel.addEventListener('pointerup', endPull);
+  panel.addEventListener('pointercancel', endPull);
+
+  // More-section height: grow/collapse the items list instead of snapping.
+  // Delegated on the panel — renderApp replaces the nav markup, the panel survives.
+  panel.addEventListener('click', (event) => {
+    const summary = event.target?.closest?.('summary');
+    if (!summary) return;
+    const navMore = summary.closest('details.nav-more');
+    if (!navMore || !panel.contains(navMore)) return;
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const items = navMore.querySelector('.nav-more-items');
+    if (!items) return;
+    event.preventDefault();
+    {
+      const settleStyles = () => {
+        items.style.removeProperty('height');
+        items.style.removeProperty('overflow');
+        items.style.removeProperty('transition');
+      };
+      if (!navMore.open) {
+        navMore.open = true;
+        const target = items.scrollHeight;
+        items.style.overflow = 'hidden';
+        items.style.height = '0px';
+        requestAnimationFrame(() => {
+          items.style.transition = 'height 0.34s var(--ease-spring)';
+          items.style.height = `${target}px`;
+        });
+        setTimeout(settleStyles, 420);
+      } else {
+        // Mirror the open branch's shape (transition + target together in rAF) —
+        // setting the transition one tick earlier stalls the animation.
+        items.style.overflow = 'hidden';
+        requestAnimationFrame(() => {
+          items.style.transition = 'height 0.34s var(--ease-spring)';
+          items.style.height = '0px';
+        });
+        setTimeout(() => {
+          navMore.open = false;
+          settleStyles();
+        }, 440);
+      }
+    }
+  });
+}
+
 function bindWorkspaceEvents(user) {
+  installDrawerFeel();
   document.querySelectorAll('[data-more-navigation]').forEach((panel) => {
     panel.addEventListener('toggle', () => { if (panel.isConnected) ui.moreNavigationOpen[panel.dataset.moreNavigation] = panel.open; });
   });

@@ -14,7 +14,7 @@ const springStep = (state, target, response, dampingRatio, dt) => {
 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-const CONTAINER_SELECTOR =
+export const CONTAINER_SELECTOR =
   '.sidebar-nav, .nav-more-items, .rail-options-items, .subtab-bar, ' +
   '.auth-tabs-grid, .subject-pills-bar, #chat-room-list-items';
 const ITEM_SELECTOR = 'button, a[href], [role="button"], summary';
