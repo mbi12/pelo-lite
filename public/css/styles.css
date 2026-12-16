@@ -145,7 +145,7 @@ a {
   height: 340px;
   top: -90px;
   right: -70px;
-  background: radial-gradient(circle, rgba(242, 183, 40, 0.17) 0%, rgba(242, 183, 40, 0) 70%);
+  background: radial-gradient(circle, rgba(242, 183, 40, 0.07) 0%, rgba(242, 183, 40, 0) 70%);
   animation: ambientFloatA 14s ease-in-out infinite alternate;
 }
 
@@ -154,7 +154,7 @@ a {
   height: 290px;
   bottom: 40px;
   left: -80px;
-  background: radial-gradient(circle, rgba(227, 165, 25, 0.13) 0%, rgba(227, 165, 25, 0) 70%);
+  background: radial-gradient(circle, rgba(227, 165, 25, 0.05) 0%, rgba(227, 165, 25, 0) 70%);
   animation: ambientFloatB 17s ease-in-out infinite alternate;
 }
 
@@ -244,7 +244,7 @@ a {
   height: 76%;
   top: 10%;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(242, 183, 40, 0.36) 0%, rgba(242, 183, 40, 0) 72%);
+  background: radial-gradient(circle, rgba(242, 183, 40, 0.22) 0%, rgba(242, 183, 40, 0) 72%);
   filter: blur(18px);
   opacity: 0;
   animation: auraReveal 2.2s ease 1.2s forwards, auraPulse 3.6s ease-in-out 3.5s infinite alternate;
@@ -318,7 +318,7 @@ a {
   display: inline-block;
   opacity: 0;
   transform: translateY(18px) scale(0.94);
-  text-shadow: -1px 1px 0 #121311, -2px 2px 0 #121311, -3px 3px 0 #2A2C29, -7px 10px 14px rgba(30, 31, 29, 0.24);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
   animation: charSculptIn 0.7s var(--ease-spring) var(--char-delay, 3.5s) forwards;
 }
 
@@ -340,7 +340,7 @@ a {
   height: 0.235em;
   border-radius: 50%;
   background: radial-gradient(circle at 66% 30%, #FCE078 0%, #F2B728 58%, #E3A519 100%);
-  box-shadow: -2.5px 2px 0 #B57A0D, -3.5px 3px 0 #936106, -6px 8px 11px rgba(30, 31, 29, 0.26);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
   opacity: 0;
   transform: translate(-50%, -34px) scale(0.4);
   animation: goldDotDrop 0.9s var(--ease-bounce) 4.55s forwards;
@@ -357,7 +357,7 @@ a {
   font-size: clamp(1.14rem, 3.9vw, 1.6rem);
   font-weight: 700;
   color: #DDA01B;
-  text-shadow: 0 -0.5px 0 #FCE078, -1px 1px 0 #A87008, -2px 2px 0 #8E5D05, -4px 6px 9px rgba(30, 31, 29, 0.2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
   opacity: 0;
   transform: translateY(12px);
   animation: sloganReveal 1.05s ease 5.35s forwards;
@@ -533,7 +533,7 @@ a {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 10px rgba(242, 183, 40, 0.28);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* Sidebar Navigation */
@@ -1192,19 +1192,12 @@ body.drawer-scroll-locked {
   transition: transform 0.24s var(--ease-spring);
 }
 
-/* Subtle Sweeping Shimmer on Primary Buttons */
+/* The old perpetual shimmer loop on primary buttons is gone: a 5.5s infinite
+   sheen read as decoration, not intent. Buttons keep gradient + press states. */
 .gold-cta-btn::after,
 .dark-cta-btn::after,
 .approve-btn::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 48%;
-  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.26), transparent);
-  transform: translateX(-180%) skewX(-20deg);
-  animation: ctaSheenSweep 5.5s ease-in-out infinite;
-  pointer-events: none;
+  content: none;
 }
 
 .gold-cta-btn:disabled,
@@ -1229,7 +1222,7 @@ body.drawer-scroll-locked {
   justify-content: center;
   gap: 0.36rem;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(242, 183, 40, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -8px 16px -10px rgba(90, 60, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -8px 16px -10px rgba(90, 60, 0, 0.45);
   max-width: 100%;
   text-align: center;
   line-height: 1.28;
@@ -1324,9 +1317,9 @@ body.drawer-scroll-locked {
   box-sizing: border-box;
   border-radius: 18px;
   background:
-    linear-gradient(95deg, rgba(242, 183, 40, 0.13) 0%, rgba(242, 183, 40, 0.03) 100%),
+    linear-gradient(95deg, rgba(242, 183, 40, 0.07) 0%, rgba(242, 183, 40, 0.02) 100%),
     var(--surface-ivory);
-  border: 1px solid rgba(242, 183, 40, 0.26);
+  border: 1px solid rgba(242, 183, 40, 0.16);
   padding: 0.8rem 1rem;
   display: flex;
   align-items: center;
@@ -1442,7 +1435,7 @@ body.drawer-scroll-locked {
 
 .kpi-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(242, 183, 40, 0.55);
+  border-color: rgba(255, 255, 255, 0.3);
   box-shadow: var(--shadow-card);
 }
 
@@ -4117,7 +4110,7 @@ body.drawer-scroll-locked {
   background: var(--gold);
   border-color: #C98E12;
   color: #1A1B19;
-  box-shadow: 0 2px 6px rgba(242, 183, 40, 0.28);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .directory-filter-row {
@@ -4497,7 +4490,7 @@ select.is-itutor-upgraded {
 .child-pick-card.is-selected {
   border-color: var(--gold);
   background: linear-gradient(135deg, rgba(242, 183, 40, 0.2), var(--surface-ivory));
-  box-shadow: 0 3px 10px rgba(242, 183, 40, 0.2);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
 }
 
 .child-pick-lead {
@@ -5224,7 +5217,7 @@ select.is-itutor-upgraded {
   aspect-ratio: 1;
   border: 3px solid var(--gold);
   border-radius: 18px;
-  box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.26), 0 0 30px rgba(242, 183, 40, 0.22);
+  box-shadow: 0 0 0 1000px rgba(0, 0, 0, 0.26), 0 0 30px rgba(242, 183, 40, 0.12);
   transform: translate(-50%, -58%);
   pointer-events: none;
 }
