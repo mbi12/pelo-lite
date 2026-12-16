@@ -773,10 +773,10 @@ body.drawer-scroll-locked {
      transition:none overrides any broad `transition: all` rules so the
      per-frame spring writes are not smoothed (which killed the overshoot). */
   transition: none;
-  background: rgba(239, 231, 220, 0.86);
-  backdrop-filter: blur(18px) saturate(1.6);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38), inset 1px 0 0 rgba(255, 255, 255, 0.5);
+  background: rgba(30, 31, 29, 0.88);
+  backdrop-filter: blur(18px) saturate(1.5);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: 16px 0 38px rgba(0, 0, 0, 0.38), inset 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .mobile-drawer-panel.is-open {
