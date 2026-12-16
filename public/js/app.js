@@ -4608,71 +4608,61 @@ function buildMessagesStage(user) {
       </form>
     `
           : `
-      <form class="panel-card form-stack" id="upsert-room-form">
-        <div class="panel-head" style="flex-wrap:wrap;gap:0.5rem;">
-          <h3 class="panel-title">${
-            staffMember ? 'Start a Conversation or Study Group' : 'Message a Teacher or Admissions'
-          }</h3>
-          <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
-            ${
-              staffMember
-                ? `
-              <div class="subtab-bar">
-                <button type="button" class="subtab-btn ${
-                  effectiveNewKind === 'direct' ? 'is-active' : ''
-                }" data-chat-kind="direct">1:1 Direct Chat</button>
-                <button type="button" class="subtab-btn ${
-                  effectiveNewKind === 'group' ? 'is-active' : ''
-                }" data-chat-kind="group">Subject Group</button>
-              </div>
-            `
-                : ''
-            }
-            <button type="button" class="outline-btn" id="cancel-room-edit">Cancel</button>
-          </div>
+      <form class="panel-card form-stack" id="upsert-room-form" style="padding:0.85rem;gap:0.55rem;">
+        <div class="panel-head" style="flex-wrap:wrap;gap:0.35rem;">
+          <h3 class="panel-title">${staffMember ? 'New Chat' : 'New Message'}</h3>
+          <button type="button" class="outline-btn" id="cancel-room-edit" style="margin-left:auto;">Cancel</button>
+          ${
+            staffMember
+              ? `
+            <div class="subtab-bar" style="width:100%;">
+              <button type="button" class="subtab-btn ${
+                effectiveNewKind === 'direct' ? 'is-active' : ''
+              }" data-chat-kind="direct">1:1 Direct Chat</button>
+              <button type="button" class="subtab-btn ${
+                effectiveNewKind === 'group' ? 'is-active' : ''
+              }" data-chat-kind="group">Subject Group</button>
+            </div>
+          `
+              : ''
+          }
         </div>
         <input type="hidden" name="chat_kind" value="${esc(effectiveNewKind)}" />
         ${
           effectiveNewKind === 'direct'
             ? `
-          <div class="form-grid-2">
-            <label class="form-stack" style="gap:0.28rem;">
-              <span class="row-sub" style="font-weight:700;">Choose Recipient</span>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;">
+            <label class="form-stack" style="gap:0;min-width:0;">
               <select class="field-input" name="target_user_id" required>
                 ${renderDirectRecipientOptions()}
               </select>
             </label>
-            <label class="form-stack" style="gap:0.28rem;">
-              <span class="row-sub" style="font-weight:700;">Topic (optional)</span>
-              <input class="field-input" name="initial_note" placeholder="${esc(
-                isParent && parentChild
-                  ? `Update on ${parentChild.name}`
-                  : 'e.g. Homework question / Progress check-in'
-              )}" />
-            </label>
+            <button class="dark-cta-btn" type="submit" style="margin-bottom:0.1rem;">${ICONS.messages} Open Direct Chat</button>
           </div>
-          <input class="field-input" name="opening_message" placeholder="Write your first message (optional — opens chat immediately)..." />
-          <button class="dark-cta-btn" type="submit">${ICONS.messages} Open Direct Chat</button>
+          <div class="form-grid-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
+            <input class="field-input" name="initial_note" placeholder="${esc(
+              isParent && parentChild
+                ? `Topic (optional) — Update on ${parentChild.name}`
+                : 'Topic (optional) — e.g. Homework question'
+            )}" />
+            <input class="field-input" name="opening_message" placeholder="First message (optional — opens chat)..." />
+          </div>
         `
             : `
-          <div class="form-grid-2">
-            <label class="form-stack" style="gap:0.28rem;">
-              <span class="row-sub" style="font-weight:700;">Subject</span>
-              <select class="field-input" name="subject" required>
-                ${knownSubjects
-                  .map((subj) => `<option value="${esc(subj)}">${esc(subj)}</option>`)
-                  .join('')}
-              </select>
-            </label>
-            <label class="form-stack" style="gap:0.28rem;">
-              <span class="row-sub" style="font-weight:700;">Group Name</span>
-              <input class="field-input" name="name" placeholder="e.g. Mathematics Exam Prep Hub" required />
-            </label>
+          <div class="form-grid-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
+            <select class="field-input" name="subject" required>
+              ${knownSubjects
+                .map((subj) => `<option value="${esc(subj)}">${esc(subj)}</option>`)
+                .join('')}
+            </select>
+            <input class="field-input" name="name" placeholder="Group name e.g. Exam Prep Hub" required />
           </div>
-          <input class="field-input" name="members_label" value="Students & Educators · ${esc(
-            user.name
-          )}" placeholder="Subtitle / members" />
-          <button class="dark-cta-btn" type="submit">${ICONS.check} Create Subject Study Group</button>
+          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;">
+            <input class="field-input" name="members_label" value="Students & Educators · ${esc(
+              user.name
+            )}" placeholder="Subtitle / members" />
+            <button class="dark-cta-btn" type="submit" style="margin-bottom:0.1rem;">${ICONS.check} Create Group</button>
+          </div>
         `
         }
       </form>
@@ -4680,25 +4670,23 @@ function buildMessagesStage(user) {
         : ''
     }
 
+    ${
+      !rooms.length
+        ? `
+      <div class="worksheet-box" style="text-align:center;padding:1.15rem 0.9rem;">
+        <p class="row-sub" style="margin-bottom:0.55rem;">No conversations yet.</p>
+        <button type="button" class="dark-cta-btn" id="empty-start-chat-btn" style="width:100%;">${ICONS.plus} Start a Chat</button>
+      </div>
+    `
+        : `
     <div class="${splitClasses}">
       <aside class="room-list-pane">
-        <span class="row-sub" style="font-weight:800;padding:0.2rem 0.35rem;">${
-          isParent ? `CONVERSATIONS (${rooms.length})` : `CONVERSATIONS (${rooms.length})`
-        }</span>
-        ${
-          rooms.length
-            ? `<div id="chat-room-list-items" style="display:flex;flex-direction:column;gap:0.38rem;">${renderRoomListButtonsHTML(
-                rooms,
-                activeRoom,
-                user
-              )}</div>`
-            : `
-          <div class="worksheet-box" style="text-align:center;">
-            <p class="row-sub" style="margin-bottom:0.5rem;">No conversations open yet.</p>
-            <button type="button" class="dark-cta-btn" id="empty-start-chat-btn" style="width:100%;">${ICONS.plus} Start a Chat</button>
-          </div>
-        `
-        }
+        <span class="row-sub" style="font-weight:800;padding:0.2rem 0.35rem;">CONVERSATIONS (${rooms.length})</span>
+        <div id="chat-room-list-items" style="display:flex;flex-direction:column;gap:0.38rem;">${renderRoomListButtonsHTML(
+          rooms,
+          activeRoom,
+          user
+        )}</div>
       </aside>
 
       <section class="chat-stage-pane">
@@ -4785,6 +4773,8 @@ function buildMessagesStage(user) {
         }
       </section>
     </div>
+    `
+    }
   `;
 }
 
