@@ -124,8 +124,8 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     const first = items[0], last = items[items.length - 1];
     let x = fingerX;
     if (first && last) {
-      if (x < first.centerX) x = first.centerX - 18 * (1 - Math.exp(-(first.centerX - x) / 48));
-      if (x > last.centerX) x = last.centerX + 18 * (1 - Math.exp(-(x - last.centerX) / 48));
+      if (x < first.centerX) x = first.centerX - 24 * (1 - Math.exp(-(first.centerX - x) / 42));
+      if (x > last.centerX) x = last.centerX + 24 * (1 - Math.exp(-(x - last.centerX) / 42));
     }
     const selected = items[index] || items[0];
     return selected ? { x, y: selected.centerY + clamp((fingerY - selected.centerY) * 0.18, -9, 9), scale: 1.22 } : null;
@@ -157,8 +157,8 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
       lastFrame = now;
       while (remaining > 0) {
         const dt = Math.min(remaining, 1 / 240);
-        springStep(X, target.x, dragging ? 0.17 : 0.34, dragging ? 0.90 : 0.74, dt);
-        springStep(Y, target.y, dragging ? 0.17 : 0.34, dragging ? 0.90 : 0.74, dt);
+        springStep(X, target.x, dragging ? 0.22 : 0.34, dragging ? 0.88 : 0.74, dt);
+        springStep(Y, target.y, dragging ? 0.22 : 0.34, dragging ? 0.88 : 0.74, dt);
         springStep(Scale, target.scale, 0.28, 0.70, dt);
         remaining -= dt;
       }

@@ -20,7 +20,7 @@ const CONTAINER_SELECTOR =
 const ITEM_SELECTOR = 'button, a[href], [role="button"], summary';
 const ACTIVE_SELECTOR = '.is-active, [aria-current="page"], [aria-selected="true"]';
 // Spring constants copied from liquidDock.js so every surface feels identical.
-const FOLLOW = { response: 0.17, damping: 0.90 }; // while pressed (finger tracking)
+const FOLLOW = { response: 0.22, damping: 0.88 }; // while pressed — a touch of weight/resistance
 const REST = { response: 0.34, damping: 0.74 }; // gliding to rest
 const SCALE = { response: 0.28, damping: 0.70 };
 const DRAG_SCALE = 1.22; // dock's pressed lens growth
@@ -108,8 +108,8 @@ export function installLiquidHoverLens(doc = document, win = window) {
   // Dock's rubber-band: beyond the first/last item center the finger target
   // eases off with a 18px asymptotic give instead of hard-clamping.
   const rubber = (value, first, last) => {
-    if (value < first) return first - 18 * (1 - Math.exp(-(first - value) / 48));
-    if (value > last) return last + 18 * (1 - Math.exp(-(value - last) / 48));
+    if (value < first) return first - 24 * (1 - Math.exp(-(first - value) / 42));
+    if (value > last) return last + 24 * (1 - Math.exp(-(value - last) / 42));
     return value;
   };
 
