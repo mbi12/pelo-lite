@@ -14,9 +14,11 @@ const springStep = (state, target, response, dampingRatio, dt) => {
 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+// Side navigation (mobile drawer + desktop sidebar) opts out of the liquid
+// hover lens — the moving light read as a distracting "thingy" there. Every
+// other surface (tabs, forms, pills, chat list) keeps it.
 export const CONTAINER_SELECTOR =
-  '.sidebar-nav, .nav-more-items, .rail-options-items, .subtab-bar, ' +
-  '.auth-tabs-grid, .subject-pills-bar, #chat-room-list-items';
+  '.subtab-bar, .auth-tabs-grid, .subject-pills-bar, #chat-room-list-items';
 const ITEM_SELECTOR = 'button, a[href], [role="button"], summary';
 const ACTIVE_SELECTOR = '.is-active, [aria-current="page"], [aria-selected="true"]';
 // Spring constants copied from liquidDock.js so every surface feels identical.

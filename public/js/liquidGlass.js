@@ -12,6 +12,9 @@ export function installLiquidGlassPointer(doc = document, win = window) {
     const node = target?.closest ? target : target?.parentElement;
     const button = node?.closest?.(PRESSABLE_SELECTOR);
     if (!button || button.matches(':disabled') || button.closest('[aria-disabled="true"]')) return null;
+    // The side navigation panel (mobile drawer + desktop rail) opts out of
+    // the liquid light — it read as a distracting "thingy" there.
+    if (button.closest?.('.mobile-drawer-panel, .sidebar-rail')) return null;
     return button;
   };
 
