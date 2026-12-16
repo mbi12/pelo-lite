@@ -21,6 +21,7 @@ const ITEM_SELECTOR = 'button, a[href], [role="button"], summary';
 const ACTIVE_SELECTOR = '.is-active, [aria-current="page"], [aria-selected="true"]';
 // Spring constants copied from liquidDock.js so every surface feels identical.
 const FOLLOW = { response: 0.22, damping: 0.88 }; // while pressed — a touch of weight/resistance
+const SNAP = { response: 0.30, damping: 0.50 }; // bouncy snap-back after a pull past the edge
 const REST = { response: 0.34, damping: 0.74 }; // gliding to rest
 const SCALE = { response: 0.28, damping: 0.70 };
 const DRAG_SCALE = 1.22; // dock's pressed lens growth
@@ -198,7 +199,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
 
   const stepRecord = (record, dt) => {
     const { springs, target } = record;
-    const glide = record.mode === 'press' ? FOLLOW : REST;
+    const glide = record.mode === 'press' ? FOLLOW : record.mode === 'snap' ? SNAP : REST;
     for (const key of ['x', 'y', 'w', 'h']) {
       springStep(springs[key], target[key], glide.response, glide.damping, dt);
     }
@@ -206,7 +207,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
   };
 
   const moving = (record) => {
-    if (record.mode === 'press') return true;
+    if (record.mode === 'press' || record.mode === 'snap') return true;
     const { springs, target } = record;
     for (const key of ['x', 'y', 'w', 'h']) {
       if (Math.abs(springs[key].velocity) > V_EPS || Math.abs(target[key] - springs[key].position) > POS_EPS) return true;
@@ -234,6 +235,16 @@ export function installLiquidHoverLens(doc = document, win = window) {
         remaining -= dt;
       }
       for (const record of live) writeLens(record);
+    }
+    // A pulled bubble bounces home: end the snap once it settles (or the
+    // deadline hits) and let the CSS fade take it out.
+    for (const record of live) {
+      if (record.mode !== 'snap') continue;
+      const springs = record.springs;
+      const settled = Math.abs(springs.x.velocity) < 0.6 && Math.abs(springs.y.velocity) < 0.6 &&
+        Math.abs(record.target.x - springs.x.position) < 1.5 &&
+        Math.abs(record.target.y - springs.y.position) < 1.5;
+      if (settled || now >= (record.snapUntil || 0)) hideLens(record);
     }
     for (const record of live) if (moving(record)) alive = true;
     if (alive || pressRecord) rafId = win.requestAnimationFrame?.(frame) || 0;
@@ -302,6 +313,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
   const hideLens = (record) => {
     if (record.mode === 'press') return;
     record.mode = 'idle';
+    record.hoveredEl = undefined;
     setPop(record, null);
     record.previewEl = null;
     record.itemEl = null;
@@ -317,13 +329,27 @@ export function installLiquidHoverLens(doc = document, win = window) {
   const previewNearest = (record, clientX, clientY) => {
     const nearest = nearestItem(record.container, clientX, clientY);
     if (nearest && nearest !== record.previewEl) {
-      const crossing = record.mode === 'press' && record.previewEl;
       record.previewEl = nearest;
       setPop(record, nearest);
-      if (crossing) buzz(9);
       return true;
     }
     return false;
+  };
+
+  // Haptic edge-tick: buzz every time the pressed bubble LEAVES the option it
+  // was over — into the next one, or into a gap between options.
+  const trackHovered = (record, clientX, clientY) => {
+    let hovered = null;
+    try {
+      const under = doc.elementFromPoint?.(clientX, clientY);
+      const found = under?.closest?.(ITEM_SELECTOR);
+      if (found && record.container.contains(found) && !found.disabled) hovered = found;
+    } catch (_) { /* no hit-test available */ }
+    if (record.hoveredEl === undefined) { record.hoveredEl = hovered; return; }
+    if (record.hoveredEl !== hovered) {
+      record.hoveredEl = hovered;
+      buzz(9, true);
+    }
   };
 
   const onOver = (event) => {
@@ -332,7 +358,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     const container = outermost(event.target);
     if (!container) return;
     const record = ensureRecord(container);
-    if (record.mode === 'press') return;
+    if (record.mode === 'press' || record.mode === 'snap') return;
     const cr = container.getBoundingClientRect();
     record.pointerX = event.clientX - cr.left;
     record.pointerY = event.clientY - cr.top;
@@ -348,6 +374,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
       pressRecord.pointerX = event.clientX - cr.left;
       pressRecord.pointerY = event.clientY - cr.top;
       previewNearest(pressRecord, event.clientX, event.clientY);
+      trackHovered(pressRecord, event.clientX, event.clientY);
       aimFinger(pressRecord, true);
       return;
     }
@@ -355,7 +382,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     const container = outermost(event.target);
     if (!container) return;
     const record = ensureRecord(container);
-    if (record.mode === 'press') return;
+    if (record.mode === 'press' || record.mode === 'snap') return;
     const cr = container.getBoundingClientRect();
     record.pointerX = event.clientX - cr.left;
     record.pointerY = event.clientY - cr.top;
@@ -372,7 +399,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
     const related = event.relatedTarget;
     if (related && related.nodeType === 1 && outermost(related) === container) return;
     const record = [...records].find((r) => r.container === container);
-    if (!record || record.mode === 'press') return;
+    if (!record || record.mode === 'press' || record.mode === 'snap') return;
     hideLens(record);
   };
 
@@ -392,8 +419,54 @@ export function installLiquidHoverLens(doc = document, win = window) {
     pressPointerId = event.pointerId;
     buzz(14);
     previewNearest(record, event.clientX, event.clientY);
+    trackHovered(record, event.clientX, event.clientY);
     record.lens.classList.add('is-pressed');
     aimFinger(record, true);
+  };
+
+  // Closed <details> children keep layout rects but are not painted — the
+  // bounce must aim at REAL options only.
+  const visibleItemsOf = (container) => {
+    const items = itemsOf(container);
+    const vis = items.filter((it) => { try { return !it.checkVisibility || it.checkVisibility(); } catch (_) { return true; } });
+    return vis.length ? vis : items;
+  };
+
+  // Finger past the outer edge of the first/last option → the pull was real.
+  const pulledPastEdge = (record) => {
+    const items = visibleItemsOf(record.container);
+    if (!items.length || record.pointerY == null) return false;
+    const ccr = record.container.getBoundingClientRect();
+    const first = items[0].getBoundingClientRect();
+    const last = items[items.length - 1].getBoundingClientRect();
+    if (listAxis(record.container, items[0]) === 'vertical') {
+      return record.pointerY < (first.top - ccr.top) - 4 || record.pointerY > (last.bottom - ccr.top) + 4;
+    }
+    return record.pointerX < (first.left - ccr.left) - 4 || record.pointerX > (last.right - ccr.right) + 4;
+  };
+
+  // Release after a pull: spring back onto the nearest option with a bounce.
+  const snapBack = (record) => {
+    const items = visibleItemsOf(record.container);
+    if (items.length) {
+      const ccr = record.container.getBoundingClientRect();
+      const px = ccr.left + record.pointerX;
+      const py = ccr.top + record.pointerY;
+      let nearest = items[items.length - 1];
+      let best = Infinity;
+      for (const it of items) {
+        const b = centerOf(record.container, it);
+        const d = (b.cx + ccr.left - px) ** 2 + (b.cy + ccr.top - py) ** 2;
+        if (d < best) { best = d; nearest = it; }
+      }
+      const box = centerOf(record.container, nearest);
+      record.target = { x: box.cx, y: box.cy, w: box.w, h: box.h, s: 1 };
+      try { record.radius = refWin.getComputedStyle(nearest).borderRadius || record.radius; } catch (_) { /* keep */ }
+    }
+    record.mode = 'snap';
+    record.snapUntil = (win.performance?.now?.() || Date.now()) + 750;
+    if (!record.lens.classList.contains('is-on')) aim(record);
+    else kick();
   };
 
   const onRelease = (event) => {
@@ -402,8 +475,16 @@ export function installLiquidHoverLens(doc = document, win = window) {
     const cancelled = event?.type === 'pointercancel';
     pressRecord = null;
     pressPointerId = null;
-    record.mode = 'idle';
     record.lens.classList.remove('is-pressed');
+    if (!cancelled && pulledPastEdge(record)) {
+      // Pulled beyond the list: spring back onto the nearest option with a
+      // little bounce, then fade — instead of dying in place.
+      snapBack(record);
+      buzz(16, true);
+      sweep(record);
+      return;
+    }
+    record.mode = 'idle';
     let destination = null;
     if (!cancelled && event) {
       const under = doc.elementFromPoint?.(event.clientX, event.clientY);
