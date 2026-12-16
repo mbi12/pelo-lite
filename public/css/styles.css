@@ -685,7 +685,9 @@ body.drawer-scroll-locked {
 .mobile-drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  /* Above the floating liquid dock (z 70) so taps on the dimmed area close the
+     drawer instead of silently firing a tab underneath it. */
+  z-index: 72;
   background: rgba(16, 17, 15, 0.56);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -708,7 +710,10 @@ body.drawer-scroll-locked {
   left: 0;
   bottom: 0;
   width: min(290px, 84vw);
-  z-index: 65;
+  /* Above the liquid dock (z 70) and its backdrop (z 72): the dock pill used to
+     float over the drawer's bottom section, swallowing taps meant for
+     "More app options" and the expanded option buttons. */
+  z-index: 74;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
   padding: 1.1rem 0.95rem calc(1.2rem + env(safe-area-inset-bottom));
@@ -5901,6 +5906,14 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .rail-options > summary { color: var(--sidebar-muted); min-height: 40px; padding: .4rem .45rem; }
 .rail-options-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; padding-top: .35rem; }
 .rail-options-items .rail-mini-btn { min-height: 40px; text-align: center; }
+/* Author `display: grid` above beats the UA rule that hides children of a
+   closed <details>, which used to lay the buttons out below the fold even
+   while the menu was collapsed. Hide them explicitly until opened. */
+.rail-options:not([open]) > .rail-options-items { display: none; }
+/* Opening "More app options" makes the drawer taller than the screen. Keep the
+   panel locked by default (spring drags must never turn into scroll gestures)
+   but let it scroll while the menu is expanded so every option is reachable. */
+.mobile-drawer-panel:has(.rail-options[open]) { overflow-y: auto; touch-action: pan-y; }
 
 /* Menus expand in the page instead of being clipped by small screens. */
 .secondary-actions { min-width: 0; max-width: 100%; }

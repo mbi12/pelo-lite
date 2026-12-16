@@ -6604,7 +6604,16 @@ function bindWorkspaceEvents(user) {
     panel.addEventListener('toggle', () => { if (panel.isConnected) ui.moreNavigationOpen[panel.dataset.moreNavigation] = panel.open; });
   });
   document.querySelectorAll('[data-app-options]').forEach((panel) => {
-    panel.addEventListener('toggle', () => { if (panel.isConnected) ui.appOptionsOpen[panel.dataset.appOptions] = panel.open; });
+    panel.addEventListener('toggle', () => {
+      if (!panel.isConnected) return;
+      ui.appOptionsOpen[panel.dataset.appOptions] = panel.open;
+      // The drawer sits flush at the bottom of the screen; reveal the freshly
+      // expanded options instead of leaving them below the fold.
+      if (panel.open && panel.dataset.appOptions === 'drawer') {
+        const scroller = panel.closest('.mobile-drawer-panel');
+        scroller?.scrollTo?.({ top: scroller.scrollHeight, behavior: 'smooth' });
+      }
+    });
   });
   document.querySelectorAll('[data-account-panel]').forEach((panel) => {
     panel.addEventListener('toggle', () => { ui.accountPanels[panel.dataset.accountPanel] = panel.open; });
