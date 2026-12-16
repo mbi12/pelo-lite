@@ -1,4 +1,17 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
+import { esc, generateTemporaryPassword, initials, formatClock, formatMessageTime, getGreetingName, formatRoleLabel, normalizeSubjectLabel } from './helpers.js';
+
+// Maintenance (v157): surface uncaught errors/rejections instead of failing silently.
+let lastErrorToastAt = 0;
+const surfaceError = (what) => {
+  console.error('[itutor]', what);
+  const now = Date.now();
+  if (now - lastErrorToastAt < 2500) return;
+  lastErrorToastAt = now;
+  try { showToast('Something went wrong. Please try again.'); } catch { /* toast not ready */ }
+};
+window.addEventListener('error', (e) => surfaceError(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => surfaceError(e.reason));
 import { installButtonFeedback } from './buttonFeedback.js';
 import { installLiquidGlassPointer } from './liquidGlass.js';
 import { enhanceLiquidTabbar, notifyLiquidTabbar } from './liquidDock.js';
@@ -220,29 +233,6 @@ let attendanceCountdownTimer = null;
 let attendanceRequestPending = false;
 let attendanceChallengePending = false;
 
-function esc(str = '') {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function generateTemporaryPassword() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return `It!${Array.from(bytes, (value) => alphabet[value % alphabet.length]).join('')}`;
-}
-
-function initials(name = 'IT') {
-  return String(name)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('');
-}
-
 const PROFILE_ICON_PRESETS = ['🎓', '📚', '🧮', '🔬', '🌟', '🚀', '👑', '🦁', '🦉', '🏆', '💡', '💛', '🎨', '🌍'];
 
 function isAvatarImageUrl(val = '') {
@@ -346,39 +336,6 @@ const BOTSWANA_SUBJECT_SUGGESTIONS = [
   'Geography',
   'History'
 ];
-
-function getGreetingName(user) {
-  const raw = String(user?.name || '').trim();
-  if (!raw) return 'Learner';
-  if (/^i-tutor\s+/i.test(raw)) {
-    return raw.replace(/^i-tutor\s+/i, '').trim() || 'Admin';
-  }
-  const parts = raw.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2 && /^(mr|mrs|ms|miss|dr|prof)\.?$/i.test(parts[0])) {
-    return `${parts[0]} ${parts[1]}`;
-  }
-  return parts[0];
-}
-
-function formatRoleLabel(role = '') {
-  const map = {
-    all: 'All Roles',
-    student: 'Student',
-    parent: 'Parent',
-    teacher: 'Teacher',
-    admissions: 'Admissions',
-    admin: 'Admin'
-  };
-  return map[role] || String(role).toUpperCase();
-}
-
-function normalizeSubjectLabel(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const low = s.toLowerCase();
-  if (low === 'maths' || low === 'math') return 'Mathematics';
-  return s;
-}
 
 function getAllKnownSubjects() {
   const map = new Map();
@@ -808,12 +765,6 @@ function updateTimerReadoutsOnly() {
   });
 }
 
-function formatClock(sec) {
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
 function getPendingAdmissionsCount() {
   const pendingAccounts = (vaultState.profiles || []).filter((p) => p.status === 'pending').length;
   const pendingEnquiries = (vaultState.enquiries || []).filter((e) => (e.status || 'pending') === 'pending').length;
@@ -985,17 +936,6 @@ function getUnreadMessagesTotal(user, rooms = getVisibleRooms(user), activeId = 
     if (!Number.isNaN(sentAt) && sentAt > since) total += 1;
   }
   return total;
-}
-
-function formatMessageTime(isoStr) {
-  if (!isoStr) return '';
-  try {
-    const d = new Date(isoStr);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
 }
 
 const ACTIVE_ONLINE_WINDOW_MS = 75 * 1000;

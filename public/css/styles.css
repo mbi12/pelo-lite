@@ -6204,3 +6204,18 @@ button:disabled { cursor: wait; opacity: 0.58; }
   .liquid-hover-lens { transition: none; }
   .liquid-hover-lens.is-sweep .liquid-hover-shine { animation: none; }
 }
+
+/* v157 maintenance: low-end devices (html.perf-lite, set at boot) get lighter
+   glass — one cheap blur for every overlay instead of the full-strength stack. */
+html.perf-lite .mobile-drawer-panel,
+html.perf-lite .mobile-drawer-backdrop,
+html.perf-lite .stage-topbar,
+html.perf-lite .mobile-tabbar,
+html.perf-lite .toast-banner,
+html.perf-lite .sidebar-rail,
+html.perf-lite .media-viewer-overlay,
+html.perf-lite .subject-modal-backdrop,
+html.perf-lite .subject-modal-card {
+  -webkit-backdrop-filter: blur(6px) saturate(1.5) brightness(1.15);
+  backdrop-filter: blur(6px) saturate(1.5) brightness(1.15);
+}
