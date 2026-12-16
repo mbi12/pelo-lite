@@ -1116,12 +1116,80 @@ function syncDrawerScrollLock() {
   document.body?.classList.toggle('drawer-scroll-locked', ui.mobileDrawerOpen);
 }
 
+// Dock-style spring physics for the side panel: the same integrator the
+// bottom bar uses, so opening/closing overshoots and settles like everything else.
+const drawerSpringStep = (state, target, response, dampingRatio, dt) => {
+  const omega = (2 * Math.PI) / response;
+  state.velocity += (omega * omega * (target - state.position) - 2 * dampingRatio * omega * state.velocity) * dt;
+  state.position += state.velocity * dt;
+};
+const DRAWER_SPRING = { response: 0.36, damping: 0.74 };
+let drawerAnim = null;
+
+function animateDrawer(panel, backdrop, open) {
+  if (!panel) return;
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const width = panel.offsetWidth || 1;
+  const targetX = open ? 0 : -1.04 * width;
+  const targetO = open ? 1 : 0;
+  // Pin the CURRENT position first so toggling .is-open can never pop.
+  let startX = targetX;
+  let startO = targetO;
+  try {
+    startX = new DOMMatrix(getComputedStyle(panel).transform).m41;
+    if (!Number.isFinite(startX)) startX = targetX;
+    if (backdrop) startO = Math.min(1, Math.max(0, parseFloat(getComputedStyle(backdrop).opacity) || 0));
+  } catch (_) { /* no computed transform — start from target */ }
+  panel.style.transform = `translateX(${startX}px)`;
+  if (backdrop) backdrop.style.opacity = String(startO);
+  backdrop?.classList.toggle('is-open', open);
+  panel.classList.toggle('is-open', open);
+  if (drawerAnim?.raf) { cancelAnimationFrame(drawerAnim.raf); drawerAnim.raf = 0; }
+  if (reduced) {
+    panel.style.transform = `translateX(${targetX}px)`;
+    if (backdrop) backdrop.style.opacity = String(targetO);
+    drawerAnim = null;
+    return;
+  }
+  // Reuse velocity from an in-flight animation so interruptions feel continuous.
+  const xState = { position: startX, velocity: drawerAnim?.x?.velocity || 0 };
+  const oState = { position: startO, velocity: drawerAnim?.o?.velocity || 0 };
+  drawerAnim = { x: xState, o: oState, raf: 0 };
+  const started = performance.now();
+  let last = started;
+  const step = (now) => {
+    // Sub-step at 1/240s: plain rAF deltas numerically eat the overshoot
+    // (same reason the liquid lens sub-steps).
+    let remaining = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    while (remaining > 0) {
+      const dt = Math.min(remaining, 1 / 240);
+      drawerSpringStep(xState, targetX, DRAWER_SPRING.response, DRAWER_SPRING.damping, dt);
+      drawerSpringStep(oState, targetO, DRAWER_SPRING.response, DRAWER_SPRING.damping, dt);
+      remaining -= dt;
+    }
+    panel.style.transform = `translateX(${xState.position.toFixed(2)}px)`;
+    if (backdrop) backdrop.style.opacity = Math.min(1, Math.max(0, oState.position)).toFixed(3);
+    const settled = Math.abs(targetX - xState.position) < 0.4 && Math.abs(xState.velocity) < 6 &&
+      Math.abs(targetO - oState.position) < 0.006 && Math.abs(oState.velocity) < 0.06;
+    if (settled || now - started > 700) {
+      panel.style.transform = `translateX(${targetX}px)`;
+      if (backdrop) backdrop.style.opacity = String(targetO);
+      drawerAnim.raf = 0;
+      return;
+    }
+    drawerAnim.raf = requestAnimationFrame(step);
+  };
+  drawerAnim.raf = requestAnimationFrame(step);
+}
+
 function setMobileDrawerState(open) {
   ui.mobileDrawerOpen = open;
   syncDrawerScrollLock();
-  document.getElementById('mobile-drawer-backdrop')?.classList.toggle('is-open', open);
-  document.getElementById('mobile-drawer-panel')?.classList.toggle('is-open', open);
+  const backdrop = document.getElementById('mobile-drawer-backdrop');
+  const panel = document.getElementById('mobile-drawer-panel');
   document.getElementById('btn-open-mobile-drawer')?.setAttribute('aria-expanded', String(open));
+  animateDrawer(panel, backdrop, open);
 }
 
 function scrollToFormTop() {

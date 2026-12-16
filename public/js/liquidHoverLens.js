@@ -204,6 +204,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
       springStep(springs[key], target[key], glide.response, glide.damping, dt);
     }
     springStep(springs.s, target.s, SCALE.response, SCALE.damping, dt);
+    if (record.mode === 'snap') record.snapSim = (record.snapSim || 0) + dt;
   };
 
   const moving = (record) => {
@@ -244,7 +245,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
       const settled = Math.abs(springs.x.velocity) < 0.6 && Math.abs(springs.y.velocity) < 0.6 &&
         Math.abs(record.target.x - springs.x.position) < 1.5 &&
         Math.abs(record.target.y - springs.y.position) < 1.5;
-      if (settled || now >= (record.snapUntil || 0)) hideLens(record);
+      if (settled || (record.snapSim || 0) > 0.75) hideLens(record);
     }
     for (const record of live) if (moving(record)) alive = true;
     if (alive || pressRecord) rafId = win.requestAnimationFrame?.(frame) || 0;
@@ -464,7 +465,7 @@ export function installLiquidHoverLens(doc = document, win = window) {
       try { record.radius = refWin.getComputedStyle(nearest).borderRadius || record.radius; } catch (_) { /* keep */ }
     }
     record.mode = 'snap';
-    record.snapUntil = (win.performance?.now?.() || Date.now()) + 750;
+    record.snapSim = 0; // simulated seconds — deadline immune to rAF throttling
     if (!record.lens.classList.contains('is-on')) aim(record);
     else kick();
   };
