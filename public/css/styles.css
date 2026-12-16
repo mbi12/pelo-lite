@@ -30,28 +30,35 @@
 
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  color-scheme: light;
 }
 
 [data-theme='night'] {
-  --bg-cream: #141513;
-  --bg-cream-light: #1B1D1A;
-  --bg-cream-deep: #0F100E;
-  --surface-ivory: #1E201D;
-  --surface-recessed: #272A26;
-  --surface-hover: #30332E;
+  /* Premium dark identity: deep near-black base with layered charcoal surfaces. */
+  --bg-cream: #0B0C0F;
+  --bg-cream-light: #101216;
+  --bg-cream-deep: #07080A;
+  --surface-ivory: #16181D;
+  --surface-recessed: #1B1E24;
+  --surface-hover: #23262D;
 
-  --sidebar-bg: #10110F;
-  --sidebar-card: #1A1C19;
+  --sidebar-bg: #0D0E11;
+  --sidebar-card: #16181C;
 
-  --charcoal: #F6F1E7;
-  --charcoal-soft: #D6CFC2;
-  --charcoal-muted: #B6B0A4;
+  /* Crisp white primary text over cool muted greys. */
+  --charcoal: #F4F5F7;
+  --charcoal-soft: #B7BCC4;
+  --charcoal-muted: #858B94;
   --gold-text: #EBC46B;
 
-  --border-warm: rgba(246, 241, 231, 0.09);
-  --border-strong: rgba(246, 241, 231, 0.18);
-  --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.36);
+  /* Ultra-subtle borders and deeper layered elevation. */
+  --border-warm: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  color-scheme: dark;
 }
 
 *,
@@ -5568,27 +5575,8 @@ button:disabled { cursor: wait; opacity: 0.58; }
 }
 
 /* ==========================================================================
-   THEME: follow the operating system until the user picks night/light
+   THEME: premium dark by default; an explicit Light choice keeps the cream set
    ========================================================================== */
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']):not([data-theme='night']) {
-    --bg-cream: #141513;
-    --bg-cream-light: #1B1D1A;
-    --bg-cream-deep: #0F100E;
-    --surface-ivory: #1E201D;
-    --surface-recessed: #272A26;
-    --surface-hover: #30332E;
-    --sidebar-bg: #10110F;
-    --sidebar-card: #1A1C19;
-    --charcoal: #F6F1E7;
-    --charcoal-soft: #D6CFC2;
-    --charcoal-muted: #B6B0A4;
-    --border-warm: rgba(246, 241, 231, 0.09);
-    --border-strong: rgba(246, 241, 231, 0.18);
-    --shadow-card: 0 12px 28px rgba(0, 0, 0, 0.36);
-  }
-}
 
 /* My Account: compact overview, with details available when needed. */
 .account-identity.panel-card {
