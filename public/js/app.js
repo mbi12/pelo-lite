@@ -720,21 +720,17 @@ function isOfflineActive() {
 }
 
 function applyTheme() {
-  if (sessionState.theme === 'night') {
-    document.documentElement.setAttribute('data-theme', 'night');
-  } else if (sessionState.theme === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light');
-  } else {
-    // 'system' (or unset): the CSS follows prefers-color-scheme until the user
-    // picks Night or Light explicitly.
-    document.documentElement.removeAttribute('data-theme');
-  }
+  // Dark is the product's primary identity: 'night' and 'system' (unset) both
+  // render the premium dark palette; only an explicit 'light' choice flips it.
+  const mode = sessionState.theme === 'light' ? 'light' : 'night';
+  document.documentElement.setAttribute('data-theme', mode);
+  document.documentElement.style.colorScheme = mode;
+  const metaColor = document.querySelector('meta[name="theme-color"]');
+  if (metaColor) metaColor.setAttribute('content', mode === 'night' ? '#0B0C0F' : '#EFE7DC');
 }
 
 function isNightActive() {
-  if (sessionState.theme === 'night') return true;
-  if (sessionState.theme === 'light') return false;
-  return Boolean(globalThis.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
+  return sessionState.theme !== 'light';
 }
 
 function renderToastOnly() {

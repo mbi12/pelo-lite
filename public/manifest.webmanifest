@@ -4,8 +4,8 @@
   "description": "i-tutor standalone offline-first learning application.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EFE7DC",
-  "theme_color": "#EFE7DC",
+  "background_color": "#0B0C0F",
+  "theme_color": "#0B0C0F",
   "icons": [
     {
       "src": "/assets/icon-192.png",

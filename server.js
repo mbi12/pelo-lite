@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   sbFetch,
+  getBackendMode,
   getFullSnapshot,
   applyOutboxActions,
   touchUserPresence,
@@ -207,7 +208,19 @@ export function createApp() {
     res.json({ enabled: nativePush.configured() });
   });
 
+  // Read/delivery receipts persist only in the Supabase backend. In local mode
+  // there is no receipts store: acknowledge writes and report empty status so
+  // clients neither retry-loop nor invent receipt badges.
+  async function localReceiptsOnly(req, res) {
+    if ((await getBackendMode()) === 'local') {
+      res.json(req.method === 'GET' ? { saved: [], delivered: [], read: [] } : { ok: true, local: true });
+      return true;
+    }
+    return false;
+  }
+
   app.get('/api/message-reads', requireAuth, async (req, res) => {
+    if (await localReceiptsOnly(req, res)) return;
     try {
       res.setHeader('Cache-Control', 'no-store');
       res.json(await receipts.status(req.auth, req.query.room, typeof req.query.ids === 'string' ? (req.query.ids ? req.query.ids.split(',') : []) : undefined));
@@ -215,6 +228,7 @@ export function createApp() {
   });
 
   app.post('/api/message-reads', requireAuth, async (req, res) => {
+    if (await localReceiptsOnly(req, res)) return;
     try {
       await receipts.mark(req.auth, req.body?.room, req.body?.ids);
       res.json({ ok: true });
@@ -222,6 +236,7 @@ export function createApp() {
   });
 
   app.post('/api/message-deliveries', requireAuth, async (req, res) => {
+    if (await localReceiptsOnly(req, res)) return;
     try {
       await receipts.mark(req.auth, req.body?.room, req.body?.ids, 'delivered');
       res.json({ ok: true });
