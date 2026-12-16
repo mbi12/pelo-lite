@@ -18,7 +18,11 @@ function setup({ reduced = false } = {}) {
     classList: fakeClassList(),
     style: { setProperty: (name, value) => style.set(name, value) },
     getBoundingClientRect: () => ({ left: 10, top: 20, width: 200, height: 50 }),
-    closest: selector => selector === '[aria-disabled="true"]' ? null : button
+    closest: selector => (
+      selector === '[aria-disabled="true"]'
+      || selector.includes('sidebar-rail')
+      || selector.includes('mobile-drawer-panel')
+    ) ? null : button
   };
   const target = {
     closest(selector) {
