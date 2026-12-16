@@ -1207,6 +1207,8 @@ function setMobileDrawerState(open) {
   const panel = document.getElementById('mobile-drawer-panel');
   document.getElementById('btn-open-mobile-drawer')?.setAttribute('aria-expanded', String(open));
   animateDrawer(panel, backdrop, open);
+  // A fresh open starts at the top; the panel owns its scroll position otherwise.
+  if (open && panel) panel.scrollTop = 0;
 }
 
 function scrollToFormTop() {
