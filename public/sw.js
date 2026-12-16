@@ -1,8 +1,9 @@
-const CACHE_NAME = 'itutor-standalone-v77';
+const CACHE_NAME = 'itutor-standalone-v78';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-    '/css/styles.css?v=74',
+    '/css/styles.css?v=75',
+    '/js/helpers.js',
   '/css/styles.css',
     '/js/app.js?v=70',
   '/js/app.js',

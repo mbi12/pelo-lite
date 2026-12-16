@@ -11,7 +11,13 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/assets/icon-180.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="stylesheet" href="/css/styles.css?v=74" />
+  <script>
+    // Low-end devices get lighter glass (see html.perf-lite rules) to hold frame rate.
+    if ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 2) {
+      document.documentElement.classList.add('perf-lite');
+    }
+  </script>
+  <link rel="stylesheet" href="/css/styles.css?v=75" />
 </head>
 <body>
   <div id="app" class="app-shell"></div>
