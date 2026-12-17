@@ -6571,3 +6571,194 @@ html.perf-lite .subject-modal-card {
   .call-overlay, .call-card, .call-overlay.is-ringing .call-avatar { animation: none !important; }
   .call-btn, .chat-audio-call-btn { transition: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   WHATSAPP/MESSENGER-STYLE CHATS — familiar list rows, tail bubbles with
+   inline time + ticks, day dividers, pill composer. i-tutor palette kept.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Circular avatars everywhere (the single most familiar chat cue). */
+.account-avatar-gold,
+.avatar-badge { border-radius: 50%; }
+
+/* ── Conversation list: flat rows, hairline dividers, unread pill ─────── */
+.room-list-pane {
+  padding: 0.45rem 0.35rem;
+  gap: 0.25rem;
+  overflow: hidden;
+}
+#chat-room-list-items { gap: 0; }
+#chat-room-list-items .room-btn {
+  border-radius: 10px;
+  background: transparent;
+  padding: 0.7rem 0.65rem;
+  gap: 0.7rem;
+}
+#chat-room-list-items .room-btn:not(:last-child) {
+  box-shadow: inset 0 -1px 0 var(--border-warm);
+  border-radius: 10px;
+}
+#chat-room-list-items .room-btn:hover {
+  transform: none;
+  background: rgba(30, 31, 29, 0.045);
+}
+[data-theme='night'] #chat-room-list-items .room-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+#chat-room-list-items .room-btn.is-active {
+  border-color: transparent;
+  background: var(--gold-tint);
+  box-shadow: none;
+}
+#chat-room-list-items .room-btn.is-unread .row-title { font-weight: 850; }
+.room-unread-pill {
+  margin-left: auto;
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1E1F1D;
+  font-size: 0.66rem;
+  font-weight: 850;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Thread: chat canvas behind the bubbles ───────────────────────────── */
+.chat-stage-pane {
+  padding: 0.7rem 0.75rem 0.8rem;
+  gap: 0.6rem;
+}
+.chat-messages-scroll {
+  background: #F4EEE3;
+  border-radius: 14px;
+  padding: 0.7rem 0.75rem;
+  gap: 0.32rem;
+}
+[data-theme='night'] .chat-messages-scroll {
+  background: #12141A;
+}
+
+/* ── Bubbles: tails, inline meta, grouping ────────────────────────────── */
+.msg-bubble {
+  max-width: 84%;
+  padding: 0.5rem 0.7rem 0.4rem;
+  border-radius: 16px;
+  border-bottom-left-radius: 4px;
+  background: #FFFFFF;
+  border: 1px solid rgba(30, 31, 29, 0.05);
+  box-shadow: 0 1px 1.5px rgba(30, 31, 29, 0.06);
+}
+[data-theme='night'] .msg-bubble {
+  background: #23262C;
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: none;
+}
+.msg-bubble.mine {
+  background: rgba(242, 183, 40, 0.24);
+  border: 1px solid rgba(242, 183, 40, 0.32);
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 4px;
+  box-shadow: none;
+}
+[data-theme='night'] .msg-bubble.mine {
+  background: rgba(242, 183, 40, 0.18);
+  border-color: rgba(242, 183, 40, 0.24);
+}
+.msg-bubble.is-cont { border-top-left-radius: 4px; }
+.msg-bubble.mine.is-cont {
+  border-top-left-radius: 16px;
+  border-top-right-radius: 4px;
+}
+.msg-author {
+  display: block;
+  font-size: 0.72rem;
+  margin-bottom: 0.12rem;
+}
+.msg-body { margin-top: 0; }
+.msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  margin-top: 0.12rem;
+  min-height: 15px;
+}
+.msg-meta .msg-time {
+  margin-left: 0;
+  font-size: 0.62rem;
+  font-weight: 550;
+  color: rgba(30, 31, 29, 0.45);
+}
+[data-theme='night'] .msg-meta .msg-time { color: rgba(255, 255, 255, 0.42); }
+.msg-meta .msg-read-receipt {
+  margin-top: 0;
+  line-height: 0;
+}
+.msg-meta .row-more-trigger {
+  opacity: 0.55;
+}
+.msg-meta .row-more-trigger:hover { opacity: 1; }
+.chat-day-divider {
+  align-self: center;
+  margin: 0.45rem 0 0.25rem;
+  padding: 0.24rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(30, 31, 29, 0.07);
+  color: var(--charcoal-muted);
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.07em;
+}
+[data-theme='night'] .chat-day-divider {
+  background: rgba(255, 255, 255, 0.08);
+  color: #9AA0A6;
+}
+
+/* ── Empty thread: quiet centered hint (no heavy card) ────────────────── */
+.chat-empty-state {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  padding: 1.4rem 1rem;
+  color: var(--charcoal-muted);
+}
+.chat-empty-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--gold-tint);
+  color: var(--gold);
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.25rem;
+}
+.chat-empty-badge svg { width: 26px; height: 26px; }
+.chat-empty-state strong { color: var(--charcoal); font-size: 0.98rem; }
+
+/* ── Composer: pill field, round attach + send (Messenger shape) ──────── */
+.chat-composer-bar { gap: 0.5rem; }
+.chat-text-field {
+  border-radius: 999px;
+  background: #FFFFFF;
+  border-color: var(--border-warm);
+  padding-left: 1.05rem;
+}
+[data-theme='night'] .chat-text-field { background: var(--surface-recessed); }
+.chat-attach-btn {
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+}
+.chat-send-btn {
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+}

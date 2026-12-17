@@ -935,6 +935,19 @@ function getUnreadMessagesTotal(user, rooms = getVisibleRooms(user), activeId = 
   return total;
 }
 
+function getRoomUnreadCount(roomId, user) {
+  if (!user || user.role === 'visitor' || !roomId) return 0;
+  const since = Date.parse(getRoomReads()[roomId] || '');
+  if (Number.isNaN(since)) return 0;
+  let count = 0;
+  for (const m of vaultState.messages || []) {
+    if (m.room_id !== roomId || m.sender_id === user.id) continue;
+    const sentAt = Date.parse(m.created_at || '');
+    if (!Number.isNaN(sentAt) && sentAt > since) count += 1;
+  }
+  return count;
+}
+
 const ACTIVE_ONLINE_WINDOW_MS = 75 * 1000;
 
 function getProfilePresence(profile, currentUser = getActiveUser()) {
@@ -1376,24 +1389,47 @@ function getVaultSyncSignature(v) {
   return JSON.stringify(content);
 }
 
-function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
+function chatDayLabel(iso) {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'TODAY';
+  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function renderChatMessagesInnerHTML(roomMessages, user, superEdit, activeRoom = null) {
   if (!roomMessages.length) {
     return `
-      <div class="worksheet-box" style="margin:auto 0;text-align:center;">
-        <strong style="display:block;margin-bottom:0.2rem;">Conversation Ready</strong>
+      <div class="chat-empty-state">
+        <span class="chat-empty-badge" aria-hidden="true">${ICONS.messages}</span>
+        <strong>No messages yet</strong>
         <span class="row-sub">Send a message below or attach a PDF, photo, or video.</span>
       </div>
     `;
   }
+  const isDirect = activeRoom?.room_type === 'direct';
   return roomMessages
-    .map((m) => {
+    .map((m, index) => {
+      const prev = index > 0 ? roomMessages[index - 1] : null;
       const mine = m.sender_id === user.id;
       const canModMsg = superEdit || mine;
       const msgAtts = Array.isArray(m.attachments) ? m.attachments : [];
       const timeStr = formatMessageTime(m.created_at);
+      const sameDay = Boolean(
+        prev && new Date(prev.created_at).toDateString() === new Date(m.created_at).toDateString()
+      );
+      const gapMs = prev ? Date.parse(m.created_at) - Date.parse(prev.created_at) : NaN;
+      const continued = Boolean(
+        prev && sameDay && prev.sender_id === m.sender_id && gapMs >= 0 && gapMs < 5 * 60 * 1000
+      );
+      const divider = sameDay
+        ? ''
+        : `<div class="chat-day-divider">${esc(chatDayLabel(m.created_at))}</div>`;
 
       if (ui.editingMessageId === m.id) {
-        return `
+        return `${divider}
           <form class="form-stack edit-msg-form" data-message-id="${esc(m.id)}" data-msg-id="${esc(m.id)}">
             <input class="field-input" name="body" value="${esc(m.body)}" />
             <div class="action-cluster">
@@ -1403,11 +1439,14 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
           </form>
         `;
       }
-      return `
-        <div class="msg-bubble ${mine ? 'mine' : ''}" data-message-id="${esc(m.id)}" ${mine ? '' : `data-incoming-message="${esc(m.id)}"`}>
-          <div class="msg-head-row" style="gap:0.45rem;">
-            <span class="msg-author">${esc(mine ? 'You' : m.sender_name)}</span>
+      return `${divider}
+        <div class="msg-bubble ${mine ? 'mine' : ''} ${continued ? 'is-cont' : ''}" data-message-id="${esc(m.id)}" ${mine ? '' : `data-incoming-message="${esc(m.id)}"`}>
+          ${!mine && !isDirect && !continued ? `<div class="msg-author">${esc(m.sender_name)}</div>` : ''}
+          ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
+          ${renderAttachmentGalleryHTML(msgAtts, { compact: true })}
+          <div class="msg-meta">
             ${timeStr ? `<span class="msg-time">${esc(timeStr)}</span>` : ''}
+            ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" data-state="pending" role="img" aria-label="Waiting to send or confirm" title="Waiting to send or confirm"><svg class="receipt-clock" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5v4l2.6 1.5"/></svg><svg class="receipt-check" viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 8l4 4L13 3.5"/><path class="receipt-second" d="M7 10l2 2L17 3.5"/></svg></span>` : ''}
             ${
               canModMsg
                 ? renderMoreMenu(`
@@ -1417,9 +1456,6 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit) {
                 : ''
             }
           </div>
-          ${m.body ? `<div class="msg-body">${esc(m.body)}</div>` : ''}
-          ${renderAttachmentGalleryHTML(msgAtts, { compact: true })}
-          ${mine ? `<span class="msg-read-receipt" data-receipt-for="${esc(m.id)}" data-state="pending" role="img" aria-label="Waiting to send or confirm" title="Waiting to send or confirm"><svg class="receipt-clock" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5"/><path d="M9 5.5v4l2.6 1.5"/></svg><svg class="receipt-check" viewBox="0 0 20 16" aria-hidden="true"><path d="M1.5 8l4 4L13 3.5"/><path class="receipt-second" d="M7 10l2 2L17 3.5"/></svg></span>` : ''}
         </div>
       `;
     })
@@ -1452,11 +1488,12 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
         : meta.presence?.label && meta.presence.label !== 'Offline'
         ? `${meta.presence.label} · ${meta.subtitle}`
         : meta.subtitle;
+      const unread = getRoomUnreadCount(r.id, user);
 
       return `
         <button type="button" class="room-btn ${
           activeRoom && activeRoom.id === r.id ? 'is-active' : ''
-        }" data-room-id="${esc(r.id)}">
+        }${unread ? ' is-unread' : ''}" data-room-id="${esc(r.id)}">
           ${renderRoomAvatarWithPresenceHTML(r, meta, 36)}
           <div style="min-width:0;flex:1;">
             <div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.35rem;">
@@ -1473,6 +1510,7 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
                     )}</span></span>${lastMsg ? `<span>· ${esc(previewLine)}</span>` : ''}`
                   : `<span style="overflow:hidden;text-overflow:ellipsis;">${esc(previewLine)}</span>`
               }
+              ${unread ? `<span class="room-unread-pill" aria-label="${unread} unread messages">${unread > 99 ? '99+' : unread}</span>` : ''}
             </div>
           </div>
         </button>
@@ -4826,7 +4864,7 @@ function buildMessagesStage(user) {
     <div class="${splitClasses}">
       <aside class="room-list-pane">
         <span class="row-sub" style="font-weight:800;padding:0.2rem 0.35rem;">CONVERSATIONS (${rooms.length})</span>
-        <div id="chat-room-list-items" style="display:flex;flex-direction:column;gap:0.38rem;">${renderRoomListButtonsHTML(
+        <div id="chat-room-list-items" style="display:flex;flex-direction:column;">${renderRoomListButtonsHTML(
           rooms,
           activeRoom,
           user
@@ -4872,7 +4910,7 @@ function buildMessagesStage(user) {
           </div>
 
           <div class="chat-messages-scroll" id="chat-messages-scroll" data-chat-account="${esc(user.id)}">
-            ${renderChatMessagesInnerHTML(roomMessages, user, superEdit)}
+            ${renderChatMessagesInnerHTML(roomMessages, user, superEdit, activeRoom)}
           </div>
 
           ${
