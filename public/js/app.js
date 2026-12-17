@@ -143,6 +143,8 @@ const ui = {
   // Messenger editors & media staging
   selectedRoomId: null,
   mobileChatThreadOpen: false,
+  roomFilter: 'all', // 'all' | 'unread' | 'groups'
+  roomSearch: '',
   newChatKind: 'direct', // 'direct' | 'group'
   showGroupCreator: false,
   editingRoomId: null,
@@ -935,17 +937,25 @@ function getUnreadMessagesTotal(user, rooms = getVisibleRooms(user), activeId = 
   return total;
 }
 
-function getRoomUnreadCount(roomId, user) {
-  if (!user || user.role === 'visitor' || !roomId) return 0;
-  const since = Date.parse(getRoomReads()[roomId] || '');
-  if (Number.isNaN(since)) return 0;
-  let count = 0;
-  for (const m of vaultState.messages || []) {
-    if (m.room_id !== roomId || m.sender_id === user.id) continue;
-    const sentAt = Date.parse(m.created_at || '');
-    if (!Number.isNaN(sentAt) && sentAt > since) count += 1;
+function getUnreadRoomCounts(user, rooms) {
+  const counts = new Map();
+  if (!user || user.role === 'visitor') return counts;
+  const reads = getRoomReads();
+  const sinceByRoom = new Map();
+  for (const room of rooms) {
+    const since = Date.parse(reads[room.id] || '');
+    if (!Number.isNaN(since)) sinceByRoom.set(room.id, since);
   }
-  return count;
+  if (!sinceByRoom.size) return counts;
+  for (const m of vaultState.messages || []) {
+    const since = sinceByRoom.get(m.room_id);
+    if (since === undefined || m.sender_id === user.id) continue;
+    const sentAt = Date.parse(m.created_at || '');
+    if (!Number.isNaN(sentAt) && sentAt > since) {
+      counts.set(m.room_id, (counts.get(m.room_id) || 0) + 1);
+    }
+  }
+  return counts;
 }
 
 const ACTIVE_ONLINE_WINDOW_MS = 75 * 1000;
@@ -1133,6 +1143,65 @@ const audioCallController = createAudioCallController({
 
 window.addEventListener('itutor:call-signals', (event) => {
   audioCallController.ingest(event.detail);
+});
+
+function applyRoomListFilter() {
+  const container = document.getElementById('chat-room-list-items');
+  if (!container) return;
+  const query = (ui.roomSearch || '').trim().toLowerCase();
+  const mode = ui.roomFilter || 'all';
+  for (const row of container.querySelectorAll('.room-btn')) {
+    const name = row.querySelector('.row-title')?.textContent?.toLowerCase() || '';
+    const type = row.dataset.roomType || '';
+    const matchesQuery = !query || name.includes(query);
+    const matchesMode =
+      mode === 'all' ||
+      (mode === 'unread' && row.classList.contains('is-unread')) ||
+      (mode === 'groups' && type === 'group');
+    row.hidden = !(matchesQuery && matchesMode);
+  }
+  for (const chip of document.querySelectorAll('.room-chip')) {
+    chip.classList.toggle('is-active', (chip.dataset.roomFilter || 'all') === mode);
+  }
+}
+
+// WhatsApp-style list filtering (search box + All/Unread/Groups chips).
+document.addEventListener('click', (event) => {
+  const chip = event.target?.closest?.('.room-chip');
+  if (chip?.dataset.roomFilter) {
+    ui.roomFilter = chip.dataset.roomFilter;
+    applyRoomListFilter();
+  }
+});
+document.addEventListener('input', (event) => {
+  if (event.target?.id === 'room-search-input') {
+    ui.roomSearch = event.target.value;
+    applyRoomListFilter();
+  }
+});
+
+// Emoji picker (inserts into the composer without clobbering the draft).
+document.addEventListener('click', (event) => {
+  const popover = document.getElementById('chat-emoji-popover');
+  const toggle = event.target?.closest?.('[data-chat-emoji-toggle]');
+  if (toggle) {
+    if (popover) popover.hidden = !popover.hidden;
+    return;
+  }
+  const pick = event.target?.closest?.('[data-chat-emoji]');
+  if (pick) {
+    const input = document.getElementById('chat-text-input');
+    if (input) {
+      input.value = `${input.value}${pick.dataset.chatEmoji || ''}`;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.focus();
+    }
+    if (popover) popover.hidden = true;
+    return;
+  }
+  if (popover && !popover.hidden && !event.target?.closest?.('#chat-emoji-popover')) {
+    popover.hidden = true;
+  }
 });
 
 // Debug/testing hook (read-only state access).
@@ -1476,6 +1545,7 @@ function renderRoomAvatarWithPresenceHTML(r, meta, size = 36) {
 
 function renderRoomListButtonsHTML(rooms, activeRoom, user) {
   const latestByRoom = latestMessagesByRoom(vaultState.messages || []);
+  const unreadCounts = getUnreadRoomCounts(user, rooms);
   return rooms
     .map((r) => {
       const meta = getRoomDisplayMeta(r, user);
@@ -1488,12 +1558,12 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
         : meta.presence?.label && meta.presence.label !== 'Offline'
         ? `${meta.presence.label} · ${meta.subtitle}`
         : meta.subtitle;
-      const unread = getRoomUnreadCount(r.id, user);
+      const unread = unreadCounts.get(r.id) || 0;
 
       return `
         <button type="button" class="room-btn ${
           activeRoom && activeRoom.id === r.id ? 'is-active' : ''
-        }${unread ? ' is-unread' : ''}" data-room-id="${esc(r.id)}">
+        }${unread ? ' is-unread' : ''}" data-room-id="${esc(r.id)}" data-room-type="${esc(r.room_type || '')}">
           ${renderRoomAvatarWithPresenceHTML(r, meta, 36)}
           <div style="min-width:0;flex:1;">
             <div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.35rem;">
@@ -1569,6 +1639,7 @@ function updateActiveViewWithoutDroppingInput() {
       }
       const roomListContainer = document.getElementById('chat-room-list-items');
       if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
+        applyRoomListFilter();
         roomListContainer.querySelectorAll('[data-room-id]').forEach((btn) => {
           btn.addEventListener('click', () => {
             ui.selectedRoomId = btn.getAttribute('data-room-id');
@@ -4864,6 +4935,22 @@ function buildMessagesStage(user) {
     <div class="${splitClasses}">
       <aside class="room-list-pane">
         <span class="row-sub" style="font-weight:800;padding:0.2rem 0.35rem;">CONVERSATIONS (${rooms.length})</span>
+        <div class="room-search-shell">
+          ${ICONS.search}
+          <input id="room-search-input" type="search" placeholder="Search chats" autocomplete="off" value="${esc(
+            ui.roomSearch || ''
+          )}" aria-label="Search chats" />
+        </div>
+        <div class="room-filter-chips" role="tablist" aria-label="Filter chats">
+          <button type="button" class="room-chip${(ui.roomFilter || 'all') === 'all' ? ' is-active' : ''}" data-room-filter="all">All</button>
+          <button type="button" class="room-chip${ui.roomFilter === 'unread' ? ' is-active' : ''}" data-room-filter="unread">Unread${
+            (() => {
+              const n = [...getUnreadRoomCounts(user, rooms).values()].filter((v) => v > 0).length;
+              return n ? ` ${n}` : '';
+            })()
+          }</button>
+          <button type="button" class="room-chip${ui.roomFilter === 'groups' ? ' is-active' : ''}" data-room-filter="groups">Groups</button>
+        </div>
         <div id="chat-room-list-items" style="display:flex;flex-direction:column;">${renderRoomListButtonsHTML(
           rooms,
           activeRoom,
@@ -4924,28 +5011,38 @@ function buildMessagesStage(user) {
           }
 
           <form class="chat-composer-bar" id="send-msg-form" data-room-id="${esc(activeRoom.id)}">
-            <label class="chat-attach-btn" title="Attach Photo, PDF, or Video">
-              ${ICONS.paperclip}
+            <div class="chat-emoji-wrap">
+              <button type="button" class="chat-emoji-btn" data-chat-emoji-toggle aria-label="Emoji" title="Emoji">😀</button>
+              <div class="chat-emoji-popover" id="chat-emoji-popover" hidden>
+                ${['😀','😂','❤️','👍','🙏','😭','😅','🔥','✨','🎉','😍','🤝','👏','💪','⭐','😊','😢','😡','💯','✅','📌','📚','✏️','🎓','⏰','☕','🌈','😎','🤔','😴','🙌','💬']
+                  .map((emoji) => `<button type="button" class="chat-emoji-item" data-chat-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`)
+                  .join('')}
+              </div>
+            </div>
+            <div class="chat-field-shell">
               <input
-                type="file"
-                id="chat-media-input"
-                accept="image/*,application/pdf,.pdf,video/*"
-                multiple
-                hidden
+                class="field-input chat-text-field"
+                id="chat-text-input"
+                name="body"
+                autocomplete="off"
+                value="${esc(ui.chatDraftText)}"
+                placeholder="${
+                  ui.uploadingTarget === 'chat'
+                    ? 'Uploading attachment...'
+                    : 'Message'
+                }"
               />
-            </label>
-            <input
-              class="field-input chat-text-field"
-              id="chat-text-input"
-              name="body"
-              autocomplete="off"
-              value="${esc(ui.chatDraftText)}"
-              placeholder="${
-                ui.uploadingTarget === 'chat'
-                  ? 'Uploading attachment...'
-                  : 'Write a message or attach PDF, photo or video...'
-              }"
-            />
+              <label class="chat-attach-inside" title="Attach Photo, PDF, or Video" aria-label="Attach Photo, PDF, or Video">
+                ${ICONS.paperclip}
+                <input
+                  type="file"
+                  id="chat-media-input"
+                  accept="image/*,application/pdf,.pdf,video/*"
+                  multiple
+                  hidden
+                />
+              </label>
+            </div>
             <button class="dark-cta-btn chat-send-btn" type="submit" aria-label="Send message">${ICONS.send}</button>
           </form>
         `
@@ -5889,32 +5986,41 @@ function renderAudioCallOverlayHTML() {
     failed: 'Connection failed',
   };
   const status = statusByPhase[call.phase] || 'Call';
-  const timer = call.phase === 'active' && call.connectedAt
-    ? `<div class="call-timer" data-call-timer>${callClockText(Date.now() - call.connectedAt)}</div>`
-    : '';
-  let actions = '';
+  const timer =
+    call.phase === 'active' && call.connectedAt
+      ? `<span class="call-timer" data-call-timer>${callClockText(Date.now() - call.connectedAt)}</span>`
+      : '';
+  const roundBtn = (action, faceClass, icon, label, extra = '') => `
+    <button type="button" class="call-round-btn ${faceClass}${extra}" data-call-action="${action}" aria-label="${esc(label)}">
+      <span class="call-round-face">${icon}</span>
+      <span class="call-round-label">${esc(label)}</span>
+    </button>`;
+  let controls = '';
   if (call.phase === 'incoming') {
-    actions = `
-      <button type="button" class="call-btn call-btn-decline" data-call-action="decline" aria-label="Decline call">${ICONS.phone}<span>Decline</span></button>
-      <button type="button" class="call-btn call-btn-answer" data-call-action="answer" aria-label="Answer call">${ICONS.phone}<span>Answer</span></button>`;
+    controls =
+      roundBtn('decline', 'is-decline', ICONS.phone, 'Decline') +
+      roundBtn('answer', 'is-answer', ICONS.phone, 'Answer');
   } else if (call.phase === 'calling') {
-    actions = `<button type="button" class="call-btn call-btn-decline" data-call-action="cancel" aria-label="Cancel call">${ICONS.phone}<span>Cancel</span></button>`;
+    controls = roundBtn('cancel', 'is-decline', ICONS.phone, 'Cancel');
   } else if (call.phase === 'connecting' || call.phase === 'active') {
-    actions = `
-      <button type="button${call.muted ? ' is-active' : ''}" class="call-btn call-btn-ghost" data-call-action="mute" aria-label="${call.muted ? 'Unmute microphone' : 'Mute microphone'}">${call.muted ? 'Unmute' : 'Mute'}</button>
-      <button type="button" class="call-btn call-btn-decline" data-call-action="hangup" aria-label="Hang up">${ICONS.phone}<span>Hang up</span></button>`;
+    controls =
+      roundBtn('mute', 'is-ghost', ICONS.mic, call.muted ? 'Unmute' : 'Mute', call.muted ? ' is-active' : '') +
+      roundBtn('hangup', 'is-decline', ICONS.phone, 'Hang up');
   } else if (call.phase === 'failed') {
-    actions = `<button type="button" class="call-btn call-btn-ghost" data-call-action="dismiss">Dismiss</button>`;
+    controls = roundBtn('dismiss', 'is-ghost', ICONS.close, 'Dismiss');
   }
   const ringing = call.phase === 'incoming' ? ' is-ringing' : '';
   return `
     <div class="call-overlay${ringing}" role="dialog" aria-modal="true" aria-label="Audio call">
-      <div class="call-card">
-        <span class="call-avatar" aria-hidden="true">${esc(initials(call.peerName || 'i-t'))}</span>
-        <div class="call-peer-name">${esc(call.peerName || 'i-tutor')}</div>
-        <div class="call-status" data-call-status>${esc(status)}</div>
-        ${timer}
-        <div class="call-actions">${actions}</div>
+      <div class="call-stage">
+        <div class="call-top">
+          <div class="call-peer-name">${esc(call.peerName || 'i-tutor')}</div>
+          <div class="call-statusline" data-call-status>${esc(status)}${timer ? ' · ' : ''}${timer}</div>
+        </div>
+        <div class="call-center">
+          <span class="call-avatar" aria-hidden="true">${esc(initials(call.peerName || 'i-t'))}</span>
+        </div>
+        <div class="call-controls">${controls}</div>
       </div>
     </div>`;
 }
@@ -6389,6 +6495,7 @@ function renderApp(opts = {}) {
   `;
 
   bindWorkspaceEvents(user);
+  applyRoomListFilter();
   const freshTabbar = rootEl.querySelector('.mobile-tabbar');
   if (prevTabbar && freshTabbar && tabbarStructureKey(prevTabbar) === tabbarStructureKey(freshTabbar)) {
     // Keep the live dock across re-renders: preserving the lens element avoids the
@@ -10041,6 +10148,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const roomListContainer = document.getElementById('chat-room-list-items');
     if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
+      applyRoomListFilter();
       roomListContainer.querySelectorAll('[data-room-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
           ui.selectedRoomId = btn.getAttribute('data-room-id');

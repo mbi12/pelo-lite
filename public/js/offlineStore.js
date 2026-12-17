@@ -894,7 +894,16 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
     }
 
     const seed = createDefaultSnapshot();
+    // Read-baselines are device-local (roomReads never syncs to the server).
+    // Rebuilds must carry them forward or every sync pass would re-baseline
+    // every room to "now" and unread badges would vanish.
+    const priorVault = loadVault();
+    const priorReads =
+      priorVault.roomReads && typeof priorVault.roomReads === 'object' ? priorVault.roomReads : {};
+    const remoteReads =
+      remoteSnap.roomReads && typeof remoteSnap.roomReads === 'object' ? remoteSnap.roomReads : {};
     const updatedVault = {
+      roomReads: { ...priorReads, ...remoteReads },
       profiles: Array.isArray(remoteSnap.profiles) ? remoteSnap.profiles : [],
       timetables: remoteSnap.timetables || [],
       assignments: remoteSnap.assignments || [],
