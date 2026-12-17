@@ -1,0 +1,51 @@
+name: Load Test (production)
+
+# Manual, safety-railed load test against the live app. Each matrix job runs
+# on its own runner (= its own client IP = its own server-side rate-limit
+# bucket), so aggregate demand models a real crowd without any single key
+# abusing the sync endpoint. The script needs no dependencies.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Target base URL'
+        required: true
+        default: 'https://i-tutor-alpha.vercel.app'
+      seconds:
+        description: 'Duration per job (5-120)'
+        required: true
+        default: '45'
+      users-per-job:
+        description: 'Paced pollers per job (1-20)'
+        required: true
+        default: '4'
+      job-count:
+        description: 'How many of the 40 shards to run (each = 1 simulated client IP)'
+        required: true
+        default: '40'
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: 'IP shard ${{ matrix.shard }}'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Header
+        run: echo "| shard | ok/s | p50 ms | p95 ms | 200 | 304 | 429 | fail |" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run load shard
+        run: >
+          node scripts/load-test-prod.mjs
+          --base "${{ inputs.base }}"
+          --seconds "${{ inputs.seconds }}"
+          --users "${{ inputs.users-per-job }}"
+          --shard "${{ matrix.shard }}"
+          --total "${{ inputs.job-count }}"
