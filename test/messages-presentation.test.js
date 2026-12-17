@@ -31,7 +31,8 @@ test('dark and gold styling stays scoped to Messages and uses an immersive mobil
   assert.match(css, /\.main-stage\.is-messages-view\s*\{[\s\S]*--chat-bg:\s*#090A0D/);
   assert.match(css, /\.main-stage\.is-chat-layout #chat-room-list-items \.room-btn\.is-active\s*\{[\s\S]*box-shadow:[^}]*rgba\(255, 197, 26, 0\.12\)/);
   assert.match(css, /\.main-stage\.is-thread-open \.stage-topbar,[\s\S]*\.main-stage\.is-thread-open \.mobile-search-drawer \{ display: none !important; \}/);
-  assert.match(css, /\.app-shell:has\(\.main-stage\.is-thread-open\) > \.mobile-tabbar \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /\.app-shell:has\(\.main-stage\.is-thread-open\)[^{]*\{[^}]*mobile-tabbar[^}]*display:\s*none/);
+  assert.match(css, /\.main-stage\.is-thread-open \.stage-body\s*\{[^}]*padding: 0 0 calc\(4\.8rem \+ env\(safe-area-inset-bottom\)\)/s);
   assert.match(css, /#send-msg-form \.chat-field-shell \.chat-attach-inside \{ position: absolute; \}/);
   assert.match(css, /\.workspace-shell:has\(\.main-stage\.is-messages-view\) > \.context-rail \{ display: none; \}/);
 });

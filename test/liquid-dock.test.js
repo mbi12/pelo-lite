@@ -29,6 +29,8 @@ test('Liquid dock stays offline-ready, accessible and reduced-motion aware', () 
   assert.match(dock, /prefers-reduced-motion/);
   assert.match(dock, /aria-hidden', 'true'/);
   assert.match(dock, /suppressNativeButton/);
+  assert.doesNotMatch(dock, /is-dock-hidden/);
+  assert.doesNotMatch(css, /is-dock-hidden/);
   assert.match(css, /liquid-tab-lens/);
   assert.match(css, /@media \(max-width: 920px\) and \(prefers-reduced-motion: reduce\)/);
   assert.match(sw, /'\/js\/liquidDock\.js'/);

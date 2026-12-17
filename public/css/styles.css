@@ -6088,12 +6088,6 @@ button:disabled { cursor: wait; opacity: 0.58; }
     will-change: transform;
     transition: transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.42s ease;
   }
-  .mobile-tabbar.liquid-tabbar.is-dock-hidden {
-    transform: translateX(-50%) translateY(calc(100% + 34px));
-    opacity: 0;
-    pointer-events: none;
-  }
-
   .mobile-tabbar.liquid-tabbar::after {
     content: '';
     position: absolute;
@@ -7717,7 +7711,7 @@ html.perf-lite .subject-modal-card {
   .main-stage.is-thread-open .mobile-search-drawer { display: none !important; }
   .main-stage.is-thread-open .stage-body {
     min-height: 0;
-    padding: 0;
+    padding: 0 0 calc(4.8rem + env(safe-area-inset-bottom));
     gap: 0;
     overflow: hidden;
   }
@@ -7780,7 +7774,6 @@ html.perf-lite .subject-modal-card {
   .main-stage.is-thread-open .chat-emoji-wrap { flex-basis: 36px; }
   .main-stage.is-thread-open .chat-emoji-btn { width: 36px; }
   .main-stage.is-thread-open .chat-send-btn { flex-basis: 46px; width: 46px; height: 46px; }
-  .app-shell:has(.main-stage.is-thread-open) > .mobile-tabbar { display: none !important; }
 }
 @media (max-width: 420px) {
   .main-stage.is-chat-layout .room-filter-chips { gap: 0.3rem; }

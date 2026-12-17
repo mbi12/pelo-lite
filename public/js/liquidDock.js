@@ -289,24 +289,6 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
   listeners.push([win, 'resize', resize, { passive: true }]);
   if (win.visualViewport) listeners.push([win.visualViewport, 'resize', resize, { passive: true }]);
 
-  // Hide the dock while scrolling down (more content room), glide it back on scroll-up.
-  let lastScrollY = doc.scrollingElement?.scrollTop ?? win.scrollY ?? 0;
-  let scrollFrame = 0;
-  const onScroll = () => {
-    const y = doc.scrollingElement?.scrollTop ?? win.scrollY ?? 0;
-    const delta = y - lastScrollY;
-    lastScrollY = y;
-    if (scrollFrame) return;
-    scrollFrame = win.requestAnimationFrame?.(() => {
-      scrollFrame = 0;
-      if (destroyed) return;
-      if (delta > 6 && y > 110) bar.classList.add('is-dock-hidden');
-      else if (delta < -6 || y < 60) bar.classList.remove('is-dock-hidden');
-    });
-  };
-  win.addEventListener?.('scroll', onScroll, { passive: true });
-  listeners.push([win, 'scroll', onScroll, { passive: true }]);
-
   const cleanup = () => {
     destroyed = true;
     if (activeDockSync === syncSelectedTab) activeDockSync = null;
