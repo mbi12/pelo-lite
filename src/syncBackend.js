@@ -77,7 +77,7 @@ function normalizeQuiz(q) {
   };
 }
 
-function readLocalDb() {
+export function readLocalDb() {
   try {
     if (fs.existsSync(localDbPath())) {
       const parsed = JSON.parse(fs.readFileSync(localDbPath(), 'utf8'));
@@ -99,7 +99,7 @@ function readLocalDb() {
   return initial;
 }
 
-function writeLocalDb(snapshot) {
+export function writeLocalDb(snapshot) {
   try {
     fs.mkdirSync(path.dirname(localDbPath()), { recursive: true });
     fs.writeFileSync(localDbPath(), JSON.stringify(snapshot, null, 2), 'utf8');
@@ -294,7 +294,8 @@ export async function getFullSnapshot() {
         messages,
         broadcasts,
         tuitionRows,
-        enquiries
+        enquiries,
+        callSignals
       ] = await Promise.all([
         sbFetch('itutor_v2_profiles?select=*&order=created_at.asc'),
         sbFetch('itutor_v2_timetables?select=*&order=created_at.asc'),
@@ -308,7 +309,8 @@ export async function getFullSnapshot() {
         sbFetch('itutor_v2_messages?select=*&order=created_at.asc'),
         sbFetch('itutor_v2_broadcasts?select=*&order=created_at.desc'),
         sbFetch('itutor_v2_tuition_info?select=*&id=eq.default&limit=1'),
-        sbFetch('itutor_v2_enquiries?select=*&order=created_at.desc')
+        sbFetch('itutor_v2_enquiries?select=*&order=created_at.desc'),
+        sbFetch('itutor_call_signals?created_at=gt.' + encodeURIComponent(new Date(Date.now() - 60_000).toISOString()) + '&order=created_at.asc&limit=100')
       ]);
 
       const tuitionRow = tuitionRows?.[0];
@@ -341,7 +343,8 @@ export async function getFullSnapshot() {
               contacts: tuitionRow.contacts || fallback.tuitionInfo.contacts
             }
           : fallback.tuitionInfo,
-        enquiries: enquiries || []
+        enquiries: enquiries || [],
+        callSignals: callSignals || []
       };
     } catch (err) {
       throw err; // Preserve the client's outbox when cloud reads fail.

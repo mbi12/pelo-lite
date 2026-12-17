@@ -6434,3 +6434,140 @@ html.perf-lite .subject-modal-card {
   .rail-mini-btn { padding: 0.3rem 0.4rem; }
   .rail-options > summary { min-height: 36px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   AUDIO CALL OVERLAY (1:1 WebRTC) — black/charcoal/gold identity
+   ═══════════════════════════════════════════════════════════════════════ */
+.call-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(8, 8, 10, 0.74);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: call-fade-in 0.22s ease both;
+}
+.call-card {
+  width: min(340px, calc(100vw - 40px));
+  padding: 2rem 1.5rem 1.6rem;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #17181c, #0f1013);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  text-align: center;
+  color: #f4efe6;
+  animation: call-card-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.18) both;
+}
+.call-avatar {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #16130a;
+  background: radial-gradient(circle at 30% 25%, #f6dd8c, #d4af37 62%, #a8862a);
+  box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.14), 0 12px 30px rgba(0, 0, 0, 0.4);
+  letter-spacing: 0.02em;
+}
+.call-overlay.is-ringing .call-avatar { animation: call-pulse 1.4s ease-in-out infinite; }
+.call-peer-name {
+  font-size: 1.16rem;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.call-status { margin-top: 0.35rem; font-size: 0.92rem; color: #b7b2a8; }
+.call-timer {
+  margin-top: 0.55rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  color: #e2c15e;
+}
+.call-actions {
+  display: flex;
+  gap: 0.8rem;
+  justify-content: center;
+  align-items: center;
+  margin-top: 1.45rem;
+  flex-wrap: wrap;
+}
+.call-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1.2rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.92rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
+}
+.call-btn:hover { filter: brightness(1.07); }
+.call-btn:active { transform: scale(0.95); }
+.call-btn svg { width: 17px; height: 17px; }
+.call-btn-answer {
+  background: linear-gradient(180deg, #eccb63, #d4af37);
+  color: #17130a;
+  box-shadow: 0 10px 24px rgba(212, 175, 55, 0.35);
+}
+.call-btn-decline {
+  background: linear-gradient(180deg, #e05a52, #c23b34);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(194, 59, 52, 0.3);
+}
+.call-btn-decline svg { transform: rotate(135deg); }
+.call-btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #efeae1;
+}
+.call-btn-ghost.is-active {
+  background: rgba(212, 175, 55, 0.18);
+  border-color: rgba(212, 175, 55, 0.55);
+  color: #f0d98c;
+}
+.chat-audio-call-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 1px solid var(--border-warm, rgba(212, 175, 55, 0.35));
+  background: rgba(255, 255, 255, 0.05);
+  color: #d4af37;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.chat-audio-call-btn:hover {
+  background: rgba(212, 175, 55, 0.16);
+  transform: translateY(-1px);
+}
+.chat-audio-call-btn svg { width: 17px; height: 17px; }
+@keyframes call-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes call-card-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes call-pulse {
+  0%, 100% { box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.14), 0 12px 30px rgba(0, 0, 0, 0.4); }
+  50% { box-shadow: 0 0 0 15px rgba(212, 175, 55, 0.05), 0 12px 30px rgba(0, 0, 0, 0.4); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-overlay, .call-card, .call-overlay.is-ringing .call-avatar { animation: none !important; }
+  .call-btn, .chat-audio-call-btn { transition: none; }
+}

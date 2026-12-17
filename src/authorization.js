@@ -268,7 +268,8 @@ export function filterSnapshotForActor(snapshot, actor) {
     syncedAt: snapshot.syncedAt,
     tuitionInfo: snapshot.tuitionInfo,
     profiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
-    flashcards: [], rooms: [], messages: [], broadcasts: [], enquiries: []
+    flashcards: [], rooms: [], messages: [], broadcasts: [], enquiries: [],
+    callSignals: []
   };
   if (!actor) return base;
 
@@ -309,6 +310,8 @@ export function filterSnapshotForActor(snapshot, actor) {
     profiles: profiles.map((profile) =>
       sanitizeProfile(profile, { includePrivate: manager || profile.id === actor.id })
     ),
+    callSignals: (Array.isArray(snapshot.callSignals) ? snapshot.callSignals : [])
+      .filter((s) => s && s.to_user === actor.id && Date.parse(s.created_at || '') >= Date.now() - 60_000),
     timetables: (snapshot.timetables || []).filter((item) => manager || item.owner_id === actor.id || matchesVisibleSubject(actor, item)),
     assignments,
     submissions,
