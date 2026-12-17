@@ -6762,3 +6762,287 @@ html.perf-lite .subject-modal-card {
   height: 46px;
   padding: 0;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   WHATSAPP MATCH ROUND 2 — search + filter chips, chat wallpaper,
+   in-field attach + emoji picker, full-screen call stage with round controls
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── List: WhatsApp search pill + All/Unread/Groups chips ─────────────── */
+.room-search-shell {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.15rem 0.35rem 0.1rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(30, 31, 29, 0.055);
+  color: var(--charcoal-muted);
+  flex-shrink: 0;
+}
+[data-theme='night'] .room-search-shell {
+  background: rgba(255, 255, 255, 0.07);
+}
+.room-search-shell svg { width: 17px; height: 17px; flex-shrink: 0; }
+.room-search-shell input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--charcoal);
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+.room-search-shell input::placeholder { color: var(--charcoal-muted); opacity: 0.85; }
+.room-search-shell input::-webkit-search-cancel-button { cursor: pointer; }
+
+.room-filter-chips {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.15rem 0.35rem 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.room-filter-chips::-webkit-scrollbar { display: none; }
+.room-chip {
+  appearance: none;
+  border: 1px solid var(--border-warm);
+  background: transparent;
+  color: var(--charcoal-muted);
+  border-radius: 999px;
+  padding: 0.32rem 0.8rem;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.room-chip:hover { border-color: var(--gold); color: var(--charcoal); }
+.room-chip.is-active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #1E1F1D;
+}
+.room-btn[hidden] { display: none !important; }
+.room-btn.is-unread .msg-time { color: var(--gold); font-weight: 800; }
+
+/* ── Chat wallpaper (faint i-tutor doodle pattern) ────────────────────── */
+.chat-messages-scroll {
+  background-color: #EFE9DC;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23B8912A' stroke-opacity='0.14' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='24' cy='28' r='7'/%3E%3Cpath d='M84 16l4.5 9 9 4.5-9 4.5-4.5 9-4.5-9-9-4.5 9-4.5z'/%3E%3Crect x='104' y='58' width='17' height='12' rx='4'/%3E%3Cpath d='M26 78h16v11H34l-5 5v-5h-3z'/%3E%3Ccircle cx='112' cy='112' r='5'/%3E%3Cpath d='M62 100l3.5 7 7 3.5-7 3.5-3.5 7-3.5-7-7-3.5 7-3.5z'/%3E%3Cpath d='M18 118l10-10M12 50h10M100 30h9'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+[data-theme='night'] .chat-messages-scroll {
+  background-color: #101216;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.10' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='24' cy='28' r='7'/%3E%3Cpath d='M84 16l4.5 9 9 4.5-9 4.5-4.5 9-4.5-9-9-4.5 9-4.5z'/%3E%3Crect x='104' y='58' width='17' height='12' rx='4'/%3E%3Cpath d='M26 78h16v11H34l-5 5v-5h-3z'/%3E%3Ccircle cx='112' cy='112' r='5'/%3E%3Cpath d='M62 100l3.5 7 7 3.5-7 3.5-3.5 7-3.5-7-7-3.5 7-3.5z'/%3E%3Cpath d='M18 118l10-10M12 50h10M100 30h9'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+}
+.chat-day-divider {
+  background: rgba(30, 31, 29, 0.12);
+  color: #5C564B;
+  backdrop-filter: blur(4px);
+}
+[data-theme='night'] .chat-day-divider {
+  background: rgba(16, 18, 22, 0.75);
+  color: #B9B4AB;
+}
+
+/* ── Composer: emoji button · pill field with attach inside · round send ─ */
+.chat-composer-bar { gap: 0.45rem; }
+.chat-emoji-wrap { position: relative; flex-shrink: 0; }
+.chat-emoji-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.15s ease;
+}
+.chat-emoji-btn:hover { background: rgba(30, 31, 29, 0.07); }
+[data-theme='night'] .chat-emoji-btn:hover { background: rgba(255, 255, 255, 0.09); }
+.chat-emoji-popover {
+  position: absolute;
+  bottom: 52px;
+  left: -8px;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.15rem;
+  padding: 0.5rem;
+  width: 296px;
+  max-width: calc(100vw - 40px);
+  background: var(--surface-ivory);
+  border: 1px solid var(--border-warm);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+}
+.chat-emoji-popover[hidden] { display: none; }
+.chat-emoji-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.32rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.chat-emoji-item:hover { background: var(--gold-tint); }
+
+.chat-field-shell {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.chat-text-field {
+  border-radius: 999px;
+  padding-right: 46px;
+  padding-left: 1.05rem;
+}
+.chat-attach-inside {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--charcoal-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.chat-attach-inside:hover { color: var(--gold); background: var(--gold-tint); }
+.chat-attach-inside svg { width: 18px; height: 18px; }
+.chat-send-btn {
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  background: var(--gold);
+  color: #1E1F1D;
+}
+.chat-send-btn:hover { filter: brightness(1.06); }
+
+/* ── Full-screen call stage (WhatsApp call-screen layout) ─────────────── */
+.call-overlay {
+  background: #0B0C0F;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.08' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='24' cy='28' r='7'/%3E%3Cpath d='M84 16l4.5 9 9 4.5-9 4.5-4.5 9-4.5-9-9-4.5 9-4.5z'/%3E%3Crect x='104' y='58' width='17' height='12' rx='4'/%3E%3Cpath d='M26 78h16v11H34l-5 5v-5h-3z'/%3E%3Ccircle cx='112' cy='112' r='5'/%3E%3Cpath d='M62 100l3.5 7 7 3.5-7 3.5-3.5 7-3.5-7-7-3.5 7-3.5z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.call-stage {
+  width: min(430px, 100%);
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3.2rem 1.4rem 2rem;
+  text-align: center;
+}
+.call-top { display: flex; flex-direction: column; gap: 0.3rem; }
+.call-peer-name {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #F4EFE6;
+  letter-spacing: 0.01em;
+}
+.call-statusline {
+  font-size: 0.9rem;
+  color: #A9A49B;
+}
+.call-statusline .call-timer {
+  color: #E2C15E;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+.call-center { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.call-overlay .call-avatar {
+  width: 132px;
+  height: 132px;
+  font-size: 2.6rem;
+  margin: 0;
+}
+.call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.4rem 2rem;
+  padding: 1.5rem 1.6rem;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.call-round-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-family: inherit;
+  min-width: 76px;
+}
+.call-round-face {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: #F4EFE6;
+  transition: transform 0.15s ease, filter 0.15s ease, background-color 0.15s ease;
+}
+.call-round-face svg { width: 26px; height: 26px; }
+.call-round-btn:hover .call-round-face { filter: brightness(1.12); }
+.call-round-btn:active .call-round-face { transform: scale(0.94); }
+.call-round-label {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: #D8D3CA;
+}
+.call-round-btn.is-decline .call-round-face {
+  background: linear-gradient(180deg, #E0564F, #C23B34);
+  box-shadow: 0 10px 26px rgba(194, 59, 52, 0.4);
+}
+.call-round-btn.is-decline .call-round-face svg { transform: rotate(135deg); }
+.call-round-btn.is-answer .call-round-face {
+  background: linear-gradient(180deg, #ECCB63, #D4AF37);
+  color: #17130A;
+  box-shadow: 0 10px 26px rgba(212, 175, 55, 0.4);
+}
+.call-round-btn.is-ghost.is-active .call-round-face {
+  background: rgba(212, 175, 55, 0.3);
+  border: 1px solid rgba(212, 175, 55, 0.55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .call-round-btn, .chat-emoji-btn, .room-chip { transition: none; }
+}
+
+/* Night override for .dark-cta-btn must not win over the gold send circle. */
+.chat-send-btn,
+[data-theme='night'] .chat-send-btn {
+  background: var(--gold);
+  color: #1E1F1D;
+}
+[data-theme='night'] .chat-send-btn:hover { filter: brightness(1.08); }
