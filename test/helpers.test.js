@@ -6,6 +6,7 @@ import {
   initials,
   formatClock,
   formatMessageTime,
+  formatChatTime,
   getGreetingName,
   formatRoleLabel,
   normalizeSubjectLabel
@@ -34,6 +35,13 @@ test('formatMessageTime handles valid, invalid, empty', () => {
   assert.equal(formatMessageTime('not-a-date'), '');
   const out = formatMessageTime('2026-12-16T09:05:00Z');
   assert.match(out, /^\d{1,2}:\d{2}/);
+});
+
+test('formatChatTime always uses a 24-hour clock for conversation bubbles', () => {
+  const localTime = new Date(2026, 11, 17, 17, 5).toISOString();
+  assert.equal(formatChatTime(localTime), '17:05');
+  assert.equal(formatChatTime('not-a-date'), '');
+  assert.equal(formatChatTime(''), '');
 });
 
 test('generateTemporaryPassword has fixed shape', () => {

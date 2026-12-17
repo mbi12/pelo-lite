@@ -35,3 +35,13 @@ test('dark and gold styling stays scoped to Messages and uses an immersive mobil
   assert.match(css, /#send-msg-form \.chat-field-shell \.chat-attach-inside \{ position: absolute; \}/);
   assert.match(css, /\.workspace-shell:has\(\.main-stage\.is-messages-view\) > \.context-rail \{ display: none; \}/);
 });
+
+test('conversation thread follows the supplied Android chat reference', () => {
+  assert.match(app, /const timeStr = formatChatTime\(m\.created_at\)/);
+  assert.match(app, /const badgeLabel = initials\(meta\?\.title \|\| r\.name/);
+  assert.match(css, /\.main-stage\.is-thread-open \.chat-room-header\s*\{[^}]*min-height: calc\(76px \+ env\(safe-area-inset-top\)\)/s);
+  assert.match(css, /\.main-stage\.is-thread-open \.chat-room-avatar \.avatar-badge[\s\S]*background: #F7C945/);
+  assert.match(css, /\.main-stage\.is-thread-open \.msg-body\s*\{[^}]*font-size: 1rem;[^}]*line-height: 1\.45/s);
+  assert.match(css, /\.main-stage\.is-thread-open \.chat-text-field \{ height: 52px; \}/);
+  assert.match(css, /\.main-stage\.is-thread-open \.chat-send-btn\s*\{[^}]*width: 50px;[^}]*height: 50px;/s);
+});

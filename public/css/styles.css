@@ -7796,3 +7796,114 @@ html.perf-lite .subject-modal-card {
   .main-stage.is-messages-view .room-chip,
   .main-stage.is-messages-view .chat-audio-call-btn { transition: none; }
 }
+
+/* Full-screen mobile thread tuned to the supplied Android conversation reference. */
+@media (max-width: 920px) {
+  .main-stage.is-thread-open .chat-room-header {
+    min-height: calc(76px + env(safe-area-inset-top));
+    padding-top: calc(0.52rem + env(safe-area-inset-top));
+    padding-bottom: 0.52rem;
+    background: #0D0F13;
+  }
+  .main-stage.is-thread-open .chat-room-title {
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .main-stage.is-thread-open .chat-room-meta {
+    gap: 0.28rem;
+    margin-top: 0.14rem;
+    font-size: 0.72rem;
+  }
+  .main-stage.is-thread-open .chat-room-avatar .avatar-badge,
+  .main-stage.is-thread-open .chat-room-avatar .account-avatar-gold {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+  }
+  .main-stage.is-thread-open .chat-room-avatar .avatar-badge,
+  .main-stage.is-thread-open .chat-room-avatar .avatar-badge.is-group-avatar {
+    color: #17130A;
+    background: #F7C945;
+    border-color: rgba(255, 255, 255, 0.14);
+    font-size: 0.95rem;
+    font-weight: 850;
+  }
+  .main-stage.is-thread-open .chat-room-avatar .account-avatar-gold:not(.is-photo-avatar) {
+    color: #17130A;
+    background: linear-gradient(135deg, #FFDA62, #F7C945);
+    font-size: 1rem;
+  }
+  .main-stage.is-thread-open .chat-room-avatar .presence-dot {
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid #0D0F13;
+    background: #B8B1A4;
+  }
+  .main-stage.is-thread-open .chat-messages-scroll {
+    padding: 1.05rem 0.82rem 1.1rem;
+    gap: 0.52rem;
+  }
+  .main-stage.is-thread-open .chat-day-divider {
+    margin: 0.42rem 0 0.52rem;
+    padding: 0.32rem 0.84rem;
+    font-size: 0.76rem;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+  .main-stage.is-thread-open .msg-bubble {
+    max-width: min(82%, 620px);
+    padding: 0.68rem 0.86rem 0.52rem;
+    border-radius: 16px;
+    border-bottom-left-radius: 5px;
+  }
+  .main-stage.is-thread-open .msg-bubble.mine {
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 5px;
+  }
+  .main-stage.is-thread-open .msg-bubble.is-cont { border-top-left-radius: 6px; }
+  .main-stage.is-thread-open .msg-bubble.mine.is-cont {
+    border-top-left-radius: 16px;
+    border-top-right-radius: 6px;
+  }
+  .main-stage.is-thread-open .msg-body {
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .main-stage.is-thread-open .msg-meta {
+    gap: 0.38rem;
+    margin-top: 0.28rem;
+    min-height: 17px;
+  }
+  .main-stage.is-thread-open .msg-meta .msg-time {
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .main-stage.is-thread-open .msg-read-receipt svg {
+    width: 16px;
+    height: 14px;
+  }
+  .main-stage.is-thread-open .msg-bubble .att-card {
+    padding: 0.48rem 0.58rem;
+    border-radius: 14px;
+  }
+  .main-stage.is-thread-open .msg-bubble .att-thumb-wrap {
+    width: 46px;
+    height: 46px;
+  }
+  .main-stage.is-thread-open .chat-composer-bar {
+    padding: 0.65rem max(0.68rem, env(safe-area-inset-right)) calc(0.72rem + env(safe-area-inset-bottom)) max(0.68rem, env(safe-area-inset-left));
+    background: #0D0F13;
+  }
+  .main-stage.is-thread-open .chat-emoji-wrap { flex-basis: 42px; }
+  .main-stage.is-thread-open .chat-emoji-btn {
+    width: 42px;
+    height: 50px;
+  }
+  .main-stage.is-thread-open .chat-text-field { height: 52px; }
+  .main-stage.is-thread-open .chat-send-btn {
+    flex-basis: 50px;
+    width: 50px;
+    height: 50px;
+  }
+}

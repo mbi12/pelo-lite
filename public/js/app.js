@@ -1,5 +1,5 @@
 import { isNativeApp, initializeNativeApp } from './nativeRuntime.js';
-import { esc, generateTemporaryPassword, initials, formatClock, formatMessageTime, getGreetingName, formatRoleLabel, normalizeSubjectLabel } from './helpers.js';
+import { esc, generateTemporaryPassword, initials, formatClock, formatMessageTime, formatChatTime, getGreetingName, formatRoleLabel, normalizeSubjectLabel } from './helpers.js';
 
 // Maintenance (v157): surface uncaught errors/rejections instead of failing silently.
 let lastErrorToastAt = 0;
@@ -1486,7 +1486,7 @@ function renderChatMessagesInnerHTML(roomMessages, user, superEdit, activeRoom =
       const mine = m.sender_id === user.id;
       const canModMsg = superEdit || mine;
       const msgAtts = Array.isArray(m.attachments) ? m.attachments : [];
-      const timeStr = formatMessageTime(m.created_at);
+      const timeStr = formatChatTime(m.created_at);
       const sameDay = Boolean(
         prev && new Date(prev.created_at).toDateString() === new Date(m.created_at).toDateString()
       );
@@ -1537,7 +1537,8 @@ function renderRoomAvatarWithPresenceHTML(r, meta, size = 36) {
     return renderAvatarHTML(meta.peerProfile, { size, showPresence: true });
   }
   const isGroup = r.room_type === 'group';
-  const badge = `<div class="avatar-badge ${isGroup ? 'is-group-avatar' : ''}" style="width:${size}px;height:${size}px;">${isGroup ? ICONS.users : '1:1'}</div>`;
+  const badgeLabel = initials(meta?.title || r.name || (isGroup ? 'Study Group' : 'IT'));
+  const badge = `<div class="avatar-badge ${isGroup ? 'is-group-avatar' : ''}" style="width:${size}px;height:${size}px;">${esc(badgeLabel || 'IT')}</div>`;
   const pres = meta?.presence;
   if (!pres) return badge;
   return `<span class="avatar-presence-wrap" title="${esc(pres.label)}">${badge}<span class="presence-dot ${
@@ -10143,7 +10144,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=34', { updateViaCache: 'none' })
+      .register('/sw.js?v=35', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

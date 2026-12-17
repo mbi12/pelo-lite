@@ -26,10 +26,10 @@ test('late startup sync refreshes the presented workspace only when editing is s
 });
 
 test('web shell and service worker request the refreshed app assets', () => {
-  assert.match(shell, /styles\.css\?v=89/);
-  assert.match(shell, /app\.js\?v=81/);
-  assert.match(app, /register\('\/sw\.js\?v=34'/);
-  assert.match(serviceWorker, /itutor-standalone-v94/);
-  assert.match(serviceWorker, /styles\.css\?v=89/);
-  assert.match(serviceWorker, /app\.js\?v=81/);
+  assert.match(shell, /styles\.css\?v=90/);
+  assert.match(shell, /app\.js\?v=82/);
+  assert.match(app, /register\('\/sw\.js\?v=35'/);
+  assert.match(serviceWorker, /itutor-standalone-v95/);
+  assert.match(serviceWorker, /styles\.css\?v=90/);
+  assert.match(serviceWorker, /app\.js\?v=82/);
 });

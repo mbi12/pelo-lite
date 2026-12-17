@@ -41,6 +41,22 @@ export function formatMessageTime(isoStr) {
   }
 }
 
+// Conversation bubbles use the compact 24-hour clock shown in the mobile chat UI.
+export function formatChatTime(isoStr) {
+  if (!isoStr) return '';
+  try {
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
+
 export function getGreetingName(user) {
   const raw = String(user?.name || '').trim();
   if (!raw) return 'Learner';
