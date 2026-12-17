@@ -20,12 +20,12 @@ export const nearestLiquidTab = (items, x) => {
 };
 
 let activeCleanup = null;
-let activeKick = null;
+let activeDockSync = null;
 
-// Lets the app poke the live dock after a re-render without recreating it,
-// so the lens springs to a newly selected tab instead of snapping.
+// Keep the selected lens aligned after a workspace redraw. Route changes should
+// not drag a stretched lens across neighboring tabs or leave it mid-transition.
 export function notifyLiquidTabbar() {
-  activeKick?.();
+  activeDockSync?.();
 }
 
 export function enhanceLiquidTabbar(bar, doc = document, win = window) {
@@ -136,9 +136,9 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     if (!target) return false;
     const lensX = X.position - lensWidth / 2;
     const lensY = Y.position - lensHeight / 2;
-    const speedX = clamp(Math.abs(X.velocity) / 3200, 0, 0.18);
-    const speedY = clamp(Math.abs(Y.velocity) / 3200, 0, 0.18);
-    lens.style.transform = `translate3d(${lensX.toFixed(2)}px, ${lensY.toFixed(2)}px, 0) scale(${(Scale.position * (1 + speedX - speedY * 0.5)).toFixed(4)}, ${(Scale.position * (1 + speedY - speedX * 0.5)).toFixed(4)})`;
+    // Keep the selection bubble circular while it moves. Velocity-based
+    // stretching made the lens look oversized and distorted on slower phones.
+    lens.style.transform = `translate3d(${lensX.toFixed(2)}px, ${lensY.toFixed(2)}px, 0) scale(${Scale.position.toFixed(4)})`;
     clone.style.transform = `translate3d(${(-lensX).toFixed(2)}px, ${(-lensY).toFixed(2)}px, 0)`;
     lens.style.setProperty('--liquid-light-x', `${clamp(((fingerX - lensX) / lensWidth) * 100, 0, 100).toFixed(1)}%`);
     lens.style.setProperty('--liquid-light-y', `${clamp(((fingerY - lensY) / lensHeight) * 100, 0, 100).toFixed(1)}%`);
@@ -170,7 +170,22 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
     lastFrame = win.performance?.now?.() || Date.now();
     raf = win.requestAnimationFrame(frame);
   };
-  activeKick = kick;
+  const syncSelectedTab = () => {
+    if (destroyed || !bar.isConnected) return;
+    if (raf) { win.cancelAnimationFrame?.(raf); raf = 0; }
+    dragging = false;
+    pointerId = null;
+    lens.classList.remove('is-pressed');
+    const selected = items[selectedIndex()] || items[0];
+    if (!selected) return;
+    setPreview(selected.index);
+    X.position = selected.centerX;
+    Y.position = selected.centerY;
+    Scale.position = 1;
+    X.velocity = Y.velocity = Scale.velocity = 0;
+    render();
+  };
+  activeDockSync = syncSelectedTab;
 
   const measure = () => {
     if (destroyed || !bar.isConnected) return;
@@ -294,7 +309,7 @@ export function enhanceLiquidTabbar(bar, doc = document, win = window) {
 
   const cleanup = () => {
     destroyed = true;
-    if (activeKick === kick) activeKick = null;
+    if (activeDockSync === syncSelectedTab) activeDockSync = null;
     if (raf) win.cancelAnimationFrame?.(raf);
     listeners.forEach(([node, type, handler, options]) => node.removeEventListener(type, handler, options));
     lens.remove();

@@ -11,6 +11,14 @@ test('nearest liquid dock tab follows the finger and clamps naturally', () => {
   assert.equal(nearestLiquidTab(items, 999), 3);
 });
 
+test('route changes keep the dock lens round and aligned with the active tab', () => {
+  const dock = readFileSync(new URL('../public/js/liquidDock.js', import.meta.url), 'utf8');
+  assert.match(dock, /activeDockSync\?\.\(\)/);
+  assert.match(dock, /const syncSelectedTab = \(\) =>/);
+  assert.match(dock, /X\.position = selected\.centerX;\s*Y\.position = selected\.centerY;\s*Scale\.position = 1;/);
+  assert.doesNotMatch(dock, /speedX|speedY/);
+});
+
 test('Liquid dock stays offline-ready, accessible and reduced-motion aware', () => {
   const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
   const dock = readFileSync(new URL('../public/js/liquidDock.js', import.meta.url), 'utf8');

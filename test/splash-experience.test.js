@@ -29,7 +29,7 @@ test('web shell and service worker request the refreshed app assets', () => {
   assert.match(shell, /styles\.css\?v=89/);
   assert.match(shell, /app\.js\?v=81/);
   assert.match(app, /register\('\/sw\.js\?v=34'/);
-  assert.match(serviceWorker, /itutor-standalone-v93/);
+  assert.match(serviceWorker, /itutor-standalone-v94/);
   assert.match(serviceWorker, /styles\.css\?v=89/);
   assert.match(serviceWorker, /app\.js\?v=81/);
 });
