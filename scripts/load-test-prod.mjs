@@ -26,6 +26,42 @@ const clamp = (value, min, max, fallback) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
+// Aggregate mode: sum result-*.json files (written by shard jobs via --out)
+// so a follow-up job can publish one total the parent can read back.
+if (flags.aggregate) {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const dir = String(flags.aggregate);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.json'));
+  const rows = files.map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).filter((r) => !r.skipped);
+  const sum = (k) => rows.reduce((acc, r) => acc + (r[k] || 0), 0);
+  const seconds = rows.length ? Math.max(...rows.map((r) => r.seconds || 0)) : 0;
+  const p95s = rows.map((r) => r.p95 || 0).sort((a, b) => a - b);
+  const total = {
+    label: 'TOTAL',
+    shards: rows.length,
+    seconds: Number(seconds.toFixed(1)),
+    ok_rps: Number(sum('ok_rps').toFixed(1)),
+    total_rps: Number(sum('total_rps').toFixed(1)),
+    '200': sum('200'), '304': sum('304'), '429': sum('429'),
+    other: sum('other'), errors: sum('errors'),
+    shard_p95_median: p95s.length ? p95s[Math.floor(p95s.length / 2)] : 0,
+    shard_p95_worst: p95s.length ? p95s[p95s.length - 1] : 0,
+    samples: rows.filter((r) => r.otherSample).map((r) => r.otherSample).slice(0, 3)
+  };
+  console.log(`LOADRESULT_TOTAL ${JSON.stringify(total)}`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      `\n## Load test total\n\n**${total.ok_rps} handled req/s** across ${total.shards} IPs ` +
+      `(p95 median ${total.shard_p95_median}ms, worst shard ${total.shard_p95_worst}ms) — ` +
+      `200: ${total['200']}, 304: ${total['304']}, 429: ${total['429']}, errors: ${total.other + total.errors}.\n`);
+  }
+  if (process.env.GITHUB_ACTIONS) {
+    console.log(`::notice title=LOADRESULT_TOTAL::${JSON.stringify(total)}`);
+  }
+  process.exit(0);
+}
+
 const base = String(flags.base || 'https://i-tutor-alpha.vercel.app').replace(/\/$/, '');
 const seconds = clamp(flags.seconds, 5, 120, 45);
 const users = clamp(flags.users, 1, 20, 4);
@@ -112,7 +148,14 @@ const summary = {
   otherSample: otherSample || undefined
 };
 
+if (flags.out) {
+  const fs = await import('node:fs');
+  fs.writeFileSync(String(flags.out), JSON.stringify(summary));
+}
 console.log(`LOADRESULT ${JSON.stringify(summary)}`);
+if (process.env.GITHUB_ACTIONS) {
+  console.log(`::notice title=LOADRESULT ${label}::${JSON.stringify(summary)}`);
+}
 console.log(
   `[${label}] ok=${summary.ok_rps}/s total=${summary.total_rps}/s p50=${summary.p50}ms p95=${summary.p95}ms ` +
   `200=${totals['200']} 304=${totals['304']} 429=${totals['429']} other=${totals.other} errors=${totals.errors}` +
