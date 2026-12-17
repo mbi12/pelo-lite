@@ -874,6 +874,9 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const remoteSnap = await res.json();
+    if (typeof window !== 'undefined' && Array.isArray(remoteSnap.callSignals) && remoteSnap.callSignals.length) {
+      window.dispatchEvent(new CustomEvent('itutor:call-signals', { detail: remoteSnap.callSignals }));
+    }
     if (outboxBatch.length === 0) {
       const etag = res.headers?.get?.('ETag') || '';
       lastSyncEtag = etag;

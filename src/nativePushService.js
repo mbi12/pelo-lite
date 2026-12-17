@@ -48,7 +48,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
   const federation = () => nativePushFederation(env);
   const configured = () => Boolean((federation() || credentials()) && env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
   let client;
-  async function send(token, data = { type: 'message' }) {
+  async function send(token, data = { type: 'message' }, ttl = '86400s') {
     const fed = federation();
     const account = fed ? null : credentials();
     if (!client && fed) client = ExternalAccountClient.fromJSON({
@@ -66,7 +66,7 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     const response = await fetch(`https://fcm.googleapis.com/v1/projects/${fed?.project || account.project_id}/messages:send`, {
       method: 'POST', signal: AbortSignal.timeout(8000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token, data, android: { priority: 'high', ttl: '86400s' } } })
+      body: JSON.stringify({ message: { token, data, android: { priority: 'high', ttl } } })
     });
     if (!response.ok) {
       // Only FCM's explicit UNREGISTERED code proves the token is invalid. A 404
@@ -151,5 +151,24 @@ export function createNativePushService({ db, env = process.env, send: injectedS
       console.warn(`Native push budget exhausted: ${unsentDevices} device(s), ${skippedMessages} message(s) unsent.`);
     }
   }
-  return { configured, subscribe, unsubscribe, notifyMessages };
+  async function notifyCallOffer({ toUserId, fromName, roomId, callId }) {
+    if (!configured() || !toUserId || !callId) return;
+    let devices = [];
+    try {
+      devices = await db(`itutor_native_push_devices?user_id=eq.${q(toUserId)}&select=token_hash,fcm_token,rich`);
+    } catch { return; }
+    await Promise.allSettled(devices.map(async (device) => {
+      try {
+        if (!tokenValid(device.fcm_token)) return;
+        await (injectedSend || send)(device.fcm_token, {
+          type: 'call', recipient: toUserId, room: roomId, call_id: callId, sender: fromName || 'i-tutor',
+        }, '60s');
+      } catch (err) {
+        if (err.expired) {
+          await db(`itutor_native_push_devices?token_hash=eq.${q(device.token_hash)}`, { method: 'DELETE', prefer: 'return=minimal' });
+        }
+      }
+    }));
+  }
+  return { configured, subscribe, unsubscribe, notifyMessages, notifyCallOffer };
 }

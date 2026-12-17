@@ -135,6 +135,30 @@ export function createPushService({ db, send = webpush.sendNotification.bind(web
     }
   }
 
-  return { configured, subscribe, unsubscribe, notifyMessages,
+  // One-shot call ring: no claim table (a lost duplicate ring is harmless).
+  async function notifyCallOffer({ toUserId, fromName, roomId, callId }) {
+    if (!configured() || !toUserId || !callId) return;
+    let subscriptions = [];
+    try {
+      subscriptions = await db(`itutor_push_subscriptions?origin=eq.${query(origin())}&user_id=eq.${query(toUserId)}&select=*`);
+    } catch { return; }
+    await Promise.allSettled(subscriptions.map(async (target) => {
+      try {
+        const subscription = validateSubscription(target.subscription);
+        await send(subscription, JSON.stringify({
+          type: 'call', room: roomId, call_id: callId, from: fromName || 'i-tutor', sound: target.sound,
+        }), {
+          TTL: 60, urgency: 'high', timeout: 5000,
+          vapidDetails: { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
+        });
+      } catch (err) {
+        if ([404, 410].includes(err.statusCode)) {
+          await db(`itutor_push_subscriptions?endpoint_hash=eq.${query(target.endpoint_hash)}`, { method: 'DELETE', prefer: 'return=minimal' });
+        }
+      }
+    }));
+  }
+
+  return { configured, subscribe, unsubscribe, notifyMessages, notifyCallOffer,
     publicConfig: () => ({ enabled: configured(), publicKey: configured() ? env.VAPID_PUBLIC_KEY : null }) };
 }

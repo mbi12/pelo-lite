@@ -1,4 +1,4 @@
-const CACHE_NAME = 'itutor-standalone-v87';
+const CACHE_NAME = 'itutor-standalone-v88';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,7 @@ const OFFLINE_ASSETS = [
   '/css/styles.css',
     '/js/app.js?v=73',
   '/js/app.js',
+  '/js/audioCall.js',
   '/js/attendanceClient.js',
   '/js/emblem.js',
   '/js/mediaViewer.js',
@@ -122,6 +123,20 @@ self.addEventListener('push', (event) => {
     try { payload = event.data?.json() || {}; } catch { /* Generic safe alert. */ }
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const visible = windows.some((client) => client.visibilityState === 'visible');
+    if (payload.type === 'call') {
+      await self.registration.showNotification('i-tutor · Incoming call', {
+        body: `${payload.from || 'Someone'} is calling you — tap to open i-tutor.`,
+        icon: '/assets/icon-192.png', badge: '/icon.svg',
+        tag: `itutor-call-${payload.call_id || 'live'}`,
+        requireInteraction: true, silent: false,
+        data: { view: 'messages', call: true }
+      });
+      // Wake open tabs immediately — the 5s sync cadence is too slow to ring.
+      await Promise.all(windows.map((client) => client.postMessage({
+        type: 'itutor-call-offer', room: payload.room, call_id: payload.call_id
+      })));
+      return;
+    }
     await self.registration.showNotification('i-tutor · New message', {
       body: 'Open i-tutor to read your new message.',
       icon: '/assets/icon-192.png', badge: '/icon.svg', tag: 'itutor-messages',

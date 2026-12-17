@@ -23,7 +23,39 @@ public class ItutorMessagingService extends FirebaseMessagingService {
     @Override public void onMessageReceived(RemoteMessage message) {
         var prefs = getSharedPreferences(NativePushPlugin.PREFS, 0);
         if (!prefs.getBoolean(NativePushPlugin.ENABLED, false)) return;
-        if (!"message".equals(message.getData().get("type"))) return;
+        String type = message.getData().get("type");
+        if ("call".equals(type)) {
+            // Incoming audio call: a silent-ish high-priority alert that opens the app,
+            // where the full-screen call UI takes over (ringing happens in the app).
+            String callRecipient = message.getData().get("recipient");
+            if (callRecipient == null || !callRecipient.equals(prefs.getString(NativePushPlugin.USER, ""))) return;
+            String callRoom = message.getData().get("room");
+            if (callRoom == null || callRoom.isEmpty() || callRoom.length() > 200) return;
+            if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) return;
+            String callSender = message.getData().get("sender");
+            if (callSender == null || callSender.trim().isEmpty()) callSender = "i-tutor";
+            if (Build.VERSION.SDK_INT >= 26 && getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL) == null) {
+                NotificationChannel channel = new NotificationChannel(CHANNEL, "i-tutor messages", NotificationManager.IMPORTANCE_DEFAULT);
+                getSystemService(NotificationManager.class).createNotificationChannel(channel);
+            }
+            Intent callIntent = new Intent(this, MainActivity.class);
+            callIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent callOpen = PendingIntent.getActivity(this, 0, callIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            String callId = message.getData().get("call_id");
+            int callNotificationId = (callRoom + ":" + (callId == null ? "" : callId)).hashCode();
+            NotificationCompat.Builder callBuilder = new NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.ic_notification_logo))
+                .setContentTitle(callSender + " is calling")
+                .setContentText("Incoming audio call — tap to open i-tutor.")
+                .setContentIntent(callOpen).setAutoCancel(true)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPriority(NotificationCompat.PRIORITY_HIGH);
+            try { NotificationManagerCompat.from(this).notify(callNotificationId, callBuilder.build()); }
+            catch (SecurityException ignored) { /* Permission may be revoked. */ }
+            return;
+        }
+        if (!"message".equals(type)) return;
         String recipient = message.getData().get("recipient");
         String room = message.getData().get("room");
         boolean rich = recipient != null && room != null && !room.isEmpty() && room.length() <= 200;

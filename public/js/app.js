@@ -18,6 +18,7 @@ import { enhanceLiquidTabbar, notifyLiquidTabbar } from './liquidDock.js';
 import { groupNavigation } from './navigationLayout.js';
 import { createReadReceiptController } from './readReceipts.js';
 import { createDeliveryAcknowledger } from './messageDelivery.js';
+import { createAudioCallController, getCallState, getCallDebug } from './audioCall.js';
 import { latestMessagesByRoom, updateRenderedMarkup, captureChatMessageIds, animateNewChatMessages } from './chatPerformance.js';
 import { checkForAndroidUpdate, installAndroidUpdate } from './appUpdates.js';
 import { createAndroidUpdateController } from './appUpdateController.js';
@@ -1105,6 +1106,50 @@ const readReceiptController = createReadReceiptController({
     if (ui.showAuthPortal || ui.view !== 'messages' || !user || user.role === 'visitor' || !root || !roomId || isOfflineActive()) return null;
     return { userId: user.id, roomId, root };
   }
+});
+
+const audioCallController = createAudioCallController({
+  onStateChange: () => {
+    const t0 = performance.now();
+    try { renderApp({ preserveScroll: true }); }
+    catch (err) { console.error('[call] renderApp failed', err); }
+    const dt = performance.now() - t0;
+    if (dt > 400) console.error(`[call] slow render ${Math.round(dt)}ms`);
+  },
+});
+
+window.addEventListener('itutor:call-signals', (event) => {
+  audioCallController.ingest(event.detail);
+});
+
+// Debug/testing hook (read-only state access).
+window.__itutorAudioCall = {
+  getState: getCallState,
+  getDebug: getCallDebug,
+  controller: audioCallController,
+};
+
+// One delegated listener for every call control (overlay is re-rendered often).
+document.addEventListener('click', (event) => {
+  const btn = event.target?.closest?.('[data-call-action]');
+  if (!btn) return;
+  event.preventDefault();
+  const action = btn.dataset.callAction;
+  if (action === 'start') {
+    void audioCallController.startCall({
+      roomId: btn.dataset.callRoom,
+      peerId: btn.dataset.callPeer,
+      peerName: btn.dataset.callPeerName,
+      myName: getActiveUser()?.name || '',
+    }).then((ok) => {
+      if (!ok && !audioCallController.getState()) showToast('Microphone access is needed for audio calls.');
+    });
+  } else if (action === 'answer') void audioCallController.answerCall();
+  else if (action === 'decline') void audioCallController.declineCall();
+  else if (action === 'hangup') void audioCallController.hangupCall();
+  else if (action === 'cancel') void audioCallController.cancelCall();
+  else if (action === 'mute') audioCallController.toggleMute();
+  else if (action === 'dismiss') audioCallController.dismiss();
 });
 
 function syncDrawerScrollLock() {
@@ -4812,6 +4857,11 @@ function buildMessagesStage(user) {
               </div>
             </div>
             ${
+              activeRoom.room_type === 'direct'
+                ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
+                : ''
+            }
+            ${
               superEdit
                 ? renderMoreMenu(`
                     <button type="button" class="more-menu-item" data-edit-room="${esc(activeRoom.id)}">${ICONS.edit} Edit Channel</button>
@@ -5781,6 +5831,56 @@ function tabbarStructureKey(nav) {
   return [...nav.querySelectorAll('.mob-tab-btn')].map((btn) => btn.dataset.nav || '').join('|');
 }
 
+function callClockText(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function renderAudioCallOverlayHTML() {
+  const call = getCallState();
+  if (!call || !getActiveUser()) return '';
+  const statusByPhase = {
+    calling: 'Calling…',
+    incoming: 'Incoming audio call',
+    connecting: 'Connecting…',
+    active: 'Connected',
+    ended: 'Call ended',
+    declined: 'Call declined',
+    missed: 'No answer',
+    cancelled: 'Call cancelled',
+    failed: 'Connection failed',
+  };
+  const status = statusByPhase[call.phase] || 'Call';
+  const timer = call.phase === 'active' && call.connectedAt
+    ? `<div class="call-timer" data-call-timer>${callClockText(Date.now() - call.connectedAt)}</div>`
+    : '';
+  let actions = '';
+  if (call.phase === 'incoming') {
+    actions = `
+      <button type="button" class="call-btn call-btn-decline" data-call-action="decline" aria-label="Decline call">${ICONS.phone}<span>Decline</span></button>
+      <button type="button" class="call-btn call-btn-answer" data-call-action="answer" aria-label="Answer call">${ICONS.phone}<span>Answer</span></button>`;
+  } else if (call.phase === 'calling') {
+    actions = `<button type="button" class="call-btn call-btn-decline" data-call-action="cancel" aria-label="Cancel call">${ICONS.phone}<span>Cancel</span></button>`;
+  } else if (call.phase === 'connecting' || call.phase === 'active') {
+    actions = `
+      <button type="button${call.muted ? ' is-active' : ''}" class="call-btn call-btn-ghost" data-call-action="mute" aria-label="${call.muted ? 'Unmute microphone' : 'Mute microphone'}">${call.muted ? 'Unmute' : 'Mute'}</button>
+      <button type="button" class="call-btn call-btn-decline" data-call-action="hangup" aria-label="Hang up">${ICONS.phone}<span>Hang up</span></button>`;
+  } else if (call.phase === 'failed') {
+    actions = `<button type="button" class="call-btn call-btn-ghost" data-call-action="dismiss">Dismiss</button>`;
+  }
+  const ringing = call.phase === 'incoming' ? ' is-ringing' : '';
+  return `
+    <div class="call-overlay${ringing}" role="dialog" aria-modal="true" aria-label="Audio call">
+      <div class="call-card">
+        <span class="call-avatar" aria-hidden="true">${esc(initials(call.peerName || 'i-t'))}</span>
+        <div class="call-peer-name">${esc(call.peerName || 'i-tutor')}</div>
+        <div class="call-status" data-call-status>${esc(status)}</div>
+        ${timer}
+        <div class="call-actions">${actions}</div>
+      </div>
+    </div>`;
+}
+
 function renderApp(opts = {}) {
   closeActiveInAppPopover();
   syncDrawerScrollLock();
@@ -6243,6 +6343,7 @@ function renderApp(opts = {}) {
     </nav>
 
     ${renderAddSubjectModalHTML(user)}
+    ${renderAudioCallOverlayHTML()}
 
     <div id="live-toast-host">
       ${ui.toast ? `<div class="toast-banner" role="status">${esc(ui.toast)}</div>` : ''}
@@ -9806,6 +9907,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   if (!isNativeApp()) navigator.serviceWorker?.addEventListener('message', (event) => {
     if (event.data?.type === 'OPEN_MESSAGES') openAlertChat();
+    if (event.data?.type === 'itutor-call-offer') window.dispatchEvent(new CustomEvent('itutor:call-offer-poke'));
   });
   if (new URLSearchParams(location.search).get('view') === 'messages') ui.view = 'messages';
   window.addEventListener('itutor:session-expired', async () => {
@@ -9972,6 +10074,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }).catch(() => {});
 
   void refreshNativeNotifications(getActiveUser()).catch(() => {});
+  window.addEventListener('itutor:call-offer-poke', () => {
+    runLiveBackgroundSync(true);
+  });
   window.addEventListener('online', () => {
     void refreshNativeNotifications(getActiveUser()).catch(() => {});
     runLiveBackgroundSync(true);

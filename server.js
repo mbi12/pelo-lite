@@ -27,6 +27,7 @@ import {
 import { authorizeActions, filterSnapshotForActor } from './src/authorization.js';
 import { getSyncSnapshot, getFilteredSync, invalidateSyncSnapshot, primeSyncSnapshot } from './src/syncCache.js';
 import { checkSyncRate } from './src/rateLimit.js';
+import { validateCallSignal, saveCallSignal, peekCallSignals, getCallRoom } from './src/callSignals.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -246,6 +247,51 @@ export function createApp() {
       await receipts.mark(req.auth, req.body?.room, req.body?.ids, 'delivered');
       res.json({ ok: true });
     } catch (err) { sendError(res, err, 'Could not record delivery.', 503); }
+  });
+
+  // ── WebRTC call signaling (1:1 audio calls) ──────────────────────────────
+  app.post('/api/calls/signals', requireAuth, async (req, res) => {
+    try {
+      const rl = checkSyncRate(`call:${req.auth.id}`, Date.now(), { burst: 60, refill: 10 });
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', '1');
+        return sendError(res, { status: 429, message: 'Slow down.' }, 'Slow down.', 429);
+      }
+      const body = req.body || {};
+      const room = await getCallRoom(String(body.room_id || ''));
+      const signal = validateCallSignal(req.auth, body, room);
+      const saved = await saveCallSignal(signal);
+      invalidateSyncSnapshot();
+      if (saved.kind === 'offer') {
+        const pushPayload = {
+          toUserId: saved.to_user,
+          fromName: req.auth.name || 'i-tutor',
+          roomId: saved.room_id,
+          callId: saved.call_id,
+        };
+        try { await push.notifyCallOffer(pushPayload); } catch { /* best-effort */ }
+        try { await nativePush.notifyCallOffer(pushPayload); } catch { /* best-effort */ }
+      }
+      res.status(201).json({ ok: true, id: saved.id });
+    } catch (err) {
+      sendError(res, err, 'Could not send call signal.', 500);
+    }
+  });
+
+  app.get('/api/calls/peek', requireAuth, async (req, res) => {
+    try {
+      const rl = checkSyncRate(`call-peek:${req.auth.id}`, Date.now(), { burst: 90, refill: 12 });
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', '1');
+        return sendError(res, { status: 429, message: 'Slow down.' }, 'Slow down.', 429);
+      }
+      const after = typeof req.query.after === 'string' ? req.query.after : '';
+      const signals = await peekCallSignals(req.auth.id, after);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ signals });
+    } catch (err) {
+      sendError(res, err, 'Could not fetch call signals.', 500);
+    }
   });
 
   app.post('/api/native-push/subscribe', requireAuth, async (req, res) => {
