@@ -3,7 +3,8 @@ name: Load Test (production)
 # Manual, safety-railed load test against the live app. Each matrix job runs
 # on its own runner (= its own client IP = its own server-side rate-limit
 # bucket), so aggregate demand models a real crowd without any single key
-# abusing the sync endpoint. The script needs no dependencies.
+# abusing the sync endpoint. Shards upload their JSON results as artifacts;
+# an aggregate job sums them and publishes one summary page.
 on:
   workflow_dispatch:
     inputs:
@@ -49,3 +50,26 @@ jobs:
           --users "${{ inputs.users-per-job }}"
           --shard "${{ matrix.shard }}"
           --total "${{ inputs.job-count }}"
+          --out "load-result-${{ matrix.shard }}.json"
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'result-${{ matrix.shard }}'
+          path: 'load-result-${{ matrix.shard }}.json'
+          if-no-files-found: ignore
+
+  aggregate:
+    name: aggregate
+    needs: load
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Download all shard results
+        uses: actions/download-artifact@v4
+        with:
+          path: results
+          merge-multiple: true
+      - name: Publish totals
+        run: node scripts/load-test-prod.mjs --aggregate results
