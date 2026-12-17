@@ -32,6 +32,13 @@ npm start
 
 Subscription registration uses the current secure server session; account passwords are never sent to or stored in the push tables.
 
+## Message thread menu
+
+- The room header menu includes group/chat info, shared media, in-chat search, notification mute, per-chat colour themes, saved chats, export, and shortcuts to Quick access. **Clear chat** hides existing history only in the current account's local workspace; it never deletes shared messages. Export downloads visible message text and attachment names, not the attachment binaries.
+- **Mute notifications** and **Leave group** are stored per member on the server. Leaving hides the group and prevents further room access for that member, while preserving the room and history for everyone else. Muted rooms are excluded from foreground and closed-app message alerts.
+- Before deploying this version with Supabase, apply `supabase/migrations/20261217_group_chat_preferences.sql` to add the room creator and per-member preference fields. The migration does not grant browser access or change room/message ownership.
+- **Report** opens an email draft to the configured i-tutor contact. It includes the selected reason and group/chat identifiers, but does not attach message text or media; the user must review and send it.
+
 Run `npm test` for authentication, role authorization, sync/retry, recipient filtering, duplicate prevention, endpoint validation, preferences, progress calculations, exports, and closed-window service-worker regression tests. Push-provider/network behaviour is mocked in automated tests; real phone delivery still needs the acceptance test above.
 
 ## Secure accounts

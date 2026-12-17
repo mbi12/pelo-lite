@@ -100,6 +100,9 @@ test('room recipient rules exclude unrelated and suspended accounts, parents fro
   assert.equal(canReceiveRoomPush(profile('parent', 'parent'), group), false);
   assert.equal(canReceiveRoomPush(profile('admin', 'admin'), direct), true);
   assert.equal(canReceiveRoomPush(profile('student', 'student', { status: 'suspended' }), direct), false);
+  assert.equal(canReceiveRoomPush(profile('student'), { ...group, muted_user_ids: ['student'] }), false);
+  assert.equal(canReceiveRoomPush(profile('student'), { ...group, left_user_ids: ['student'] }), false);
+  assert.equal(canReceiveRoomPush(profile('teacher', 'teacher'), { ...group, left_user_ids: ['teacher'] }), false);
 });
 
 test('saved incoming messages notify recipients once, without exposing private text', async () => {

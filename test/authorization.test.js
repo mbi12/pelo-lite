@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizeActions, filterSnapshotForActor } from '../src/authorization.js';
+import { authorizeActions, canAccessRoom, filterSnapshotForActor } from '../src/authorization.js';
 
 const student = { id: 'student-1', name: 'Student One', role: 'student', status: 'active', subjects: ['Mathematics'], email: 'one@example.com', pin: 'never-return', pin_hash: 'never-return' };
 const other = { id: 'student-2', name: 'Student Two', role: 'student', status: 'active', subjects: ['English'], email: 'two@example.com', phone: '70000000', notes: 'private', pin: 'secret' };
@@ -95,4 +95,80 @@ test('student snapshots exclude other learners private records and all credentia
   assert.deepEqual(filtered.enquiries, []);
   assert.ok(filtered.profiles.every((profile) => profile.pin === undefined && profile.pin_hash === undefined));
   assert.ok(!filtered.profiles.some((profile) => profile.id === 'student-2'));
+});
+
+test('room mute and leave are per-user, authorized, and cannot be forged for another member', () => {
+  const group = {
+    id: 'group-1', room_type: 'group', subject: 'Mathematics',
+    participant_ids: ['student-1', 'teacher-1'], created_by_id: 'teacher-1',
+    muted_user_ids: ['teacher-1'], left_user_ids: []
+  };
+  const groupSnapshot = { ...snapshot, rooms: [...snapshot.rooms, group] };
+  const [created] = authorizeActions(student, [{
+    type: 'CREATE_STUDY_GROUP',
+    payload: { id: 'new-group', room_type: 'group', participant_ids: ['student-1'], left_user_ids: ['student-1'], muted_user_ids: ['teacher-1'] }
+  }], groupSnapshot);
+  assert.deepEqual(created.payload.left_user_ids, []);
+  assert.deepEqual(created.payload.muted_user_ids, []);
+
+  const [mute] = authorizeActions(student, [{
+    type: 'MUTE_ROOM', payload: { id: 'group-1', muted: true, user_id: 'student-2', muted_user_ids: ['student-2'] }
+  }], groupSnapshot);
+  assert.equal(mute.payload.user_id, 'student-1');
+  assert.deepEqual(new Set(mute.payload.muted_user_ids), new Set(['teacher-1', 'student-1']));
+
+  const [unmute] = authorizeActions(student, [{ type: 'MUTE_ROOM', payload: { id: 'group-1', muted: false } }], {
+    ...groupSnapshot,
+    rooms: [...snapshot.rooms, { ...group, muted_user_ids: ['student-1', 'teacher-1'] }]
+  });
+  assert.deepEqual(unmute.payload.muted_user_ids, ['teacher-1']);
+
+  const [leave] = authorizeActions(student, [{ type: 'LEAVE_ROOM', payload: { id: 'group-1', left_user_ids: ['student-2'] } }], groupSnapshot);
+  assert.equal(leave.payload.user_id, 'student-1');
+  assert.deepEqual(leave.payload.left_user_ids, ['student-1']);
+  assert.equal(canAccessRoom(student, { ...group, left_user_ids: ['student-1'] }), false);
+  assert.throws(() => authorizeActions(student, [{
+    type: 'SEND_MESSAGE', payload: { id: 'new', room_id: 'group-1', sender_id: 'student-1' }
+  }], { ...groupSnapshot, rooms: [...snapshot.rooms, { ...group, left_user_ids: ['student-1'] }] }), { status: 403 });
+  assert.throws(() => authorizeActions(student, [{ type: 'LEAVE_ROOM', payload: { id: 'room-1' } }], snapshot), { status: 403 });
+  assert.throws(() => authorizeActions(other, [{ type: 'MUTE_ROOM', payload: { id: 'group-1', muted: true } }], groupSnapshot), { status: 403 });
+});
+
+test('room preference updates preserve server-owned lists and snapshots reveal only the actor mute state', () => {
+  const group = {
+    id: 'group-1', room_type: 'group', subject: 'Mathematics',
+    participant_ids: ['student-1', 'teacher-1'], created_by_id: 'teacher-1',
+    muted_user_ids: ['teacher-1'], left_user_ids: ['student-2']
+  };
+  const groupSnapshot = { ...snapshot, rooms: [...snapshot.rooms, group], messages: [...snapshot.messages, { id: 'group-message', room_id: 'group-1' }] };
+  const [update] = authorizeActions(teacher, [{
+    type: 'UPSERT_ROOM', payload: {
+      id: 'group-1', room_type: 'group', subject: 'Mathematics', participant_ids: ['student-1', 'teacher-1'],
+      muted_user_ids: [], left_user_ids: []
+    }
+  }], groupSnapshot);
+  assert.deepEqual(update.payload.muted_user_ids, ['teacher-1']);
+  assert.deepEqual(update.payload.left_user_ids, ['student-2']);
+
+  const studentView = filterSnapshotForActor(groupSnapshot, student);
+  const visibleGroup = studentView.rooms.find((item) => item.id === 'group-1');
+  assert.equal(visibleGroup.muted_for_actor, false);
+  assert.deepEqual(visibleGroup.muted_user_ids, []);
+  assert.deepEqual(visibleGroup.left_user_ids, ['student-2']);
+  assert.deepEqual(studentView.messages.map((item) => item.id), ['message-1', 'group-message']);
+
+  const mutedView = filterSnapshotForActor({
+    ...groupSnapshot,
+    rooms: [...snapshot.rooms, { ...group, muted_user_ids: ['student-1', 'teacher-1'] }]
+  }, student);
+  const ownMute = mutedView.rooms.find((item) => item.id === 'group-1');
+  assert.equal(ownMute.muted_for_actor, true);
+  assert.deepEqual(ownMute.muted_user_ids, ['student-1']);
+
+  const leftView = filterSnapshotForActor({
+    ...groupSnapshot,
+    rooms: [...snapshot.rooms, { ...group, left_user_ids: ['student-1'] }]
+  }, student);
+  assert.ok(!leftView.rooms.some((item) => item.id === 'group-1'));
+  assert.ok(!leftView.messages.some((item) => item.room_id === 'group-1'));
 });

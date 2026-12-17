@@ -28,6 +28,7 @@ const subjectMatches = (profile, subject) => {
 
 export function canAccessRoom(actor, room) {
   if (!actor || !room) return false;
+  if (Array.isArray(room.left_user_ids) && room.left_user_ids.map(String).includes(String(actor.id))) return false;
   if (MANAGER_ROLES.has(actor.role)) return true;
   const member = Array.isArray(room.participant_ids) && room.participant_ids.includes(actor.id);
   if (actor.role === 'parent') return member && room.room_type !== 'group';
@@ -206,8 +207,25 @@ export function authorizeActions(actor, actions, snapshot = {}) {
     if (['CREATE_STUDY_GROUP', 'UPSERT_ROOM'].includes(type)) {
       const participantIds = Array.isArray(payload.participant_ids) ? payload.participant_ids : [];
       const existing = (snapshot.rooms || []).find((room) => room.id === payload.id);
-      if (MANAGER_ROLES.has(actor.role)) return action;
-      if (!participantIds.includes(actor.id) || (existing && existing.created_by_id !== actor.id)) {
+      const safeRoomPayload = {
+        ...payload,
+        left_user_ids: Array.isArray(existing?.left_user_ids) ? existing.left_user_ids : [],
+        muted_user_ids: Array.isArray(existing?.muted_user_ids) ? existing.muted_user_ids : []
+      };
+      if (MANAGER_ROLES.has(actor.role)) {
+        return {
+          ...action,
+          payload: {
+            ...safeRoomPayload,
+            created_by_id: existing?.created_by_id || payload.created_by_id || actor.id,
+            created_by_name: existing?.created_by_name || payload.created_by_name || actor.name
+          }
+        };
+      }
+      if (
+        !participantIds.includes(actor.id) ||
+        (existing && (existing.created_by_id !== actor.id || !canAccessRoom(actor, existing)))
+      ) {
         throw authError(403, 'Only the conversation creator can change this conversation.');
       }
       if (actor.role === 'teacher' && payload.subject && !subjectMatches(actor, payload.subject)) {
@@ -215,7 +233,7 @@ export function authorizeActions(actor, actions, snapshot = {}) {
       }
       return {
         ...action,
-        payload: { ...payload, created_by_id: actor.id, created_by_name: actor.name }
+        payload: { ...safeRoomPayload, created_by_id: actor.id, created_by_name: actor.name }
       };
     }
 
@@ -224,6 +242,33 @@ export function authorizeActions(actor, actions, snapshot = {}) {
       const room = (snapshot.rooms || []).find((item) => item.id === payload.id);
       if (room?.created_by_id === actor.id) return action;
       throw authError(403, 'Only the conversation creator can delete this conversation.');
+    }
+
+    if (type === 'MUTE_ROOM' || type === 'LEAVE_ROOM') {
+      const room = (snapshot.rooms || []).find((item) => item.id === payload.id);
+      if (!room || !canAccessRoom(actor, room)) {
+        throw authError(403, 'You cannot change this conversation.');
+      }
+      if (type === 'LEAVE_ROOM' && room.room_type !== 'group') {
+        throw authError(403, 'Only group conversations can be left.');
+      }
+      const field = type === 'MUTE_ROOM' ? 'muted_user_ids' : 'left_user_ids';
+      const ids = new Set(Array.isArray(room[field]) ? room[field].map(String) : []);
+      const muted = type === 'MUTE_ROOM' && payload.muted === true;
+      if (type === 'MUTE_ROOM') {
+        if (muted) ids.add(String(actor.id));
+        else ids.delete(String(actor.id));
+      } else {
+        ids.add(String(actor.id));
+      }
+      return {
+        ...action,
+        payload: {
+          id: room.id,
+          user_id: actor.id,
+          ...(type === 'MUTE_ROOM' ? { muted, muted_user_ids: [...ids] } : { left_user_ids: [...ids] })
+        }
+      };
     }
 
     if (['SEND_MESSAGE', 'UPSERT_MESSAGE'].includes(type)) {
@@ -278,8 +323,7 @@ export function filterSnapshotForActor(snapshot, actor) {
   const linkedStudentId = actor.role === 'parent' ? actor.linked_student_id : '';
   const learnerId = actor.role === 'student' ? actor.id : linkedStudentId;
 
-  let rooms = snapshot.rooms || [];
-  if (!manager) rooms = rooms.filter((room) => canAccessRoom(actor, room));
+  let rooms = (snapshot.rooms || []).filter((room) => canAccessRoom(actor, room));
   const roomIds = new Set(rooms.map((room) => room.id));
 
   let profiles = snapshot.profiles || [];
@@ -319,7 +363,15 @@ export function filterSnapshotForActor(snapshot, actor) {
     notes: (snapshot.notes || []).filter((item) => manager || matchesVisibleSubject(actor, item)),
     quizzes: (snapshot.quizzes || []).filter((item) => manager || matchesVisibleSubject(actor, item)),
     flashcards: (snapshot.flashcards || []).filter((item) => manager || matchesVisibleSubject(actor, item)),
-    rooms,
+    rooms: rooms.map((room) => {
+      const mutedForActor = Array.isArray(room.muted_user_ids) && room.muted_user_ids.map(String).includes(String(actor.id));
+      return {
+        ...room,
+        muted_for_actor: mutedForActor,
+        muted_user_ids: mutedForActor ? [String(actor.id)] : [],
+        left_user_ids: Array.isArray(room.left_user_ids) ? room.left_user_ids : []
+      };
+    }),
     messages: (snapshot.messages || []).filter((message) => roomIds.has(message.room_id)),
     broadcasts: snapshot.broadcasts || [],
     enquiries: manager ? snapshot.enquiries || [] : []

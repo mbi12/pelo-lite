@@ -53,6 +53,7 @@ import {
   uploadAndCacheMediaFile
 } from './offlineStore.js';
 import { openInAppMediaViewer, renderAttachmentGalleryHTML } from './mediaViewer.js';
+import { CHAT_THEMES, buildChatExportText, filterClearedChatMessages, getChatRoomPreferences, updateChatRoomPreferences } from './chatMenu.js';
 import { getBotswanaContactNumbers } from './contactUtils.js';
 import { buildProgressSummary, buildProgressReportText, buildHomeworkCalendar } from './progressUtils.js';
 import { attendanceApi, startAttendanceCamera, stopAttendanceCamera, decodeAttendanceImage } from './attendanceClient.js';
@@ -668,15 +669,70 @@ function getEditableSubjectsForUser(user) {
 }
 
 /* Quiet single-button ⋯ action menu — replaces cluttered side-by-side Edit/Delete button pairs */
-function renderMoreMenu(itemsHtml) {
+function renderMoreMenu(itemsHtml, label = 'More actions', menuClass = '') {
   return `
-    <details class="row-more-menu">
-      <summary class="row-more-trigger" aria-label="More actions" title="Options">${ICONS.dots}</summary>
+    <details class="row-more-menu ${esc(menuClass)}">
+      <summary class="row-more-trigger" aria-label="${esc(label)}" title="Options">${ICONS.dots}</summary>
       <div class="row-more-popover">
         ${itemsHtml}
       </div>
     </details>
   `;
+}
+
+function renderChatRoomMenuHTML(room, user, prefs) {
+  const isGroup = room?.room_type === 'group';
+  const isMuted = isRoomMutedForUser(room, user?.id);
+  const listLabel = prefs?.saved ? 'Remove from list' : 'Add to list';
+  const shortcutLabel = prefs?.shortcut ? 'Remove shortcut' : 'Add shortcut';
+  return renderMoreMenu(`
+    <button type="button" class="more-menu-item" data-chat-action="toggle-list">${ICONS.bookmark} ${listLabel}</button>
+    <button type="button" class="more-menu-item" data-chat-action="info">${ICONS.users} ${isGroup ? 'Group info' : 'Chat info'}</button>
+    <button type="button" class="more-menu-item" data-chat-action="media">${ICONS.photo} ${isGroup ? 'Group media' : 'Chat media'}</button>
+    <button type="button" class="more-menu-item" data-chat-action="search">${ICONS.search} Search</button>
+    <button type="button" class="more-menu-item" data-chat-action="mute">${ICONS.broadcast} ${isMuted ? 'Unmute notifications' : 'Mute notifications'}</button>
+    <button type="button" class="more-menu-item" data-chat-action="theme">${ICONS.toolkit} Chat theme</button>
+    <details class="chat-more-submenu">
+      <summary class="more-menu-item chat-more-submenu-trigger"><span>${ICONS.dots} More</span><span class="chat-more-chevron" aria-hidden="true">›</span></summary>
+      <div class="chat-more-submenu-list">
+        <button type="button" class="more-menu-item is-danger" data-chat-action="clear">${ICONS.trash} Clear chat</button>
+        <button type="button" class="more-menu-item" data-chat-action="export">${ICONS.download} Export chat</button>
+        <button type="button" class="more-menu-item" data-chat-action="shortcut">${ICONS.plus} ${shortcutLabel}</button>
+        <button type="button" class="more-menu-item" data-chat-action="toggle-list">${ICONS.bookmark} ${listLabel}</button>
+        <button type="button" class="more-menu-item is-danger" data-chat-action="report">${ICONS.broadcast} Report</button>
+        ${isGroup ? `<button type="button" class="more-menu-item is-danger" data-chat-action="leave">${ICONS.logout} Leave group</button>` : ''}
+      </div>
+    </details>
+    ${canEditEverything(user) ? `
+      <div class="chat-menu-divider" role="separator"></div>
+      <button type="button" class="more-menu-item" data-edit-room="${esc(room.id)}">${ICONS.edit} Edit Channel</button>
+      <button type="button" class="more-menu-item is-danger" data-del-room="${esc(room.id)}">${ICONS.trash} Delete Channel</button>
+    ` : ''}
+  `, `${isGroup ? 'Group' : 'Chat'} options`, 'chat-room-more-menu');
+}
+
+function positionChatRoomMenu(menu) {
+  const trigger = menu?.querySelector('.row-more-trigger');
+  const popover = menu?.querySelector('.row-more-popover');
+  if (!trigger || !popover || !menu.open) return;
+  const rect = trigger.getBoundingClientRect();
+  const viewportHeight = window.visualViewport?.height || window.innerHeight;
+  const viewportWidth = window.visualViewport?.width || window.innerWidth;
+  const spaceBelow = Math.max(0, viewportHeight - rect.bottom - 12);
+  const spaceAbove = Math.max(0, rect.top - 12);
+  const desiredHeight = Math.min(popover.scrollHeight || 420, viewportHeight - 20);
+  const openAbove = spaceBelow < Math.min(desiredHeight, 240) && spaceAbove > spaceBelow;
+  const available = Math.max(120, openAbove ? spaceAbove : spaceBelow);
+  const height = Math.min(desiredHeight, available);
+  const width = Math.min(272, viewportWidth - 16);
+  popover.style.position = 'fixed';
+  popover.style.width = `${width}px`;
+  popover.style.maxHeight = `${height}px`;
+  popover.style.left = 'auto';
+  popover.style.right = `${Math.max(8, viewportWidth - rect.right)}px`;
+  popover.style.top = openAbove
+    ? `${Math.max(8, rect.top - height - 6)}px`
+    : `${Math.min(viewportHeight - height - 8, rect.bottom + 6)}px`;
 }
 
 // Explicit labels keep less common actions discoverable without crowding the page.
@@ -861,8 +917,9 @@ function getVisibleTimetables(user) {
 
 function getVisibleRooms(user, snapshot = vaultState) {
   if (!user || user.role === 'visitor') return [];
-  if (canEditEverything(user)) return snapshot.rooms || [];
-  return (snapshot.rooms || []).filter((r) => {
+  const availableRooms = (snapshot.rooms || []).filter((room) => !isRoomLeftForUser(room, user.id));
+  if (canEditEverything(user)) return availableRooms;
+  return availableRooms.filter((r) => {
     const isMember = (r.participant_ids || []).includes(user.id);
     if (user.role === 'parent') {
       // Parents only see direct 1:1 teacher & academy channels, never student peer study groups
@@ -885,6 +942,33 @@ function getActiveRoom(user) {
 function getRoomReads() {
   if (!vaultState.roomReads || typeof vaultState.roomReads !== 'object') vaultState.roomReads = {};
   return vaultState.roomReads;
+}
+
+function isRoomLeftForUser(room, userId) {
+  const id = String(userId || '');
+  return Boolean(id && (room?.left_for_actor || (Array.isArray(room?.left_user_ids) && room.left_user_ids.map(String).includes(id))));
+}
+
+function isRoomMutedForUser(room, userId) {
+  const id = String(userId || '');
+  return Boolean(id && (room?.muted_for_actor || (Array.isArray(room?.muted_user_ids) && room.muted_user_ids.map(String).includes(id))));
+}
+
+function getChatRoomPrefs(userId, roomId) {
+  return getChatRoomPreferences(personalState, userId, roomId);
+}
+
+function updateChatRoomPrefs(userId, roomId, patch) {
+  const next = updateChatRoomPreferences(personalState, userId, roomId, patch);
+  savePersonal(personalState);
+  return next;
+}
+
+function getChatRoomMessages(roomId, userId, messages = vaultState.messages || []) {
+  if (!roomId) return [];
+  const prefs = getChatRoomPrefs(userId, roomId);
+  const roomMessages = messages.filter((message) => message.room_id === roomId);
+  return filterClearedChatMessages(roomMessages, prefs);
 }
 
 function ensureRoomBaselines(rooms, user) {
@@ -1033,6 +1117,7 @@ function getRoomDisplayMeta(room, currentUser) {
       (p) =>
         p.status === 'active' &&
         p.role !== 'visitor' &&
+        !isRoomLeftForUser(room, p.id) &&
         ((room.participant_ids || []).includes(p.id) ||
           (room.subject && (p.role === 'student' || p.role === 'teacher') && matchesUserSubject(p, room.subject)))
     );
@@ -1151,7 +1236,8 @@ function applyRoomListFilter() {
     const matchesMode =
       mode === 'all' ||
       (mode === 'unread' && row.classList.contains('is-unread')) ||
-      (mode === 'groups' && type === 'group');
+      (mode === 'groups' && type === 'group') ||
+      (mode === 'saved' && row.dataset.roomSaved === 'true');
     row.hidden = !(matchesQuery && matchesMode);
   }
   for (const chip of document.querySelectorAll('.room-chip')) {
@@ -1552,7 +1638,13 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
   return rooms
     .map((r) => {
       const meta = getRoomDisplayMeta(r, user);
-      const lastMsg = latestByRoom.get(r.id);
+      const prefs = getChatRoomPrefs(user.id, r.id);
+      let lastMsg = latestByRoom.get(r.id);
+      if (prefs.clearedAt || prefs.clearedMessageIds.length) {
+        const visibleMessages = getChatRoomMessages(r.id, user.id);
+        lastMsg = visibleMessages[visibleMessages.length - 1];
+      }
+      const isMuted = isRoomMutedForUser(r, user.id);
       const lastTime = lastMsg ? formatMessageTime(lastMsg.created_at) : '';
       const previewLine = lastMsg
         ? `${lastMsg.sender_id === user.id ? 'You: ' : `${lastMsg.sender_name.split(' ')[0]}: `}${
@@ -1566,11 +1658,11 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
       const isSelected = activeRoom?.id === r.id;
       return `
         <button type="button" class="room-btn ${isSelected ? 'is-active' : ''}${unread ? ' is-unread' : ''}"
-          data-room-id="${esc(r.id)}" data-room-type="${esc(r.room_type || '')}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          data-room-id="${esc(r.id)}" data-room-type="${esc(r.room_type || '')}" data-room-saved="${prefs.saved ? 'true' : 'false'}" aria-pressed="${isSelected ? 'true' : 'false'}">
           ${renderRoomAvatarWithPresenceHTML(r, meta, 48)}
           <span class="room-copy">
             <span class="room-row-heading">
-              <span class="row-title">${esc(meta.title)}</span>
+              <span class="row-title">${esc(meta.title)}${prefs.saved ? '<span class="room-list-mark" title="In your list" aria-label="In your list">★</span>' : ''}${isMuted ? '<span class="room-muted-mark" title="Notifications muted" aria-label="Notifications muted">🔕</span>' : ''}</span>
               ${lastTime ? `<span class="msg-time">${esc(lastTime)}</span>` : ''}
             </span>
             <span class="room-row-preview">
@@ -1624,7 +1716,7 @@ function updateActiveViewWithoutDroppingInput() {
     const activeRoom = user ? getActiveRoom(user) : null;
     const scrollEl = document.getElementById('chat-messages-scroll');
     if (user && activeRoom && scrollEl) {
-      const roomMessages = (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id);
+      const roomMessages = getChatRoomMessages(activeRoom.id, user.id);
       const wasNearBottom = scrollEl.scrollHeight - scrollEl.scrollTop - scrollEl.clientHeight < 60;
       const oldTop = scrollEl.scrollTop;
       const previousIds = captureChatMessageIds(scrollEl);
@@ -4734,9 +4826,12 @@ function buildMessagesStage(user) {
   const rooms = getVisibleRooms(user);
   const unreadRoomCount = [...getUnreadRoomCounts(user, rooms).values()].filter((count) => count > 0).length;
   const groupRoomCount = rooms.filter((room) => room.room_type === 'group').length;
+  const savedRoomCount = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).saved).length;
   const activeRoom = getActiveRoom(user);
   const activeMeta = activeRoom ? getRoomDisplayMeta(activeRoom, user) : null;
-  const roomMessages = activeRoom ? (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id) : [];
+  const activeRoomPrefs = activeRoom ? getChatRoomPrefs(user.id, activeRoom.id) : null;
+  const roomMessages = activeRoom ? getChatRoomMessages(activeRoom.id, user.id) : [];
+  const shortcutRooms = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).shortcut);
   const editingRoom = ui.editingRoomId ? rooms.find((r) => r.id === ui.editingRoomId) : null;
 
   const activeProfiles = (vaultState.profiles || []).filter(
@@ -4938,6 +5033,17 @@ function buildMessagesStage(user) {
     <div class="${splitClasses}">
       <aside class="room-list-pane" aria-label="Conversations">
         <span class="row-sub room-list-eyebrow">Conversations · ${rooms.length}</span>
+        ${shortcutRooms.length ? `
+          <div class="chat-shortcut-panel" aria-label="Chat shortcuts">
+            <span class="chat-shortcut-label">Quick access</span>
+            <div class="chat-shortcut-chips">
+              ${shortcutRooms.slice(0, 6).map((room) => {
+                const meta = getRoomDisplayMeta(room, user);
+                return `<button type="button" class="chat-shortcut-chip" data-chat-shortcut="${esc(room.id)}" title="Open ${esc(meta.title)}">${esc(meta.title)}</button>`;
+              }).join('')}
+            </div>
+          </div>
+        ` : ''}
         <label class="room-search-shell" for="room-search-input">
           ${ICONS.search}
           <input id="room-search-input" type="search" placeholder="Search conversations…" autocomplete="off" value="${esc(
@@ -4954,6 +5060,9 @@ function buildMessagesStage(user) {
           <button type="button" class="room-chip${ui.roomFilter === 'groups' ? ' is-active' : ''}" data-room-filter="groups" aria-pressed="${ui.roomFilter === 'groups'}">
             <span>Groups</span><span class="room-chip-count">${groupRoomCount}</span>
           </button>
+          <button type="button" class="room-chip${ui.roomFilter === 'saved' ? ' is-active' : ''}" data-room-filter="saved" aria-pressed="${ui.roomFilter === 'saved'}">
+            <span>Saved</span><span class="room-chip-count">${savedRoomCount}</span>
+          </button>
         </div>
         <div id="chat-room-list-items" style="display:flex;flex-direction:column;">${renderRoomListButtonsHTML(
           rooms,
@@ -4962,7 +5071,7 @@ function buildMessagesStage(user) {
         )}</div>
       </aside>
 
-      <section class="chat-stage-pane" aria-label="Conversation thread">
+      <section class="chat-stage-pane" data-chat-theme="${esc(activeRoomPrefs?.theme || 'classic')}" aria-label="Conversation thread">
         ${
           activeRoom
             ? `
@@ -4987,14 +5096,7 @@ function buildMessagesStage(user) {
                   ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
                   : ''
               }
-              ${
-                superEdit
-                  ? renderMoreMenu(`
-                      <button type="button" class="more-menu-item" data-edit-room="${esc(activeRoom.id)}">${ICONS.edit} Edit Channel</button>
-                      <button type="button" class="more-menu-item is-danger" data-del-room="${esc(activeRoom.id)}">${ICONS.trash} Delete Channel</button>
-                    `)
-                  : ''
-              }
+              ${renderChatRoomMenuHTML(activeRoom, user, activeRoomPrefs)}
             </div>
           </div>
 
@@ -6692,6 +6794,346 @@ function downloadTextFile(fileName, content, mimeType = 'text/plain;charset=utf-
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let activeChatDialogCleanup = null;
+
+function closeChatActionDialog() {
+  if (activeChatDialogCleanup) activeChatDialogCleanup();
+}
+
+function openChatActionDialog({ title, subtitle = '', bodyHtml = '', footerHtml = '' }) {
+  closeChatActionDialog();
+  const activeElement = document.activeElement;
+  const previousFocus = activeElement?.closest?.('.chat-room-more-menu')
+    ?.querySelector('.row-more-trigger') || activeElement;
+  const previousOverflow = document.body.style.overflow;
+  const overlay = document.createElement('div');
+  overlay.className = 'chat-action-backdrop';
+  overlay.innerHTML = `
+    <section class="chat-action-card" role="dialog" aria-modal="true" aria-labelledby="chat-action-dialog-title">
+      <header class="chat-action-header">
+        <div class="chat-action-heading">
+          <h2 id="chat-action-dialog-title">${esc(title)}</h2>
+          ${subtitle ? `<p>${esc(subtitle)}</p>` : ''}
+        </div>
+        <button type="button" class="chat-action-close" data-chat-dialog-close aria-label="Close dialog">${ICONS.close}</button>
+      </header>
+      <div class="chat-action-body">${bodyHtml}</div>
+      ${footerHtml ? `<footer class="chat-action-footer">${footerHtml}</footer>` : ''}
+    </section>
+  `;
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+
+  let open = true;
+  const getFocusableElements = () => [...overlay.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter((element) => !element.hidden && element.getAttribute('aria-hidden') !== 'true');
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = getFocusableElements();
+    if (!focusable.length) {
+      event.preventDefault();
+      overlay.querySelector('.chat-action-card')?.focus?.();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  const close = () => {
+    if (!open) return;
+    open = false;
+    window.removeEventListener('keydown', onKeyDown);
+    overlay.remove();
+    document.body.style.overflow = previousOverflow;
+    if (activeChatDialogCleanup === close) activeChatDialogCleanup = null;
+    if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
+  };
+  activeChatDialogCleanup = close;
+  overlay.addEventListener('click', (event) => {
+    if (event.target === overlay) close();
+  });
+  overlay.querySelectorAll('[data-chat-dialog-close]').forEach((button) => {
+    button.addEventListener('click', close);
+  });
+  window.addEventListener('keydown', onKeyDown);
+  requestAnimationFrame(() => {
+    const initialFocus = overlay.querySelector('[autofocus]') || overlay.querySelector('.chat-action-close');
+    initialFocus?.focus?.({ preventScroll: true });
+  });
+  return { overlay, close };
+}
+
+function getChatInfoMembers(room) {
+  const profiles = vaultState.profiles || [];
+  if (room?.room_type !== 'group') {
+    const participantIds = new Set((room?.participant_ids || []).map(String));
+    return profiles.filter((profile) => participantIds.has(String(profile.id)) && profile.status === 'active');
+  }
+  const participantIds = new Set((room.participant_ids || []).map(String));
+  return profiles.filter((profile) =>
+    profile.status === 'active' &&
+    profile.role !== 'visitor' &&
+    !isRoomLeftForUser(room, profile.id) &&
+    (participantIds.has(String(profile.id)) ||
+      (room.subject && ['student', 'teacher'].includes(profile.role) && matchesUserSubject(profile, room.subject)))
+  );
+}
+
+function openChatInfoDialog(room) {
+  const isGroup = room?.room_type === 'group';
+  const members = getChatInfoMembers(room);
+  const owner = (vaultState.profiles || []).find((profile) => profile.id === room?.created_by_id);
+  const memberRows = members.length
+    ? members.slice(0, 80).map((member) => `
+        <li class="chat-info-member">
+          <span class="chat-info-member-avatar">${esc(initials(member.name || 'IT'))}</span>
+          <span><strong>${esc(member.name || 'Member')}</strong><small>${esc(formatRoleLabel(member.role))}</small></span>
+        </li>
+      `).join('')
+    : '<li class="chat-info-empty">Member details are not available on this device.</li>';
+  const moreMembers = members.length > 80 ? `<li class="chat-info-empty">And ${members.length - 80} more members</li>` : '';
+  const bodyHtml = `
+    <div class="chat-info-summary">
+      <div class="chat-info-field"><span>${isGroup ? 'Subject' : 'Conversation'}</span><strong>${esc(room?.subject || room?.members_label || (isGroup ? 'Study group' : 'Direct chat'))}</strong></div>
+      ${room?.members_label ? `<div class="chat-info-field"><span>About</span><strong>${esc(room.members_label)}</strong></div>` : ''}
+      <div class="chat-info-field"><span>Created by</span><strong>${esc(room?.created_by_name || owner?.name || 'i-tutor')}</strong></div>
+      <div class="chat-info-field"><span>Members</span><strong>${members.length}</strong></div>
+    </div>
+    <h3 class="chat-dialog-section-title">${isGroup ? 'Group members' : 'People in this chat'}</h3>
+    <ul class="chat-info-member-list">${memberRows}${moreMembers}</ul>
+  `;
+  openChatActionDialog({
+    title: isGroup ? 'Group info' : 'Chat info',
+    subtitle: room?.name || 'Conversation details',
+    bodyHtml
+  });
+}
+
+function openChatMediaDialog(room, messages) {
+  const media = messages.flatMap((message) =>
+    (Array.isArray(message.attachments) ? message.attachments : []).map((attachment) => ({ message, attachment }))
+  );
+  const title = room?.room_type === 'group' ? 'Group media' : 'Chat media';
+  if (!media.length) {
+    openChatActionDialog({
+      title,
+      subtitle: 'Shared photos, videos and files',
+      bodyHtml: '<div class="chat-dialog-empty">No media or files have been shared in this chat yet.</div>'
+    });
+    return;
+  }
+  const rows = media.map(({ message, attachment }, index) => {
+    const name = attachment?.name || (attachment?.kind === 'image' ? 'Photo' : 'Attachment');
+    const sender = message.sender_name || 'Member';
+    const time = formatChatTime(message.created_at);
+    const kind = String(attachment?.kind || attachment?.mime || 'File').split('/').pop().toUpperCase();
+    return `
+      <button type="button" class="chat-media-row" data-chat-media-index="${index}" aria-label="Open ${esc(name)}">
+        <span class="chat-media-icon">${ICONS.paperclip}</span>
+        <span class="chat-media-copy"><strong>${esc(name)}</strong><small>${esc(sender)}${time ? ` · ${esc(time)}` : ''}</small></span>
+        <span class="chat-media-kind">${esc(kind)}</span>
+      </button>
+    `;
+  }).join('');
+  const dialog = openChatActionDialog({
+    title,
+    subtitle: `${media.length} ${media.length === 1 ? 'item' : 'items'} shared`,
+    bodyHtml: `<div class="chat-media-list">${rows}</div>`
+  });
+  dialog.overlay.querySelectorAll('[data-chat-media-index]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const item = media[Number(button.dataset.chatMediaIndex)];
+      if (!item) return;
+      dialog.close();
+      void openInAppMediaViewer(item.attachment);
+    });
+  });
+}
+
+function openChatSearchDialog(room, messages) {
+  const title = room?.room_type === 'group' ? 'Search group' : 'Search chat';
+  const dialog = openChatActionDialog({
+    title,
+    subtitle: room?.name || 'Search messages and attachment names',
+    bodyHtml: `
+      <label class="chat-search-dialog-label" for="chat-search-dialog-input">Search messages
+        <input id="chat-search-dialog-input" class="field-input" type="search" placeholder="Search this chat…" autocomplete="off" autofocus />
+      </label>
+      <p class="chat-search-result-count" id="chat-search-result-count" aria-live="polite">Enter a word or phrase to search.</p>
+      <div class="chat-search-results" id="chat-search-results"></div>
+    `
+  });
+  const input = dialog.overlay.querySelector('#chat-search-dialog-input');
+  const count = dialog.overlay.querySelector('#chat-search-result-count');
+  const results = dialog.overlay.querySelector('#chat-search-results');
+  const renderResults = () => {
+    const query = String(input?.value || '').trim().toLocaleLowerCase();
+    if (!query) {
+      if (count) count.textContent = 'Enter a word or phrase to search.';
+      if (results) results.innerHTML = '';
+      return;
+    }
+    const matches = messages.filter((message) => {
+      const attachments = (Array.isArray(message.attachments) ? message.attachments : []).map((item) => item?.name || '').join(' ');
+      return `${message.body || ''} ${message.sender_name || ''} ${attachments}`.toLocaleLowerCase().includes(query);
+    }).reverse();
+    if (count) count.textContent = matches.length
+      ? `${matches.length} ${matches.length === 1 ? 'result' : 'results'}${matches.length > 50 ? ' · showing newest 50' : ''}`
+      : 'No matching messages.';
+    if (!results) return;
+    results.innerHTML = matches.slice(0, 50).map((message) => {
+      const attachments = (Array.isArray(message.attachments) ? message.attachments : []).map((item) => item?.name || 'Attachment');
+      const excerpt = String(message.body || attachments.map((name) => `📎 ${name}`).join(', ') || 'Attachment')
+        .replace(/\s+/g, ' ').trim();
+      const summary = Array.from(excerpt).slice(0, 140).join('');
+      const time = formatChatTime(message.created_at);
+      return `<button type="button" class="chat-search-result" data-chat-search-result="${esc(message.id)}">
+        <span class="chat-search-result-heading"><strong>${esc(message.sender_name || 'Member')}</strong><small>${esc(time || '')}</small></span>
+        <span>${esc(summary)}${summary.length < excerpt.length ? '…' : ''}</span>
+      </button>`;
+    }).join('');
+  };
+  input?.addEventListener('input', renderResults);
+  results?.addEventListener('click', (event) => {
+    const result = event.target?.closest?.('[data-chat-search-result]');
+    if (!result) return;
+    const messageId = result.dataset.chatSearchResult;
+    dialog.close();
+    const scroll = document.getElementById('chat-messages-scroll');
+    const target = [...(scroll?.querySelectorAll('.msg-bubble[data-message-id]') || [])]
+      .find((bubble) => bubble.dataset.messageId === messageId);
+    if (target) {
+      target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      target.classList.add('is-search-highlight');
+      setTimeout(() => target.classList.remove('is-search-highlight'), 2200);
+    }
+  });
+}
+
+function openChatThemeDialog(room, user) {
+  const current = getChatRoomPrefs(user.id, room.id).theme;
+  const dialog = openChatActionDialog({
+    title: 'Chat theme',
+    subtitle: 'Choose a colour for this conversation. Only you will see it.',
+    bodyHtml: `<div class="chat-theme-options" role="group" aria-label="Chat theme">
+      ${CHAT_THEMES.map((theme) => `
+        <button type="button" class="chat-theme-option" data-chat-theme-choice="${theme.id}" aria-pressed="${theme.id === current}">
+          <span class="chat-theme-swatch" style="--chat-theme-swatch:${theme.color}"></span>
+          <span>${esc(theme.label)}</span>
+          ${theme.id === current ? '<span class="chat-theme-check" aria-hidden="true">✓</span>' : ''}
+        </button>
+      `).join('')}
+    </div>`
+  });
+  dialog.overlay.querySelectorAll('[data-chat-theme-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const themeId = button.dataset.chatThemeChoice;
+      const theme = CHAT_THEMES.find((item) => item.id === themeId);
+      if (!theme) return;
+      updateChatRoomPrefs(user.id, room.id, { theme: theme.id });
+      document.querySelector('.chat-stage-pane')?.setAttribute('data-chat-theme', theme.id);
+      dialog.overlay.querySelectorAll('[data-chat-theme-choice]').forEach((option) => {
+        const selected = option.dataset.chatThemeChoice === theme.id;
+        option.setAttribute('aria-pressed', String(selected));
+        option.querySelector('.chat-theme-check')?.remove();
+        if (selected) option.insertAdjacentHTML('beforeend', '<span class="chat-theme-check" aria-hidden="true">✓</span>');
+      });
+      showToast(`${theme.label} chat theme applied.`);
+    });
+  });
+}
+
+function openClearChatConfirmation(room, user, messages) {
+  if (!messages.length) {
+    showToast('This chat is already clear.');
+    return;
+  }
+  const dialog = openChatActionDialog({
+    title: 'Clear chat?',
+    subtitle: room?.name || 'Conversation',
+    bodyHtml: `<div class="chat-dialog-warning">This clears ${messages.length} ${messages.length === 1 ? 'message' : 'messages'} from your view on this device. Messages and attachments are not deleted for anyone else. New messages will still appear.</div>`,
+    footerHtml: '<button type="button" class="outline-btn" data-chat-dialog-close>Cancel</button><button type="button" class="chat-dialog-danger-btn" data-chat-confirm-clear>Clear chat</button>'
+  });
+  dialog.overlay.querySelector('[data-chat-confirm-clear]')?.addEventListener('click', () => {
+    const prefs = getChatRoomPrefs(user.id, room.id);
+    const clearedMessageIds = [...new Set([...prefs.clearedMessageIds, ...messages.map((message) => String(message.id))])];
+    updateChatRoomPrefs(user.id, room.id, { clearedAt: new Date().toISOString(), clearedMessageIds });
+    markRoomRead(room.id);
+    dialog.close();
+    renderApp({ preserveScroll: false });
+    showToast('Chat cleared on this device.');
+  });
+}
+
+function openLeaveGroupConfirmation(room, user) {
+  const dialog = openChatActionDialog({
+    title: 'Leave group?',
+    subtitle: room?.name || 'Study group',
+    bodyHtml: '<div class="chat-dialog-warning">You will stop receiving messages and the group will disappear from your conversations. The group and its history remain available to everyone else.</div>',
+    footerHtml: '<button type="button" class="outline-btn" data-chat-dialog-close>Cancel</button><button type="button" class="chat-dialog-danger-btn" data-chat-confirm-leave>Leave group</button>'
+  });
+  dialog.overlay.querySelector('[data-chat-confirm-leave]')?.addEventListener('click', () => {
+    dialog.close();
+    ui.selectedRoomId = null;
+    ui.mobileChatThreadOpen = false;
+    void performActionAndSync('LEAVE_ROOM', { id: room.id, user_id: user.id }, 'You left the group.')
+      .catch((error) => showToast(error.message || 'Could not leave this group.'));
+  });
+}
+
+function openChatReportDialog(room, user, roomTitle) {
+  const reasons = ['Spam or unwanted messages', 'Harassment or bullying', 'Inappropriate content', 'Something else'];
+  const dialog = openChatActionDialog({
+    title: 'Report chat',
+    subtitle: 'Contact i-tutor support',
+    bodyHtml: `
+      <p class="chat-report-note">This opens your email app. Nothing is sent until you review and send the email. Chat messages and attachments are not included.</p>
+      <fieldset class="chat-report-reasons"><legend>Why are you reporting this chat?</legend>
+        ${reasons.map((reason, index) => `<label><input type="radio" name="chat-report-reason" value="${esc(reason)}" ${index === 0 ? 'checked' : ''} /><span>${esc(reason)}</span></label>`).join('')}
+      </fieldset>
+      <label class="chat-search-dialog-label" for="chat-report-details">Details (optional)
+        <textarea id="chat-report-details" class="field-input" rows="4" maxlength="1200" placeholder="Tell support what happened…"></textarea>
+      </label>
+    `,
+    footerHtml: '<button type="button" class="outline-btn" data-chat-dialog-close>Cancel</button><button type="button" class="dark-cta-btn" data-chat-report-submit>Open email app</button>'
+  });
+  dialog.overlay.querySelector('[data-chat-report-submit]')?.addEventListener('click', () => {
+    const support = String(vaultState.tuitionInfo?.contacts?.email || 'i-tutor@gmail.com').trim();
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support) ? support : 'i-tutor@gmail.com';
+    const reason = dialog.overlay.querySelector('[name="chat-report-reason"]:checked')?.value || 'Something else';
+    const details = String(dialog.overlay.querySelector('#chat-report-details')?.value || '').trim().slice(0, 1200);
+    const subject = `i-tutor chat report: ${roomTitle}`;
+    const body = [
+      'Please review this chat report.',
+      '',
+      `Chat: ${roomTitle}`,
+      `Chat ID: ${room.id}`,
+      `Reported by: ${user.name} (${user.id})`,
+      `Reason: ${reason}`,
+      `Details: ${details || '(none supplied)'}`
+    ].join('\n');
+    const mail = document.createElement('a');
+    mail.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    mail.hidden = true;
+    document.body.appendChild(mail);
+    mail.click();
+    mail.remove();
+    dialog.close();
+    showToast('Your email app should open with the report ready to send.');
+  });
+}
+
 function attendanceScreenIsActive(user = getActiveUser()) {
   return Boolean(user && user.role !== 'visitor' && ui.view === 'broadcasts' && ui.broadcastSubtab === 'attendance');
 }
@@ -7073,6 +7515,9 @@ function bindWorkspaceEvents(user) {
         document.querySelectorAll('.row-more-menu[open]').forEach((other) => {
           if (other !== menuEl) other.open = false;
         });
+        if (menuEl.classList.contains('chat-room-more-menu')) {
+          requestAnimationFrame(() => positionChatRoomMenu(menuEl));
+        }
       }
     });
   });
@@ -8832,6 +9277,65 @@ function bindWorkspaceEvents(user) {
     });
   });
 
+  document.querySelectorAll('[data-chat-shortcut]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ui.selectedRoomId = btn.dataset.chatShortcut;
+      ui.mobileChatThreadOpen = true;
+      ui.mobileSearchOpen = false;
+      ui.editingMessageId = null;
+      renderApp({ preserveScroll: false });
+      scrollChatToBottom();
+      if (window.innerWidth <= 920) {
+        requestAnimationFrame(() => document.getElementById('chat-header-title')?.focus({ preventScroll: true }));
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-chat-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const room = (vaultState.rooms || []).find((item) => item.id === (document.getElementById('send-msg-form')?.dataset.roomId || ui.selectedRoomId));
+      if (!room || !user || user.role === 'visitor') return;
+      const roomTitle = getRoomDisplayMeta(room, user)?.title || room.name || 'Chat';
+      const messages = getChatRoomMessages(room.id, user.id);
+      const prefs = getChatRoomPrefs(user.id, room.id);
+      const action = btn.dataset.chatAction;
+      btn.closest('.chat-room-more-menu')?.removeAttribute('open');
+      if (action === 'toggle-list') {
+        const saved = !prefs.saved;
+        updateChatRoomPrefs(user.id, room.id, { saved });
+        renderApp({ preserveScroll: true });
+        showToast(saved ? 'Added to your Saved chats list.' : 'Removed from your Saved chats list.');
+      } else if (action === 'shortcut') {
+        const shortcut = !prefs.shortcut;
+        updateChatRoomPrefs(user.id, room.id, { shortcut });
+        renderApp({ preserveScroll: true });
+        showToast(shortcut ? 'Chat shortcut added to Quick access.' : 'Chat shortcut removed.');
+      } else if (action === 'mute') {
+        const muted = !isRoomMutedForUser(room, user.id);
+        void performActionAndSync('MUTE_ROOM', { id: room.id, user_id: user.id, muted }, muted ? 'Notifications muted for this chat.' : 'Notifications unmuted for this chat.')
+          .catch((error) => showToast(error.message || 'Could not update notification settings.'));
+      } else if (action === 'info') {
+        openChatInfoDialog(room);
+      } else if (action === 'media') {
+        openChatMediaDialog(room, messages);
+      } else if (action === 'search') {
+        openChatSearchDialog(room, messages);
+      } else if (action === 'theme') {
+        openChatThemeDialog(room, user);
+      } else if (action === 'clear') {
+        openClearChatConfirmation(room, user, messages);
+      } else if (action === 'export') {
+        const slug = roomTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chat';
+        downloadTextFile(`${slug}-chat-export.txt`, buildChatExportText(roomTitle, messages));
+        showToast('Chat export downloaded.');
+      } else if (action === 'report') {
+        openChatReportDialog(room, user, roomTitle);
+      } else if (action === 'leave' && room.room_type === 'group') {
+        openLeaveGroupConfirmation(room, user);
+      }
+    });
+  });
+
   document.getElementById('mobile-chat-back-btn')?.addEventListener('click', () => {
     ui.mobileChatThreadOpen = false;
     renderApp({ preserveScroll: false });
@@ -10014,6 +10518,8 @@ window.addEventListener(
 
 window.addEventListener('resize', () => {
   if (activeFloatingPopover) closeActiveInAppPopover();
+  const chatMenu = document.querySelector('.chat-room-more-menu[open]');
+  if (chatMenu) positionChatRoomMenu(chatMenu);
   positionNavHighlights();
 });
 
@@ -10089,7 +10595,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const snapshot = event.detail;
     const user = getActiveUser();
     const userId = user && user.role !== 'visitor' ? user.id : null;
-    const incoming = trackMessages(userId, snapshot.messages || [], new Set(getVisibleRooms(user, snapshot).map((r) => r.id)));
+    const visibleRooms = getVisibleRooms(user, snapshot);
+    const mutedRoomIds = new Set(visibleRooms.filter((room) => isRoomMutedForUser(room, userId)).map((room) => room.id));
+    const trackedIncoming = trackMessages(userId, snapshot.messages || [], new Set(visibleRooms.map((room) => room.id)));
+    const incoming = trackedIncoming.filter((message) => !mutedRoomIds.has(message.room_id));
     const settings = getAlertSettings(userId);
     if (!incoming.length || !settings.enabled) return;
     const latest = incoming[incoming.length - 1];
@@ -10144,7 +10653,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=35', { updateViaCache: 'none' })
+      .register('/sw.js?v=36', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

@@ -312,6 +312,7 @@ function createDefaultPersonalState() {
     masteredCardIds: ['fc-1', 'fc-4', 'fc-5', 'fc-6'],
     bookmarkedNoteIds: ['note-trig', 'note-newton'],
     assignmentDrafts: {},
+    chatPreferencesByUser: {},
     scratchpad: 'sin(2x) = 2 sin x cos x\ncos(2x) = 1 - 2sin²x\nRemember to convert cm³ ÷ 1000 = dm³!',
     tasks: [
       { id: 'tk-1', title: 'Complete Trig Remote Worksheet 4', subject: 'Mathematics', done: false },
@@ -398,7 +399,11 @@ export function loadPersonal() {
       ...parsed,
       subjectConfidence: { ...def.subjectConfidence, ...(parsed.subjectConfidence || {}) },
       masteredCardIds: Array.isArray(parsed.masteredCardIds) ? parsed.masteredCardIds : def.masteredCardIds,
-      assignmentDrafts: parsed.assignmentDrafts || {}
+      assignmentDrafts: parsed.assignmentDrafts || {},
+      chatPreferencesByUser:
+        parsed.chatPreferencesByUser && typeof parsed.chatPreferencesByUser === 'object' && !Array.isArray(parsed.chatPreferencesByUser)
+          ? parsed.chatPreferencesByUser
+          : {}
     };
   } catch {
     return def;
@@ -669,6 +674,26 @@ export function applyActionToVault(vault, action) {
       vault.rooms = (vault.rooms || []).filter((r) => r.id !== p.id);
       vault.messages = (vault.messages || []).filter((m) => m.room_id !== p.id);
       break;
+    case 'MUTE_ROOM':
+    case 'LEAVE_ROOM': {
+      const room = (vault.rooms || []).find((item) => item.id === p.id);
+      if (!room) break;
+      const field = action.type === 'MUTE_ROOM' ? 'muted_user_ids' : 'left_user_ids';
+      const userId = String(p.user_id || '');
+      const ids = new Set(Array.isArray(room[field]) ? room[field].map(String) : []);
+      if (userId) {
+        if (action.type === 'MUTE_ROOM') {
+          if (p.muted) ids.add(userId);
+          else ids.delete(userId);
+          room.muted_for_actor = Boolean(p.muted);
+        } else {
+          ids.add(userId);
+          room.left_for_actor = true;
+        }
+      }
+      room[field] = [...ids];
+      break;
+    }
     case 'SEND_MESSAGE':
     case 'UPSERT_MESSAGE': {
       vault.messages = vault.messages || [];

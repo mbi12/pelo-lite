@@ -24,7 +24,10 @@ export function validateSubscription(subscription) {
 }
 
 export function canReceiveRoomPush(profile, room) {
-  if (profile.status !== 'active' || profile.role === 'visitor') return false;
+  if (!profile || !room || profile.status !== 'active' || profile.role === 'visitor') return false;
+  const userId = String(profile.id);
+  if (Array.isArray(room.left_user_ids) && room.left_user_ids.map(String).includes(userId)) return false;
+  if (Array.isArray(room.muted_user_ids) && room.muted_user_ids.map(String).includes(userId)) return false;
   if (['admin', 'admissions'].includes(profile.role)) return true;
   const member = (room.participant_ids || []).includes(profile.id);
   if (profile.role === 'parent') return member && room.room_type !== 'group';

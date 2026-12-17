@@ -608,7 +608,10 @@ export async function applyOutboxActions(actions = []) {
               name: p.name,
               subject: p.subject || 'Study Group',
               participant_ids: Array.isArray(p.participant_ids) ? p.participant_ids : [],
+              left_user_ids: Array.isArray(p.left_user_ids) ? p.left_user_ids : [],
+              muted_user_ids: Array.isArray(p.muted_user_ids) ? p.muted_user_ids : [],
               members_label: p.members_label || 'Study Channel',
+              created_by_id: p.created_by_id || null,
               created_by_name: p.created_by_name || 'i-tutor',
               updated_at: new Date().toISOString()
             }
@@ -620,6 +623,21 @@ export async function applyOutboxActions(actions = []) {
             await sbFetch(`itutor_v2_rooms?id=eq.${encodeURIComponent(p.id)}`, {
               method: 'DELETE',
               prefer: 'return=minimal'
+            });
+          }
+          break;
+
+        case 'MUTE_ROOM':
+        case 'LEAVE_ROOM':
+          if (p.id) {
+            const field = act.type === 'MUTE_ROOM' ? 'muted_user_ids' : 'left_user_ids';
+            await sbFetch(`itutor_v2_rooms?id=eq.${encodeURIComponent(p.id)}`, {
+              method: 'PATCH',
+              prefer: 'return=minimal',
+              body: {
+                [field]: Array.isArray(p[field]) ? p[field] : [],
+                updated_at: new Date().toISOString()
+              }
             });
           }
           break;
@@ -861,6 +879,14 @@ export async function applyOutboxActions(actions = []) {
         db.rooms = db.rooms.filter((r) => r.id !== p.id);
         db.messages = db.messages.filter((m) => m.room_id !== p.id);
         break;
+      case 'MUTE_ROOM':
+      case 'LEAVE_ROOM': {
+        const room = (db.rooms || []).find((item) => item.id === p.id);
+        if (!room) break;
+        const field = act.type === 'MUTE_ROOM' ? 'muted_user_ids' : 'left_user_ids';
+        room[field] = Array.isArray(p[field]) ? [...p[field]] : [];
+        break;
+      }
       case 'SEND_MESSAGE':
       case 'UPSERT_MESSAGE': {
         upsertInArray(db.messages, p, false);
