@@ -166,7 +166,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: itutor-android-release-${{ github.run_number }}
-      - name: Create public release
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -175,9 +175,20 @@ jobs:
         run: |
           # Publishing is explicitly selected, not automatic on every build.
           mv app-release.apk i-tutor.apk
-          gh release create "itutor-android-v${RUN_VERSION}" i-tutor.apk \
+          gh release create "itutor-android-v${RUN_VERSION}" \
+            --draft \
             --target "$SOURCE_COMMIT" \
             --title "i-tutor Android update ${RUN_VERSION}" \
-            --notes "Public Android update ${RUN_VERSION}. Install over your existing i-tutor app to keep your data." \
-            --latest
+            --notes "Public Android update ${RUN_VERSION}. Install over your existing i-tutor app to keep your data."
+          echo "Draft release ${RUN_VERSION} created." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload signed APK and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_VERSION: ${{ github.run_number }}
+        run: |
+          RELEASE_TAG="itutor-android-v${RUN_VERSION}"
+          gh release upload "$RELEASE_TAG" i-tutor.apk
+          echo "Signed APK uploaded to ${RELEASE_TAG}." >> "$GITHUB_STEP_SUMMARY"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
           echo "Published public Android update ${RUN_VERSION}." >> "$GITHUB_STEP_SUMMARY"

@@ -11,5 +11,9 @@ test('public Android releases must be non-debuggable and signed by the stable ke
   assert.match(workflow, /APK signing certificate does not match/);
   assert.match(workflow, /apksigner.*verify --verbose --print-certs/);
   assert.match(workflow, /app\/build\/outputs\/apk\/release\/app-release\.apk/);
+  assert.match(workflow, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.publish \}\}/);
+  assert.match(workflow, /gh release create[\s\S]*?--draft/);
+  assert.match(workflow, /gh release upload "\$RELEASE_TAG" i-tutor\.apk/);
+  assert.match(workflow, /gh release edit "\$RELEASE_TAG" --draft=false --latest/);
   assert.match(gradle, /release\s*\{\s*\/\/ Publicly distributed APKs must never be debuggable\.\s*debuggable false/);
 });
