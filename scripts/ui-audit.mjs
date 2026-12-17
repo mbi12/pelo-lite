@@ -31,7 +31,6 @@ try {
     await context.route('**/api/**', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Offline test"}' }));
     const page = await context.newPage();
     await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.locator('#splash-skip-btn').click();
     await page.locator('#btn-open-mobile-drawer').waitFor({ state: 'visible', timeout: 20000 });
     for (const view of views) {
       await page.locator('#btn-open-mobile-drawer').click();
@@ -87,6 +86,37 @@ try {
           if (entry.samples.length < 4) entry.samples.push(`${role}/${view}/${theme}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
         }
         findings.set(key, entry);
+      }
+      if (view === 'messages') {
+        const firstRoom = page.locator('.room-btn[data-room-id]').first();
+        if (await firstRoom.count()) {
+          await firstRoom.click();
+          await page.locator('.main-stage.is-thread-open').waitFor({ state: 'visible' });
+          const threadLayout = await page.evaluate(() => {
+            const composer = document.querySelector('.chat-composer-bar')?.getBoundingClientRect();
+            return {
+              overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+              dockVisible: getComputedStyle(document.querySelector('.mobile-tabbar')).display !== 'none',
+              composerFits: Boolean(composer && composer.top >= 0 && composer.bottom <= window.innerHeight + 1)
+            };
+          });
+          if (threadLayout.overflow) throw new Error(`Horizontal thread overflow: ${role}/${theme}`);
+          if (threadLayout.dockVisible) throw new Error(`Mobile dock covers open thread: ${role}/${theme}`);
+          if (!threadLayout.composerFits) throw new Error(`Message composer falls outside viewport: ${role}/${theme}`);
+          const threadResults = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
+          screens++;
+          for (const violation of threadResults.violations) {
+            const key = `${violation.id}:${violation.impact}`;
+            const entry = findings.get(key) || { id: violation.id, impact: violation.impact, screens: 0, count: 0, samples: [] };
+            entry.screens++; entry.count += violation.nodes.length;
+            for (const node of violation.nodes.slice(0, 2)) {
+              if (entry.samples.length < 4) entry.samples.push(`${role}/messages-thread/${theme}: ${node.target.join(' ')} ${node.any.map(check => check.message).join(' ')}`);
+            }
+            findings.set(key, entry);
+          }
+          await page.locator('#mobile-chat-back-btn').click();
+          await page.locator('.messages-page-heading').waitFor({ state: 'visible' });
+        }
       }
     }
     await context.close();

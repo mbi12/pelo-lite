@@ -62,9 +62,9 @@ installButtonFeedback();
 installLiquidGlassPointer();
 installLiquidHoverLens();
 
-// The final logo shimmer ends at 8.5s. Keep the intro mounted for the full
-// timeline on every platform so the packaged Android app cannot cut it off.
-const SPLASH_DURATION_MS = 10000;
+// A short brand transition keeps startup welcoming without holding up the workspace.
+const SPLASH_DURATION_MS = 1450;
+const SPLASH_EXIT_MS = 280;
 
 // WhatsApp glyph from Simple Icons (CC0-1.0). Keeping it inline makes the
 // branded action recognizable while remaining available in the offline APK.
@@ -73,14 +73,6 @@ const WHATSAPP_ICON = `
     <path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"></path>
   </svg>
 `;
-
-const LOADING_CAPTIONS = [
-  { threshold: 0, text: 'Initializing i-tutor workspace...' },
-  { threshold: 22, text: 'Downloading accounts, timetables & study notes...' },
-  { threshold: 50, text: 'Caching homework PDFs, diagrams & offline packs...' },
-  { threshold: 78, text: 'Syncing admissions, chats & tuition packages...' },
-  { threshold: 95, text: 'Ready — Confidence in learning.' }
-];
 
 const VISITOR_PROFILE = {
   id: 'visitor',
@@ -1070,7 +1062,9 @@ function getRoomDisplayMeta(room, currentUser) {
       title: room.name || 'Study Group',
       subtitle: room.members_label || room.subject || 'Study Group',
       peerProfile: null,
-      presence
+      presence,
+      memberCount: groupMembers.length,
+      onlineCount: groupMembers.filter((member) => getProfilePresence(member, currentUser).isOnline).length
     };
   }
 
@@ -1161,7 +1155,9 @@ function applyRoomListFilter() {
     row.hidden = !(matchesQuery && matchesMode);
   }
   for (const chip of document.querySelectorAll('.room-chip')) {
-    chip.classList.toggle('is-active', (chip.dataset.roomFilter || 'all') === mode);
+    const isActive = (chip.dataset.roomFilter || 'all') === mode;
+    chip.classList.toggle('is-active', isActive);
+    chip.setAttribute('aria-pressed', String(isActive));
   }
 }
 
@@ -1185,7 +1181,10 @@ document.addEventListener('click', (event) => {
   const popover = document.getElementById('chat-emoji-popover');
   const toggle = event.target?.closest?.('[data-chat-emoji-toggle]');
   if (toggle) {
-    if (popover) popover.hidden = !popover.hidden;
+    if (popover) {
+      popover.hidden = !popover.hidden;
+      toggle.setAttribute('aria-expanded', String(!popover.hidden));
+    }
     return;
   }
   const pick = event.target?.closest?.('[data-chat-emoji]');
@@ -1197,10 +1196,12 @@ document.addEventListener('click', (event) => {
       input.focus();
     }
     if (popover) popover.hidden = true;
+    document.querySelector('[data-chat-emoji-toggle]')?.setAttribute('aria-expanded', 'false');
     return;
   }
   if (popover && !popover.hidden && !event.target?.closest?.('#chat-emoji-popover')) {
     popover.hidden = true;
+    document.querySelector('[data-chat-emoji-toggle]')?.setAttribute('aria-expanded', 'false');
   }
 });
 
@@ -1463,8 +1464,8 @@ function chatDayLabel(iso) {
   const now = new Date();
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (d.toDateString() === now.toDateString()) return 'TODAY';
-  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
@@ -1535,7 +1536,8 @@ function renderRoomAvatarWithPresenceHTML(r, meta, size = 36) {
   if (meta?.peerProfile) {
     return renderAvatarHTML(meta.peerProfile, { size, showPresence: true });
   }
-  const badge = `<div class="avatar-badge">${r.room_type === 'group' ? 'SG' : '1:1'}</div>`;
+  const isGroup = r.room_type === 'group';
+  const badge = `<div class="avatar-badge ${isGroup ? 'is-group-avatar' : ''}" style="width:${size}px;height:${size}px;">${isGroup ? ICONS.users : '1:1'}</div>`;
   const pres = meta?.presence;
   if (!pres) return badge;
   return `<span class="avatar-presence-wrap" title="${esc(pres.label)}">${badge}<span class="presence-dot ${
@@ -1560,29 +1562,26 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
         : meta.subtitle;
       const unread = unreadCounts.get(r.id) || 0;
 
+      const isSelected = activeRoom?.id === r.id;
       return `
-        <button type="button" class="room-btn ${
-          activeRoom && activeRoom.id === r.id ? 'is-active' : ''
-        }${unread ? ' is-unread' : ''}" data-room-id="${esc(r.id)}" data-room-type="${esc(r.room_type || '')}">
-          ${renderRoomAvatarWithPresenceHTML(r, meta, 36)}
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:0.35rem;">
-              <div class="row-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(
-                meta.title
-              )}</div>
+        <button type="button" class="room-btn ${isSelected ? 'is-active' : ''}${unread ? ' is-unread' : ''}"
+          data-room-id="${esc(r.id)}" data-room-type="${esc(r.room_type || '')}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          ${renderRoomAvatarWithPresenceHTML(r, meta, 48)}
+          <span class="room-copy">
+            <span class="room-row-heading">
+              <span class="row-title">${esc(meta.title)}</span>
               ${lastTime ? `<span class="msg-time">${esc(lastTime)}</span>` : ''}
-            </div>
-            <div class="row-sub" style="display:flex;align-items:center;gap:0.32rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            </span>
+            <span class="room-row-preview">
               ${
-                meta.presence?.isOnline
-                  ? `<span class="presence-pill is-online" style="font-size:0.7rem;"><span class="presence-pill-dot"></span><span>${esc(
-                      meta.presence.shortLabel
-                    )}</span></span>${lastMsg ? `<span>· ${esc(previewLine)}</span>` : ''}`
-                  : `<span style="overflow:hidden;text-overflow:ellipsis;">${esc(previewLine)}</span>`
+                meta.presence?.isOnline && !lastMsg
+                  ? `<span class="presence-pill is-online"><span class="presence-pill-dot"></span><span>${esc(meta.presence.shortLabel)}</span></span>`
+                  : `<span class="room-preview-text">${esc(previewLine)}</span>`
               }
               ${unread ? `<span class="room-unread-pill" aria-label="${unread} unread messages">${unread > 99 ? '99+' : unread}</span>` : ''}
-            </div>
-          </div>
+            </span>
+          </span>
+          <span class="room-row-chevron" aria-hidden="true">›</span>
         </button>
       `;
     })
@@ -1591,6 +1590,17 @@ function renderRoomListButtonsHTML(rooms, activeRoom, user) {
 
 function renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta) {
   const pres = activeMeta?.presence || { isOnline: false, label: 'Offline' };
+  if (activeRoom?.room_type === 'group') {
+    const members = Number(activeMeta?.memberCount) || 0;
+    const online = Number(activeMeta?.onlineCount) || 0;
+    return `
+      <span class="chat-room-meta-line">
+        ${members ? `<span>${members} ${members === 1 ? 'member' : 'members'}</span>` : '<span>Study group</span>'}
+        <span class="chat-meta-separator" aria-hidden="true">·</span>
+        <span class="chat-presence-state ${online ? 'is-online' : ''}"><span class="presence-pill-dot"></span>${online ? 'Online' : 'Offline'}</span>
+      </span>
+    `;
+  }
   const subtitle = activeMeta ? activeMeta.subtitle : activeRoom?.members_label || activeRoom?.subject || '';
   return `
     <span class="presence-pill ${pres.isOnline ? 'is-online' : ''}">
@@ -1599,9 +1609,7 @@ function renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta) {
     </span>
     ${
       subtitle
-        ? `<span class="row-sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">· ${esc(
-            subtitle
-          )}</span>`
+        ? `<span class="row-sub chat-room-context">· ${esc(subtitle)}</span>`
         : ''
     }
   `;
@@ -1629,13 +1637,15 @@ function updateActiveViewWithoutDroppingInput() {
       void readReceiptController.poll();
 
       const activeMeta = getRoomDisplayMeta(activeRoom, user);
+      const headerTitleEl = document.getElementById('chat-header-title');
+      if (headerTitleEl) headerTitleEl.textContent = activeMeta?.title || activeRoom.name || 'Chat';
       const headerPresEl = document.getElementById('chat-header-presence');
       if (headerPresEl) {
         updateRenderedMarkup(headerPresEl, renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta));
       }
       const headerAvatarEl = document.getElementById('chat-header-avatar-slot');
       if (headerAvatarEl) {
-        updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36));
+        updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 46));
       }
       const roomListContainer = document.getElementById('chat-room-list-items');
       if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
@@ -1644,8 +1654,12 @@ function updateActiveViewWithoutDroppingInput() {
           btn.addEventListener('click', () => {
             ui.selectedRoomId = btn.getAttribute('data-room-id');
             ui.mobileChatThreadOpen = true;
+            ui.mobileSearchOpen = false;
             ui.editingMessageId = null;
             renderApp();
+            if (window.innerWidth <= 920) {
+              requestAnimationFrame(() => document.getElementById('chat-header-title')?.focus({ preventScroll: true }));
+            }
           });
         });
       }
@@ -1756,20 +1770,26 @@ async function enrollAcceptedUserInRooms(profile) {
 }
 
 /* ==========================================================================
-   1. 10-SECOND ANIMATED INTRO SPLASH SCREEN
+   1. QUICK, DISMISSIBLE BRAND INTRO
    ========================================================================== */
 
 function runAnimatedSplash(rootEl, onDone) {
   const wordChars = [
-    { ch: 't', delay: '3.60s' },
-    { ch: 'u', delay: '3.74s' },
-    { ch: 't', delay: '3.88s' },
-    { ch: 'o', delay: '4.02s' },
-    { ch: 'r', delay: '4.16s' }
+    { ch: 't', delay: '0.42s' },
+    { ch: 'u', delay: '0.46s' },
+    { ch: 't', delay: '0.50s' },
+    { ch: 'o', delay: '0.54s' },
+    { ch: 'r', delay: '0.58s' }
   ];
+  const prefersReducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || false;
+  const durationMs = prefersReducedMotion ? 120 : SPLASH_DURATION_MS;
+  const splashAccountId = getActiveUser()?.id || 'visitor';
+  let hasPresentedApp = false;
+  let finishTimerId = 0;
+  let didFinish = false;
 
   rootEl.innerHTML = `
-    <main class="splash-screen" id="splash-screen" aria-label="i-tutor loading screen">
+    <main class="splash-screen" id="splash-screen" aria-label="i-tutor welcome">
       <button type="button" class="splash-skip-btn" id="splash-skip-btn" aria-label="Skip introduction and open i-tutor">Skip intro</button>
       <div class="splash-centerpiece">
         <div class="emblem-stage">
@@ -1779,10 +1799,10 @@ function runAnimatedSplash(rootEl, onDone) {
 
         <h1 class="wordmark-row" aria-label="i-tutor">
           <span class="wm-i-wrap">
-            <span class="wm-char" style="--char-delay: 3.35s">&#305;</span>
+            <span class="wm-char" style="--char-delay: 0.34s">&#305;</span>
             <span class="wm-i-gold-dot" aria-hidden="true"></span>
           </span>
-          <span class="wm-char wm-hyphen" style="--char-delay: 3.48s">-</span>
+          <span class="wm-char wm-hyphen" style="--char-delay: 0.38s">-</span>
           ${wordChars
             .map((item) => `<span class="wm-char" style="--char-delay: ${item.delay}">${item.ch}</span>`)
             .join('')}
@@ -1793,79 +1813,61 @@ function runAnimatedSplash(rootEl, onDone) {
           <span class="slogan-shimmer" aria-hidden="true"></span>
         </div>
 
-        <div class="loader-panel" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loader-bar">
-          <div class="loader-track">
-            <div class="loader-fill" id="loader-fill"></div>
-          </div>
-          <div class="loader-meta">
-            <span id="loader-caption">${LOADING_CAPTIONS[0].text}</span>
-            <span class="loader-percent" id="loader-percent">0%</span>
-          </div>
-        </div>
+        <p class="splash-status" role="status" aria-live="polite">Preparing your workspace</p>
       </div>
     </main>
   `;
 
-  syncWithServer({ simulateOffline: sessionState.simulateOffline }).then((res) => {
-    if (res?.vault) vaultState = res.vault;
-  });
+  // Sync in parallel with the brief intro. If it finishes after the first paint,
+  // refresh only when doing so cannot discard a user's active edit.
+  void syncWithServer({ simulateOffline: sessionState.simulateOffline })
+    .then((res) => {
+      if (!res?.vault || (getActiveUser()?.id || 'visitor') !== splashAccountId) return;
+      const previousSignature = getVaultSyncSignature(vaultState);
+      vaultState = res.vault;
+      if (!hasPresentedApp || previousSignature === getVaultSyncSignature(vaultState) || ui.showAuthPortal) return;
 
-  const fillEl = document.getElementById('loader-fill');
-  const pctEl = document.getElementById('loader-percent');
-  const capEl = document.getElementById('loader-caption');
-  const barEl = document.getElementById('loader-bar');
+      const activeElement = document.activeElement;
+      const activeSearchId = activeElement?.matches?.('#global-search-input, #mobile-search-input') ? activeElement.id : '';
+      const searchCaret = activeSearchId ? activeElement.selectionStart : null;
+      const isEditingField = activeElement?.matches?.('input, textarea, select, [contenteditable="true"]') && !activeSearchId;
+      const hasDirtyVisibleForm = [...rootEl.querySelectorAll('.stage-body form')].some((form) => {
+        if (!form.getClientRects().length) return false;
+        return [...form.elements].some((field) => {
+          if (field.disabled || field.type === 'hidden') return false;
+          if (field.type === 'checkbox' || field.type === 'radio') return field.checked !== field.defaultChecked;
+          if (field.tagName === 'SELECT') {
+            return [...field.options].some((option) => option.selected !== option.defaultSelected);
+          }
+          return 'value' in field && field.value !== field.defaultValue;
+        });
+      });
+      if (isEditingField || hasDirtyVisibleForm || activeFloatingPopover || ui.editingMessageId) return;
+      renderApp({ preserveScroll: true });
+      if (activeSearchId) {
+        const nextSearch = document.getElementById(activeSearchId);
+        nextSearch?.focus({ preventScroll: true });
+        if (nextSearch && Number.isInteger(searchCaret)) nextSearch.setSelectionRange(searchCaret, searchCaret);
+      }
+    })
+    .catch(() => {});
+
   const splashEl = document.getElementById('splash-screen');
   const skipEl = document.getElementById('splash-skip-btn');
-  const durationMs = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    ? 700
-    : SPLASH_DURATION_MS;
-
-  const start = performance.now();
-  let animationFrameId = 0;
-  let finishTimerId = 0;
-  let didFinish = false;
-  let lastProgressPercent = -1;
-
-  function updateProgress(ratio) {
-    const pct = Math.floor(ratio * 100);
-    if (pct === lastProgressPercent) return;
-    lastProgressPercent = pct;
-    if (fillEl) fillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
-    if (pctEl) pctEl.textContent = `${pct}%`;
-    if (barEl) barEl.setAttribute('aria-valuenow', String(pct));
-
-    let currentCaption = LOADING_CAPTIONS[0].text;
-    for (const item of LOADING_CAPTIONS) {
-      if (pct >= item.threshold) currentCaption = item.text;
-    }
-    if (capEl && capEl.textContent !== currentCaption) capEl.textContent = currentCaption;
-  }
 
   function finishSplash() {
     if (didFinish) return;
     didFinish = true;
-    cancelAnimationFrame(animationFrameId);
     clearTimeout(finishTimerId);
-    updateProgress(1);
-    if (splashEl) splashEl.classList.add('is-exiting');
-    setTimeout(onDone, 560);
+    splashEl?.classList.add('is-exiting');
+    setTimeout(() => {
+      hasPresentedApp = true;
+      onDone();
+    }, prefersReducedMotion ? 0 : SPLASH_EXIT_MS);
   }
 
   skipEl?.addEventListener('click', finishSplash, { once: true });
-
-  function frame(now) {
-    if (didFinish) return;
-    const ratio = Math.min((now - start) / durationMs, 1);
-    updateProgress(ratio);
-
-    if (ratio < 1) {
-      animationFrameId = requestAnimationFrame(frame);
-    } else {
-      finishTimerId = setTimeout(finishSplash, 150);
-    }
-  }
-
-  animationFrameId = requestAnimationFrame(frame);
+  finishTimerId = setTimeout(finishSplash, durationMs);
 }
 
 /* ==========================================================================
@@ -4729,6 +4731,8 @@ function buildMessagesStage(user) {
   const isParent = user.role === 'parent';
   const parentChild = isParent ? getParentLinkedChild(user) : null;
   const rooms = getVisibleRooms(user);
+  const unreadRoomCount = [...getUnreadRoomCounts(user, rooms).values()].filter((count) => count > 0).length;
+  const groupRoomCount = rooms.filter((room) => room.room_type === 'group').length;
   const activeRoom = getActiveRoom(user);
   const activeMeta = activeRoom ? getRoomDisplayMeta(activeRoom, user) : null;
   const roomMessages = activeRoom ? (vaultState.messages || []).filter((m) => m.room_id === activeRoom.id) : [];
@@ -4746,7 +4750,7 @@ function buildMessagesStage(user) {
   const splitClasses = [
     'messenger-split',
     rooms.length > 1 ? 'has-multiple-rooms' : '',
-    ui.mobileChatThreadOpen || rooms.length <= 1 ? 'is-mobile-thread-open' : ''
+    ui.mobileChatThreadOpen ? 'is-mobile-thread-open' : ''
   ]
     .filter(Boolean)
     .join(' ');
@@ -4819,24 +4823,22 @@ function buildMessagesStage(user) {
   };
 
   return `
-    <div class="page-header-row">
-      <div>
-        <h1>${isParent ? 'Teacher & Academy Chats' : 'Messages & Study Groups'}</h1>
+    <div class="page-header-row messages-page-heading">
+      <div class="messages-heading-copy">
+        <h1 tabindex="-1">Messages</h1>
         <p>${
           isParent
-            ? `Direct private communication with ${
-                parentChild ? `${parentChild.name}'s teachers` : "your child's teachers"
-              } and Admissions.`
-            : 'Real-time messages, PDFs, photos & videos across devices.'
+            ? `Connect with ${parentChild ? `${esc(parentChild.name)}'s teachers` : "your child's teachers"} and the academy.`
+            : 'Connect, learn and grow together.'
         }</p>
       </div>
-      <button class="dark-cta-btn" id="toggle-group-creator">${ICONS.plus} ${
-    ui.showGroupCreator || editingRoom
-      ? 'Close'
-      : staffMember
-      ? 'New Chat'
-      : 'Message Teacher'
-  }</button>
+      <button type="button" class="dark-cta-btn messages-compose-btn ${ui.showGroupCreator || editingRoom ? 'is-open' : ''}"
+        id="toggle-group-creator"
+        aria-label="${ui.showGroupCreator || editingRoom ? 'Close chat editor' : staffMember ? 'Start a new chat' : 'Message a teacher'}"
+        title="${ui.showGroupCreator || editingRoom ? 'Close' : staffMember ? 'New chat' : 'Message a teacher'}">
+        ${ui.showGroupCreator || editingRoom ? ICONS.close : ICONS.edit}
+        <span class="messages-compose-label">${ui.showGroupCreator || editingRoom ? 'Close' : staffMember ? 'New Chat' : 'Message Teacher'}</span>
+      </button>
     </div>
 
     ${
@@ -4933,23 +4935,24 @@ function buildMessagesStage(user) {
     `
         : `
     <div class="${splitClasses}">
-      <aside class="room-list-pane">
-        <span class="row-sub" style="font-weight:800;padding:0.2rem 0.35rem;">CONVERSATIONS (${rooms.length})</span>
-        <div class="room-search-shell">
+      <aside class="room-list-pane" aria-label="Conversations">
+        <span class="row-sub room-list-eyebrow">Conversations · ${rooms.length}</span>
+        <label class="room-search-shell" for="room-search-input">
           ${ICONS.search}
-          <input id="room-search-input" type="search" placeholder="Search chats" autocomplete="off" value="${esc(
+          <input id="room-search-input" type="search" placeholder="Search conversations…" autocomplete="off" value="${esc(
             ui.roomSearch || ''
-          )}" aria-label="Search chats" />
-        </div>
-        <div class="room-filter-chips" role="tablist" aria-label="Filter chats">
-          <button type="button" class="room-chip${(ui.roomFilter || 'all') === 'all' ? ' is-active' : ''}" data-room-filter="all">All</button>
-          <button type="button" class="room-chip${ui.roomFilter === 'unread' ? ' is-active' : ''}" data-room-filter="unread">Unread${
-            (() => {
-              const n = [...getUnreadRoomCounts(user, rooms).values()].filter((v) => v > 0).length;
-              return n ? ` ${n}` : '';
-            })()
-          }</button>
-          <button type="button" class="room-chip${ui.roomFilter === 'groups' ? ' is-active' : ''}" data-room-filter="groups">Groups</button>
+          )}" aria-label="Search conversations" />
+        </label>
+        <div class="room-filter-chips" role="group" aria-label="Filter conversations">
+          <button type="button" class="room-chip${(ui.roomFilter || 'all') === 'all' ? ' is-active' : ''}" data-room-filter="all" aria-pressed="${(ui.roomFilter || 'all') === 'all'}">
+            <span>All</span><span class="room-chip-count">${rooms.length}</span>
+          </button>
+          <button type="button" class="room-chip${ui.roomFilter === 'unread' ? ' is-active' : ''}" data-room-filter="unread" aria-pressed="${ui.roomFilter === 'unread'}">
+            <span>Unread</span><span class="room-chip-count">${unreadRoomCount}</span>
+          </button>
+          <button type="button" class="room-chip${ui.roomFilter === 'groups' ? ' is-active' : ''}" data-room-filter="groups" aria-pressed="${ui.roomFilter === 'groups'}">
+            <span>Groups</span><span class="room-chip-count">${groupRoomCount}</span>
+          </button>
         </div>
         <div id="chat-room-list-items" style="display:flex;flex-direction:column;">${renderRoomListButtonsHTML(
           rooms,
@@ -4958,42 +4961,40 @@ function buildMessagesStage(user) {
         )}</div>
       </aside>
 
-      <section class="chat-stage-pane">
+      <section class="chat-stage-pane" aria-label="Conversation thread">
         ${
           activeRoom
             ? `
-          <div class="panel-head" style="border-bottom:1px solid var(--border-warm);padding-bottom:0.65rem;gap:0.55rem;">
-            <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;flex:1;">
-              ${
-                rooms.length > 1
-                  ? `<button type="button" class="mobile-chat-back-btn" id="mobile-chat-back-btn" aria-label="Back to chats">← Chats</button>`
-                  : ''
-              }
-              <span id="chat-header-avatar-slot" style="display:inline-flex;flex-shrink:0;">
-                ${renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36)}
-              </span>
-              <div style="min-width:0;flex:1;">
-                <h2 class="panel-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(
-                  activeMeta ? activeMeta.title : activeRoom.name
-                )}</h2>
-                <div id="chat-header-presence" style="display:flex;align-items:center;gap:0.35rem;min-width:0;overflow:hidden;">
-                  ${renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta)}
-                </div>
+          <div class="panel-head chat-room-header">
+            <button type="button" class="mobile-chat-back-btn" id="mobile-chat-back-btn" aria-label="Back to conversations" title="Back to conversations">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg>
+            </button>
+            <span id="chat-header-avatar-slot" class="chat-room-avatar">
+              ${renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 46)}
+            </span>
+            <div class="chat-room-identity">
+              <h2 class="panel-title chat-room-title" id="chat-header-title" tabindex="-1">${esc(
+                activeMeta ? activeMeta.title : activeRoom.name
+              )}</h2>
+              <div id="chat-header-presence" class="chat-room-meta" aria-live="polite">
+                ${renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta)}
               </div>
             </div>
-            ${
-              activeRoom.room_type === 'direct'
-                ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
-                : ''
-            }
-            ${
-              superEdit
-                ? renderMoreMenu(`
-                    <button type="button" class="more-menu-item" data-edit-room="${esc(activeRoom.id)}">${ICONS.edit} Edit Channel</button>
-                    <button type="button" class="more-menu-item is-danger" data-del-room="${esc(activeRoom.id)}">${ICONS.trash} Delete Channel</button>
-                  `)
-                : ''
-            }
+            <div class="chat-room-actions">
+              ${
+                activeRoom.room_type === 'direct'
+                  ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
+                  : ''
+              }
+              ${
+                superEdit
+                  ? renderMoreMenu(`
+                      <button type="button" class="more-menu-item" data-edit-room="${esc(activeRoom.id)}">${ICONS.edit} Edit Channel</button>
+                      <button type="button" class="more-menu-item is-danger" data-del-room="${esc(activeRoom.id)}">${ICONS.trash} Delete Channel</button>
+                    `)
+                  : ''
+              }
+            </div>
           </div>
 
           <div class="chat-messages-scroll" id="chat-messages-scroll" data-chat-account="${esc(user.id)}">
@@ -5012,7 +5013,9 @@ function buildMessagesStage(user) {
 
           <form class="chat-composer-bar" id="send-msg-form" data-room-id="${esc(activeRoom.id)}">
             <div class="chat-emoji-wrap">
-              <button type="button" class="chat-emoji-btn" data-chat-emoji-toggle aria-label="Emoji" title="Emoji">😀</button>
+              <button type="button" class="chat-emoji-btn" data-chat-emoji-toggle aria-label="Open emoji picker" aria-controls="chat-emoji-popover" aria-expanded="false" title="Emoji">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.3 14.1a4.4 4.4 0 0 0 7.4 0M8.8 9.4h.01M15.2 9.4h.01"/></svg>
+              </button>
               <div class="chat-emoji-popover" id="chat-emoji-popover" hidden>
                 ${['😀','😂','❤️','👍','🙏','😭','😅','🔥','✨','🎉','😍','🤝','👏','💪','⭐','😊','😢','😡','💯','✅','📌','📚','✏️','🎓','⏰','☕','🌈','😎','🤔','😴','🙌','💬']
                   .map((emoji) => `<button type="button" class="chat-emoji-item" data-chat-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`)
@@ -5025,23 +5028,25 @@ function buildMessagesStage(user) {
                 id="chat-text-input"
                 name="body"
                 autocomplete="off"
+                enterkeyhint="send"
+                aria-label="Message text"
                 value="${esc(ui.chatDraftText)}"
                 placeholder="${
                   ui.uploadingTarget === 'chat'
                     ? 'Uploading attachment...'
-                    : 'Message'
+                    : 'Type a message...'
                 }"
               />
-              <label class="chat-attach-inside" title="Attach Photo, PDF, or Video" aria-label="Attach Photo, PDF, or Video">
+              <button type="button" class="chat-attach-inside" data-chat-attach aria-label="Attach a photo, PDF, or video" title="Attach a photo, PDF, or video">
                 ${ICONS.paperclip}
-                <input
-                  type="file"
-                  id="chat-media-input"
-                  accept="image/*,application/pdf,.pdf,video/*"
-                  multiple
-                  hidden
-                />
-              </label>
+              </button>
+              <input
+                type="file"
+                id="chat-media-input"
+                accept="image/*,application/pdf,.pdf,video/*"
+                multiple
+                hidden
+              />
             </div>
             <button class="dark-cta-btn chat-send-btn" type="submit" aria-label="Send message">${ICONS.send}</button>
           </form>
@@ -6073,6 +6078,9 @@ function renderApp(opts = {}) {
   if (isParent && (ui.view === 'toolkit' || ui.view === 'subjects' || ui.view === 'admissions')) {
     ui.view = 'overview';
   }
+  const isMessagesView = ui.view === 'messages';
+  const isChatLayout = isMessagesView && !ui.showGroupCreator && !ui.editingRoomId;
+  const isMobileChatThreadOpen = isChatLayout && visibleRooms.length > 0 && ui.mobileChatThreadOpen;
 
   const routeKey = `${user.id}:${ui.view}:${ui.toolkitTab}:${ui.broadcastSubtab}`;
   const shouldAnimateStage = routeKey !== lastAnimatedKey;
@@ -6231,7 +6239,7 @@ function renderApp(opts = {}) {
       </aside>
 
       <!-- ZONE 2: CALM, MINIMAL MAIN STAGE -->
-      <div class="main-stage ${ui.view === 'messages' && !ui.showGroupCreator && !ui.editingRoomId ? 'is-chat-layout' : ''}">
+      <div class="main-stage ${isMessagesView ? 'is-messages-view' : ''}${isChatLayout ? ' is-chat-layout' : ''}${isMobileChatThreadOpen ? ' is-thread-open' : ''}">
         <header class="stage-topbar">
           <div class="topbar-left-group">
             <button class="mobile-menu-trigger" id="btn-open-mobile-drawer" aria-label="Open workspace menu" aria-controls="mobile-drawer-panel" aria-expanded="${ui.mobileDrawerOpen ? 'true' : 'false'}">
@@ -6433,7 +6441,7 @@ function renderApp(opts = {}) {
               ${!offline ? '<button class="rail-mini-btn" data-action-toggle-offline="1">Test Offline</button>' : ''}
               <button class="rail-mini-btn" data-action-night="1">${isNightActive() ? '☀ Light' : '☾ Night'}</button>
               <button class="rail-mini-btn" data-study-backup-save>⬇ Study backup</button>
-              <button class="rail-mini-btn" data-action-replay="1">↻ 10s Intro</button>
+              <button class="rail-mini-btn" data-action-replay="1">↻ Replay intro</button>
               <button class="rail-mini-btn" data-action-signout="1">Switch User</button>
             </div>
           </details>
@@ -8813,15 +8821,22 @@ function bindWorkspaceEvents(user) {
     btn.addEventListener('click', () => {
       ui.selectedRoomId = btn.getAttribute('data-room-id');
       ui.mobileChatThreadOpen = true;
+      ui.mobileSearchOpen = false;
       ui.editingMessageId = null;
       renderApp({ preserveScroll: false });
       scrollChatToBottom();
+      if (window.innerWidth <= 920) {
+        requestAnimationFrame(() => document.getElementById('chat-header-title')?.focus({ preventScroll: true }));
+      }
     });
   });
 
   document.getElementById('mobile-chat-back-btn')?.addEventListener('click', () => {
     ui.mobileChatThreadOpen = false;
     renderApp({ preserveScroll: false });
+    if (window.innerWidth <= 920) {
+      requestAnimationFrame(() => document.querySelector('.messages-page-heading h1')?.focus({ preventScroll: true }));
+    }
   });
 
   document.getElementById('empty-start-chat-btn')?.addEventListener('click', () => {
@@ -9005,6 +9020,9 @@ function bindWorkspaceEvents(user) {
   });
 
   // Chat Photo / PDF / Video file picker
+  document.querySelector('[data-chat-attach]')?.addEventListener('click', () => {
+    document.getElementById('chat-media-input')?.click();
+  });
   document.getElementById('chat-media-input')?.addEventListener('change', (e) => {
     handleFileSelection(
       e.target.files,
@@ -10125,7 +10143,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=32', { updateViaCache: 'none' })
+      .register('/sw.js?v=34', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -10138,13 +10156,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const activeRoom = getActiveRoom(user);
     if (!activeRoom) return;
     const activeMeta = getRoomDisplayMeta(activeRoom, user);
+    const headerTitleEl = document.getElementById('chat-header-title');
+    if (headerTitleEl) headerTitleEl.textContent = activeMeta?.title || activeRoom.name || 'Chat';
     const headerPresEl = document.getElementById('chat-header-presence');
     if (headerPresEl) {
       updateRenderedMarkup(headerPresEl, renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta));
     }
     const headerAvatarEl = document.getElementById('chat-header-avatar-slot');
     if (headerAvatarEl) {
-      updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 36));
+      updateRenderedMarkup(headerAvatarEl, renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 46));
     }
     const roomListContainer = document.getElementById('chat-room-list-items');
     if (roomListContainer && rooms.length && updateRenderedMarkup(roomListContainer, renderRoomListButtonsHTML(rooms, activeRoom, user))) {
@@ -10153,8 +10173,12 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
           ui.selectedRoomId = btn.getAttribute('data-room-id');
           ui.mobileChatThreadOpen = true;
+          ui.mobileSearchOpen = false;
           ui.editingMessageId = null;
           renderApp();
+          if (window.innerWidth <= 920) {
+            requestAnimationFrame(() => document.getElementById('chat-header-title')?.focus({ preventScroll: true }));
+          }
         });
       });
     }
@@ -10210,6 +10234,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (ui.mobileChatThreadOpen && ui.view === 'messages') {
         ui.mobileChatThreadOpen = false;
         renderApp();
+        requestAnimationFrame(() => document.querySelector('.messages-page-heading h1')?.focus({ preventScroll: true }));
       } else if (ui.view !== 'overview' && !ui.showAuthPortal) {
         ui.view = 'overview';
         renderApp();

@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+const messages = app.slice(app.indexOf('function buildMessagesStage'), app.indexOf('/* ==========================================================================', app.indexOf('function buildMessagesStage') + 1));
+
+test('Messages keeps searchable, countable All / Unread / Groups conversation filters', () => {
+  assert.match(messages, /placeholder="Search conversations…"[\s\S]*aria-label="Search conversations"/);
+  assert.match(messages, /data-room-filter="all" aria-pressed=/);
+  assert.match(messages, /data-room-filter="unread" aria-pressed=/);
+  assert.match(messages, /data-room-filter="groups" aria-pressed=/);
+  assert.match(messages, /class="room-chip-count"/);
+  assert.match(app, /aria-pressed="\$\{isSelected \? 'true' : 'false'\}"/);
+});
+
+test('mobile chat thread has a compact back/header path and preserves message tools', () => {
+  assert.match(messages, /aria-label="Back to conversations"/);
+  assert.match(messages, /aria-label="Start audio call"/);
+  assert.match(messages, /data-chat-attach aria-label="Attach a photo, PDF, or video"/);
+  assert.match(messages, /id="chat-media-input"/);
+  assert.match(messages, /data-chat-emoji-toggle[\s\S]*aria-expanded="false"/);
+  assert.match(messages, /id="chat-text-input"[\s\S]*enterkeyhint="send"/);
+  assert.match(app, /const isMobileChatThreadOpen = isChatLayout && visibleRooms\.length > 0 && ui\.mobileChatThreadOpen/);
+  assert.match(app, /if \(ui\.mobileChatThreadOpen && ui\.view === 'messages'\)[\s\S]*messages-page-heading h1/);
+  assert.doesNotMatch(messages, /rooms\.length <= 1 \? 'is-mobile-thread-open'/);
+});
+
+test('dark and gold styling stays scoped to Messages and uses an immersive mobile thread', () => {
+  assert.match(css, /\.main-stage\.is-messages-view\s*\{[\s\S]*--chat-bg:\s*#090A0D/);
+  assert.match(css, /\.main-stage\.is-chat-layout #chat-room-list-items \.room-btn\.is-active\s*\{[\s\S]*box-shadow:[^}]*rgba\(255, 197, 26, 0\.12\)/);
+  assert.match(css, /\.main-stage\.is-thread-open \.stage-topbar,[\s\S]*\.main-stage\.is-thread-open \.mobile-search-drawer \{ display: none !important; \}/);
+  assert.match(css, /\.app-shell:has\(\.main-stage\.is-thread-open\) > \.mobile-tabbar \{ display: none !important; \}/);
+  assert.match(css, /#send-msg-form \.chat-field-shell \.chat-attach-inside \{ position: absolute; \}/);
+  assert.match(css, /\.workspace-shell:has\(\.main-stage\.is-messages-view\) > \.context-rail \{ display: none; \}/);
+});

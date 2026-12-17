@@ -30,7 +30,7 @@ export function buildChiseledRaysMarkup({ animated = true } = {}) {
       const rightY = by + halfBase * Math.sin(perpRad);
 
       const distFromCenter = Math.abs(index - 7);
-      const delaySec = (2.05 + distFromCenter * 0.14).toFixed(2);
+      const delaySec = (0.5 + distFromCenter * 0.045).toFixed(2);
       const groupAttr = animated
         ? `class="svg-sun-ray" style="--ray-delay: ${delaySec}s"`
         : '';
