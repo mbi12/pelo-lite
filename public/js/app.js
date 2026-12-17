@@ -1184,7 +1184,11 @@ function animateDrawer(panel, backdrop, open) {
       remaining -= dt;
     }
     const stretch = 1 + Math.min(Math.abs(xState.velocity) / 5000, 0.05);
-    panel.style.transform = `translateX(${xState.position.toFixed(2)}px) scaleX(${stretch.toFixed(4)})`;
+    // Gentle settle-scale: the panel arrives a touch smaller and grows into
+    // place (and the reverse on close) — transform-only, no layout.
+    const span = Math.abs(targetX - startX) || 1;
+    const settle = 0.975 + 0.025 * Math.min(1, Math.abs(xState.position - targetX) / span);
+    panel.style.transform = `translateX(${xState.position.toFixed(2)}px) scale(${(stretch * settle).toFixed(4)}, ${settle.toFixed(4)})`;
     if (backdrop) backdrop.style.opacity = Math.min(1, Math.max(0, oState.position)).toFixed(3);
     const settled = Math.abs(targetX - xState.position) < 0.4 && Math.abs(xState.velocity) < 6 &&
       Math.abs(targetO - oState.position) < 0.006 && Math.abs(oState.velocity) < 0.06;
@@ -1198,6 +1202,103 @@ function animateDrawer(panel, backdrop, open) {
     drawerAnim.raf = requestAnimationFrame(step);
   };
   drawerAnim.raf = requestAnimationFrame(step);
+}
+
+// One shared highlight per side nav that GLIDES between items instead of
+// snapping: renderApp rebuilds the DOM each pass, so we re-seed the new
+// element from the last known position and let CSS spring it to the target.
+const navHighlightMemo = new Map();
+
+function snapshotNavHighlights() {
+  document.querySelectorAll('.sidebar-nav').forEach((nav) => {
+    const hl = nav.querySelector(':scope > .nav-highlight');
+    if (!hl) return;
+    const src = nav.querySelector('[data-nav-src]')?.getAttribute('data-nav-src') || 'rail';
+    const cs = getComputedStyle(hl);
+    const top = parseFloat(cs.top);
+    const height = parseFloat(cs.height);
+    const opacity = parseFloat(cs.opacity);
+    if (Number.isFinite(top) && Number.isFinite(height) && opacity > 0.05) {
+      navHighlightMemo.set(src, { top, height });
+    }
+  });
+}
+
+function positionNavHighlights() {
+  if (!globalThis.matchMedia) return;
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  document.querySelectorAll('.sidebar-nav').forEach((nav) => {
+    const src = nav.querySelector('[data-nav-src]')?.getAttribute('data-nav-src') || 'rail';
+    let hl = nav.querySelector(':scope > .nav-highlight');
+    if (!hl) {
+      hl = document.createElement('span');
+      hl.className = 'nav-highlight';
+      hl.setAttribute('aria-hidden', 'true');
+      nav.prepend(hl);
+    }
+    // Seed from the LIVE position (mid-transition safe) so repeated calls —
+    // render + open-branch + resize can all fire per click — never restart or
+    // snap a glide. New/never-positioned elements fall back to the memo.
+    const cs = getComputedStyle(hl);
+    const liveTop = parseFloat(cs.top);
+    const liveHeight = parseFloat(cs.height);
+    const liveOpacity = parseFloat(cs.opacity);
+    const hasLive = hl.style.top !== '' && Number.isFinite(liveTop) && Number.isFinite(liveHeight);
+    const seed = hasLive ? { top: liveTop, height: liveHeight } : (navHighlightMemo.get(src) || null);
+    hl.style.transition = 'none';
+    hl.style.top = (seed ? seed.top : 0) + 'px';
+    hl.style.height = (seed ? seed.height : 0) + 'px';
+    hl.style.opacity = String(Number.isFinite(liveOpacity) ? liveOpacity : (seed ? 1 : 0));
+    void hl.offsetHeight;
+    hl.style.transition = '';
+    nav.classList.add('has-highlight');
+
+    const active = nav.querySelector('.nav-item-btn.is-active');
+    let target = active;
+    if (active) {
+      // Chrome hides collapsed details children with content-visibility — they
+      // stay measurable, so ask the details state, not layout metrics.
+      const closedGroup = active.closest('details:not([open])');
+      if (closedGroup) target = closedGroup.querySelector(':scope > summary') || active;
+    }
+    if (!target || !target.offsetParent || target.offsetHeight === 0) {
+      const state = nav.__pnhState;
+      if (state && state.raf) {
+        cancelAnimationFrame(state.raf);
+        state.raf = 0;
+      }
+      navHighlightMemo.delete(src);
+      hl.style.opacity = '0';
+      return;
+    }
+    const top = Math.round(target.offsetTop);
+    const height = Math.round(target.offsetHeight);
+    if (top <= 0 || height <= 0) return;
+    navHighlightMemo.set(src, { top, height });
+
+    if (reduced) {
+      hl.style.top = top + 'px';
+      hl.style.height = height + 'px';
+      hl.style.opacity = '1';
+      return;
+    }
+    const state = nav.__pnhState || (nav.__pnhState = { raf: 0, target: null });
+    if (state.raf) {
+      // A glide is already scheduled: just retarget it to the newest position.
+      state.target = { top, height };
+      return;
+    }
+    state.target = { top, height };
+    state.raf = requestAnimationFrame(() => {
+      state.raf = 0;
+      const live = nav.querySelector(':scope > .nav-highlight');
+      if (live && state.target) {
+        live.style.top = state.target.top + 'px';
+        live.style.height = state.target.height + 'px';
+        live.style.opacity = '1';
+      }
+    });
+  });
 }
 
 function setMobileDrawerState(open) {
@@ -5837,6 +5938,7 @@ function renderApp(opts = {}) {
       </details>` : ''}`;
   };
 
+  snapshotNavHighlights();
   const prevTabbar = rootEl.querySelector('.mobile-tabbar');
   rootEl.innerHTML = `
     <div class="workspace-shell">
@@ -6174,6 +6276,7 @@ function renderApp(opts = {}) {
     enhanceLiquidTabbar(rootEl.querySelector('.mobile-tabbar'));
   }
   notifyLiquidHoverLens();
+  positionNavHighlights();
   enhanceInAppControls(rootEl);
   configureAttendanceLiveUpdates(user);
   if (ui.qrAttendance.scannerOpen && user.role === 'student') startAttendanceCameraForView(user);
@@ -6568,15 +6671,18 @@ function installDrawerFeel() {
         items.style.removeProperty('height');
         items.style.removeProperty('overflow');
         items.style.removeProperty('transition');
+        items.style.removeProperty('opacity');
       };
       if (!navMore.open) {
         navMore.open = true;
         const target = items.scrollHeight;
         items.style.overflow = 'hidden';
         items.style.height = '0px';
+        items.style.opacity = '0';
         requestAnimationFrame(() => {
-          items.style.transition = 'height 0.34s var(--ease-spring)';
+          items.style.transition = 'height 0.34s var(--ease-spring), opacity 0.3s ease';
           items.style.height = `${target}px`;
+          items.style.opacity = '1';
         });
         setTimeout(settleStyles, 420);
       } else {
@@ -6584,8 +6690,9 @@ function installDrawerFeel() {
         // setting the transition one tick earlier stalls the animation.
         items.style.overflow = 'hidden';
         requestAnimationFrame(() => {
-          items.style.transition = 'height 0.34s var(--ease-spring)';
+          items.style.transition = 'height 0.34s var(--ease-spring), opacity 0.26s ease';
           items.style.height = '0px';
+          items.style.opacity = '0';
         });
         setTimeout(() => {
           navMore.open = false;
@@ -6599,7 +6706,11 @@ function installDrawerFeel() {
 function bindWorkspaceEvents(user) {
   installDrawerFeel();
   document.querySelectorAll('[data-more-navigation]').forEach((panel) => {
-    panel.addEventListener('toggle', () => { if (panel.isConnected) ui.moreNavigationOpen[panel.dataset.moreNavigation] = panel.open; });
+    panel.addEventListener('toggle', () => {
+      if (!panel.isConnected) return;
+      ui.moreNavigationOpen[panel.dataset.moreNavigation] = panel.open;
+      positionNavHighlights();
+    });
   });
   document.querySelectorAll('[data-app-options]').forEach((panel) => {
     panel.addEventListener('toggle', () => {
@@ -6848,10 +6959,25 @@ function bindWorkspaceEvents(user) {
         sessionState.simulateOffline = false;
         saveSession(sessionState);
       }
-      const res = await syncWithServer({ simulateOffline: sessionState.simulateOffline });
-      if (res.vault) vaultState = res.vault;
-      renderApp({ preserveScroll: true });
-      showToast(res.status === 'synced' ? 'Synced with cloud database!' : 'Offline mode active — stored locally.');
+      const setSyncState = (cls) => {
+        document.querySelectorAll('[data-action-sync]').forEach((b) => {
+          b.classList.remove('is-syncing', 'is-sync-ok', 'is-sync-offline', 'is-sync-err');
+          if (cls) b.classList.add(cls);
+        });
+      };
+      setSyncState('is-syncing');
+      try {
+        const res = await syncWithServer({ simulateOffline: sessionState.simulateOffline });
+        if (res.vault) vaultState = res.vault;
+        renderApp({ preserveScroll: true });
+        setSyncState(res.status === 'synced' ? 'is-sync-ok' : 'is-sync-offline');
+        setTimeout(() => setSyncState(null), 2400);
+        showToast(res.status === 'synced' ? 'Synced with cloud database!' : 'Offline mode active — stored locally.');
+      } catch (err) {
+        setSyncState('is-sync-err');
+        setTimeout(() => setSyncState(null), 2800);
+        showToast('Sync failed — check your connection and try again.');
+      }
     });
   });
 
@@ -9623,6 +9749,7 @@ window.addEventListener(
 
 window.addEventListener('resize', () => {
   if (activeFloatingPopover) closeActiveInAppPopover();
+  positionNavHighlights();
 });
 
 // The drawer is a modal surface: do not let touch or wheel movement on its

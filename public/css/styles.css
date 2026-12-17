@@ -538,6 +538,7 @@ a {
 
 /* Sidebar Navigation */
 .sidebar-nav {
+  position: relative;
   margin-top: 0.9rem;
   display: flex;
   flex-direction: column;
@@ -611,6 +612,36 @@ a {
 
 @keyframes navSelectRing {
   from { box-shadow: inset 0 0 0 1px rgba(242, 183, 40, 0); }
+}
+
+/* Shared selection highlight that GLIDES between items. Prepended in the nav;
+   items (and the summary) are positioned too, so DOM order keeps them above. */
+.nav-highlight {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  border-radius: 14px;
+  background: linear-gradient(95deg, rgba(242, 183, 40, 0.2) 0%, rgba(242, 183, 40, 0.09) 100%);
+  box-shadow: inset 0 0 0 1px rgba(242, 183, 40, 0.36), 0 4px 14px rgba(0, 0, 0, 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: top 0.48s var(--ease-spring), height 0.48s var(--ease-spring), opacity 0.3s ease;
+}
+
+/* Once the gliding highlight is live, the old per-item tint/ring steps aside
+   (kept as the no-JS fallback). Hover stays independent on top of it. */
+.sidebar-nav.has-highlight .nav-item-btn.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+.sidebar-nav.has-highlight .nav-item-btn.is-active:hover {
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: none;
+}
+.sidebar-nav.has-highlight .nav-item-btn.is-active::before {
+  display: none;
 }
 
 /* Hover and selected stay independent: the active item still responds. */
@@ -724,8 +755,32 @@ a {
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
   transition: border-color 0.2s ease, color 0.2s ease, transform 0.16s var(--ease-spring);
 }
+
+/* Cloud Sync states: visual only — sync pipeline and toasts unchanged. */
+[data-action-sync].is-syncing {
+  pointer-events: none;
+  opacity: 0.9;
+}
+[data-action-sync].is-syncing::after {
+  content: '';
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-top-color: var(--gold);
+  animation: syncSpin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes syncSpin { to { transform: rotate(360deg); } }
+[data-action-sync].is-sync-ok { border-color: rgba(56, 217, 118, 0.65); color: #6EE7A0; }
+[data-action-sync].is-sync-offline { border-color: rgba(242, 183, 40, 0.6); color: var(--gold); }
+[data-action-sync].is-sync-err { border-color: rgba(255, 110, 110, 0.6); color: #FF9B9B; }
 
 .rail-mini-btn:hover {
   border-color: var(--gold);
@@ -2890,7 +2945,7 @@ body.drawer-scroll-locked {
   gap: 0.32rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .status-pill-btn:hover {
@@ -5970,6 +6025,7 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .nav-more, .rail-options { width: 100%; min-width: 0; }
 .nav-more { margin-top: 0.4rem; }
 .nav-more-summary, .rail-options > summary {
+  position: relative;
   list-style: none; cursor: pointer; display: flex; align-items: center;
   gap: .5rem; min-height: 44px; padding: .6rem .75rem; border-radius: 10px;
   color: var(--sidebar-text); font-size: .8rem; font-weight: 750;
@@ -5995,6 +6051,12 @@ button:disabled { cursor: wait; opacity: 0.58; }
 .rail-options > summary { color: var(--sidebar-muted); min-height: 40px; padding: .4rem .45rem; }
 .rail-options-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; padding-top: .35rem; }
 .rail-options-items .rail-mini-btn { min-height: 40px; text-align: center; }
+.rail-options[open] .rail-options-items > * { animation: navMoreIn 0.34s var(--ease-spring) backwards; }
+.rail-options[open] .rail-options-items > *:nth-child(2) { animation-delay: 0.04s; }
+.rail-options[open] .rail-options-items > *:nth-child(3) { animation-delay: 0.08s; }
+.rail-options[open] .rail-options-items > *:nth-child(4) { animation-delay: 0.12s; }
+.rail-options[open] .rail-options-items > *:nth-child(5) { animation-delay: 0.16s; }
+.rail-options[open] .rail-options-items > *:nth-child(6) { animation-delay: 0.2s; }
 /* Author `display: grid` above beats the UA rule that hides children of a
    closed <details>, which used to lay the buttons out below the fold even
    while the menu was collapsed. Hide them explicitly until opened. */
