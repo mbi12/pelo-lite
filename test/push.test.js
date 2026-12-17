@@ -16,23 +16,34 @@ const profile = (id, role = 'student', extra = {}) => ({ id, role, status: 'acti
 const direct = { id: 'room', room_type: 'direct', participant_ids: ['sender', 'student', 'parent'] };
 const action = { type: 'SEND_MESSAGE', payload: { id: 'message' } };
 
-function harness(send = async () => {}) {
+function harness(send = async () => {}, { extraEndpoints = 0 } = {}) {
   const claims = new Set();
   const removed = [];
+  let claimCalls = 0;
   let saved;
   const endpoints = ['sender', 'student', 'parent', 'outsider', 'suspended'].map((id) => ({
     endpoint_hash: hash(id), user_id: id, subscription, sound: id !== 'parent'
   }));
+  // Admin-role extras qualify for direct-room push, so they become real targets.
+  for (let i = 0; i < extraEndpoints; i += 1) {
+    endpoints.push({ endpoint_hash: hash(`extra-${i}`), user_id: `extra-${i}`, subscription, sound: true });
+  }
   const db = async (path, options = {}) => {
     if (path === 'itutor_push_subscriptions?on_conflict=endpoint_hash') { saved = options.body; return null; }
     if (path.startsWith('itutor_push_subscriptions?') && options.method === 'DELETE') { removed.push(path); return null; }
     if (path.startsWith('itutor_push_subscriptions?')) return endpoints;
     if (path.startsWith('itutor_v2_messages?')) return [{ id: 'message', sender_id: 'sender', room_id: 'room' }];
     if (path.startsWith('itutor_push_deliveries?on_conflict=')) {
-      const key = `${options.body.message_id}:${options.body.endpoint_hash}`;
-      if (claims.has(key)) return [];
-      claims.add(key);
-      return [options.body];
+      claimCalls += 1;
+      const rows = Array.isArray(options.body) ? options.body : [options.body];
+      const inserted = [];
+      for (const row of rows) {
+        const key = `${row.message_id}:${row.endpoint_hash}`;
+        if (claims.has(key)) continue;
+        claims.add(key);
+        inserted.push(row);
+      }
+      return inserted;
     }
     if (path.startsWith('itutor_push_deliveries?') && options.method === 'DELETE') {
       const params = new URLSearchParams(path.split('?')[1]);
@@ -44,8 +55,10 @@ function harness(send = async () => {}) {
   return {
     service: createPushService({ db, send, env }), removed,
     get saved() { return saved; },
+    get claimCalls() { return claimCalls; },
     snapshot: { backend: 'supabase', rooms: [direct], profiles: [profile('sender'), profile('student'),
-      profile('parent', 'parent'), profile('outsider'), profile('suspended', 'student', { status: 'suspended' })] }
+      profile('parent', 'parent'), profile('outsider'), profile('suspended', 'student', { status: 'suspended' }),
+      ...Array.from({ length: extraEndpoints }, (_, i) => profile(`extra-${i}`, 'admin'))] }
   };
 }
 
@@ -140,4 +153,25 @@ test('service worker handles push with no app window, and notification tap opens
   handlers.get('notificationclick')({ notification: { close() {} }, waitUntil: (promise) => { done = promise; } });
   await done;
   assert.deepEqual(opened, ['/?view=messages']);
+});
+
+test('large fan-out claims in batches and honors the delivery budget', async () => {
+  const sent = [];
+  const h = harness(async (_sub, payload) => sent.push(payload), { extraEndpoints: 95 });
+  await h.service.notifyMessages([action], h.snapshot);
+  // student + parent + 95 admin extras = 97 devices (sender/outsider/suspended excluded).
+  assert.equal(sent.length, 97);
+  assert.equal(h.claimCalls, 4); // ceil(97 / 32) array upserts, not one call per device
+
+  const sent2 = [];
+  const h2 = harness(async (_sub, payload) => sent2.push(payload), { extraEndpoints: 95 });
+  // The service reads the env object injected by the harness, not process.env.
+  env.ITUTOR_PUSH_BUDGET_MS = '0';
+  try {
+    await h2.service.notifyMessages([action], h2.snapshot);
+  } finally {
+    delete env.ITUTOR_PUSH_BUDGET_MS;
+  }
+  assert.equal(sent2.length, 0);
+  assert.equal(h2.claimCalls, 0);
 });
