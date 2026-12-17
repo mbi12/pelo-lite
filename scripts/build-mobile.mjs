@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { makeMobileHtml } from './mobileHtml.mjs';
 
 const apiOrigin = process.env.ITUTOR_API_ORIGIN || 'https://i-tutor-alpha.vercel.app';
 const parsed = new URL(apiOrigin);
@@ -14,10 +15,7 @@ await cp('public', 'mobile-www', { recursive: true });
 // Android assets are shipped in the APK; service-worker caching is web-only.
 await rm('mobile-www/sw.js', { force: true });
 await rm('mobile-www/manifest.webmanifest', { force: true });
-const html = (await readFile('public/index.html', 'utf8'))
-  .replace(/\s*<link rel="manifest"[^>]*>/, '')
-  .replace(/\/js\/app\.js\?v=\d+/, '/js/app.js')
-  .replace(/\/css\/styles\.css\?v=\d+/, '/css/styles.css');
+const html = makeMobileHtml(await readFile('public/index.html', 'utf8'));
 await writeFile('mobile-www/index.html', html);
 await build({
   entryPoints: ['public/js/app.js'], outfile: 'mobile-www/js/app.js',

@@ -9,7 +9,7 @@ A Capacitor Android application that bundles the i-tutor UI and offline learning
 - The app launches from bundled HTML/CSS/JS, sample homework, icons and PDF reader assets, including when offline. Existing localStorage/IndexedDB data and offline outbox stay on the device. Cloud data must be synced at least once before it is available offline.
 - Only `/api/*` requests are routed to **https://i-tutor-alpha.vercel.app**. Bundled assets remain local and signed storage uploads retain their original URL. Local development servers are not required on the phone.
 - Native Android Back returns from a mobile chat thread, then to the hub, then minimizes the app. Resuming the app requests a fresh sync.
-- Pinch-to-zoom is disabled in the installed app's WebView so touch gestures don't resize the whole interface; the website/PWA remains zoomable for accessibility.
+- Pinch-to-zoom is disabled in the installed app using both Android WebView settings and an APK-only viewport that prevents page scaling; the website/PWA source remains unchanged and zoomable for accessibility.
 - Branded launcher icons and splash screen are included. Android backup and cleartext network traffic are disabled. The app requests Internet, camera for attendance QR scanning, and Android package-install permission for its in-app updater; Android’s picker handles selected files.
 - The website's service worker is deliberately not registered in the native app. Assets are included in the APK instead.
 
