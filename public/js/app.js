@@ -4851,71 +4851,52 @@ function buildMessagesStage(user) {
     .filter(Boolean)
     .join(' ');
 
-  const formatRecipientPresenceSuffix = (person) => {
-    const pr = getProfilePresence(person, user);
-    if (pr.isOnline) return ' · ● Active now';
-    if (pr.lastSeenMs) return ` · ${pr.label}`;
-    return '';
-  };
+  const renderDirectRecipientList = () => {
+    const recipientRows = directRecipients.map((person) => {
+      const displayName = String(person.name || 'Unnamed account');
+      const roleLabel = formatRoleLabel(person.role);
+      const subjects = Array.isArray(person.subjects) ? person.subjects.filter(Boolean) : [];
+      const linkedChild = person.role === 'parent' ? getParentLinkedChild(person) : null;
+      const roleDetail = String(
+        person.role === 'student'
+          ? person.grade || subjects.join(', ') || 'Student'
+          : person.role === 'teacher'
+            ? subjects.join(', ') || 'Teacher'
+            : person.role === 'parent'
+              ? linkedChild?.name ? `Parent of ${linkedChild.name}` : 'Parent / guardian'
+              : roleLabel
+      );
+      const presence = getProfilePresence(person, user);
+      const searchText = [displayName, roleLabel, roleDetail, subjects.join(' ')].join(' ').toLowerCase();
+      const additionalDetail = roleDetail.toLowerCase() === roleLabel.toLowerCase()
+        ? ''
+        : ` · ${esc(roleDetail)}`;
+      return `
+        <label class="direct-recipient-option" data-direct-recipient data-recipient-search="${esc(searchText)}">
+          ${renderAvatarHTML(person, { size: 46, showPresence: true })}
+          <span class="direct-recipient-copy">
+            <strong>${esc(displayName)}</strong>
+            <span class="direct-recipient-meta">${esc(roleLabel)}${additionalDetail}</span>
+            <span class="direct-recipient-presence ${presence.isOnline ? 'is-online' : ''}">${esc(presence.label)}</span>
+          </span>
+          <input class="direct-recipient-radio" type="radio" name="target_user_id" value="${esc(person.id)}" aria-label="Select ${esc(displayName)}, ${esc(roleLabel)}, ${esc(presence.label)}" />
+        </label>`;
+    }).join('');
 
-  const renderDirectRecipientOptions = () => {
-    if (!staffMember) {
-      return directRecipients
-        .map(
-          (st) =>
-            `<option value="${esc(st.id)}">${esc(st.name)} — ${esc(
-              st.role === 'teacher'
-                ? (st.subjects || []).join(', ') || 'Teacher'
-                : st.role === 'admissions'
-                ? 'Admissions'
-                : 'Academy Admin'
-            )}${esc(formatRecipientPresenceSuffix(st))}</option>`
-        )
-        .join('');
-    }
-    const studentList = directRecipients.filter((p) => p.role === 'student');
-    const parentList = directRecipients.filter((p) => p.role === 'parent');
-    const staffList = directRecipients.filter(
-      (p) => p.role === 'teacher' || p.role === 'admissions' || p.role === 'admin'
-    );
     return `
-      ${
-        studentList.length
-          ? `<optgroup label="Students">${studentList
-              .map(
-                (s) =>
-                  `<option value="${esc(s.id)}">${esc(s.name)} — Student (${esc(
-                    s.grade || (s.subjects || []).join(', ') || 'Enrolled'
-                  )})${esc(formatRecipientPresenceSuffix(s))}</option>`
-              )
-              .join('')}</optgroup>`
-          : ''
-      }
-      ${
-        parentList.length
-          ? `<optgroup label="Parents & Guardians">${parentList
-              .map((p) => {
-                const linked = getParentLinkedChild(p);
-                return `<option value="${esc(p.id)}">${esc(p.name)} — Parent${
-                  linked ? ` of ${esc(linked.name)}` : ''
-                }${esc(formatRecipientPresenceSuffix(p))}</option>`;
-              })
-              .join('')}</optgroup>`
-          : ''
-      }
-      ${
-        staffList.length
-          ? `<optgroup label="Teachers & Staff">${staffList
-              .map(
-                (t) =>
-                  `<option value="${esc(t.id)}">${esc(t.name)} — ${esc(formatRoleLabel(t.role))}${
-                    (t.subjects || []).length ? ` (${esc(t.subjects.join(', '))})` : ''
-                  }${esc(formatRecipientPresenceSuffix(t))}</option>`
-              )
-              .join('')}</optgroup>`
-          : ''
-      }
-    `;
+      <div class="direct-recipient-directory">
+        <label class="direct-recipient-search-shell" for="direct-recipient-search">
+          ${ICONS.search}
+          <input id="direct-recipient-search" type="search" placeholder="Search people by name, role, or subject…" autocomplete="off" aria-label="Search people to message"${directRecipients.length ? '' : ' disabled'} />
+        </label>
+        <fieldset class="direct-recipient-fieldset">
+          <legend>People you can message <span>· ${directRecipients.length}</span></legend>
+          <div class="direct-recipient-list" id="direct-recipient-list">
+            ${recipientRows || '<p class="direct-recipient-empty">No active people are available to message.</p>'}
+            ${recipientRows ? '<p class="direct-recipient-empty" id="direct-recipient-no-results" hidden>No people match your search.</p>' : ''}
+          </div>
+        </fieldset>
+      </div>`;
   };
 
   return `
@@ -4982,15 +4963,8 @@ function buildMessagesStage(user) {
         ${
           effectiveNewKind === 'direct'
             ? `
-          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;">
-            <label class="form-stack" style="gap:0;min-width:0;">
-              <select class="field-input" name="target_user_id" required>
-                ${renderDirectRecipientOptions()}
-              </select>
-            </label>
-            <button class="dark-cta-btn" type="submit" style="margin-bottom:0.1rem;">${ICONS.messages} Open Direct Chat</button>
-          </div>
-          <div class="form-grid-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
+          ${renderDirectRecipientList()}
+          <div class="form-grid-2 direct-chat-opening-fields" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
             <input class="field-input" name="initial_note" placeholder="${esc(
               isParent && parentChild
                 ? `Topic (optional) — Update on ${parentChild.name}`
@@ -4998,6 +4972,7 @@ function buildMessagesStage(user) {
             )}" />
             <input class="field-input" name="opening_message" placeholder="First message (optional — opens chat)..." />
           </div>
+          <button class="dark-cta-btn direct-chat-open-btn" type="submit"${directRecipients.length ? '' : ' disabled'}>${ICONS.messages} Open Chat</button>
         `
             : `
           <div class="form-grid-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
@@ -9374,6 +9349,21 @@ function bindWorkspaceEvents(user) {
     renderApp();
   });
 
+  document.getElementById('direct-recipient-search')?.addEventListener('input', (event) => {
+    const query = String(event.currentTarget.value || '').trim().toLowerCase();
+    const recipients = [...document.querySelectorAll('[data-direct-recipient]')];
+    let visibleCount = 0;
+    recipients.forEach((recipient) => {
+      const matches = !query || String(recipient.dataset.recipientSearch || '').includes(query);
+      recipient.hidden = !matches;
+      const radio = recipient.querySelector('input[name="target_user_id"]');
+      if (!matches && radio?.checked) radio.checked = false;
+      if (matches) visibleCount += 1;
+    });
+    const noResults = document.getElementById('direct-recipient-no-results');
+    if (noResults) noResults.hidden = !query || visibleCount > 0;
+  });
+
   document.querySelectorAll('[data-edit-room]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.editingRoomId = btn.getAttribute('data-edit-room');
@@ -9402,7 +9392,10 @@ function bindWorkspaceEvents(user) {
       if (!existingId && chatKind === 'direct') {
         const targetId = String(fd.get('target_user_id') || fd.get('target_staff_id') || '').trim();
         if (!targetId) {
-          showToast('Please select who you want to message.');
+          showToast('Choose a person from the list to start a chat.');
+          const firstVisibleRecipient = upsertRoomForm.querySelector('.direct-recipient-option:not([hidden]) input[name="target_user_id"]');
+          if (firstVisibleRecipient) firstVisibleRecipient.focus();
+          else document.getElementById('direct-recipient-search')?.focus();
           return;
         }
         const targetProfile = (vaultState.profiles || []).find((p) => p.id === targetId);
@@ -10653,7 +10646,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=37', { updateViaCache: 'none' })
+      .register('/sw.js?v=38', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

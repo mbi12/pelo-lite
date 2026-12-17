@@ -15,6 +15,21 @@ test('Messages keeps searchable, countable All / Unread / Groups conversation fi
   assert.match(app, /aria-pressed="\$\{isSelected \? 'true' : 'false'\}"/);
 });
 
+test('new direct chats show a searchable list of active people the current role may message', () => {
+  assert.match(messages, /People you can message/);
+  assert.match(messages, /class="direct-recipient-option" data-direct-recipient/);
+  assert.match(messages, /type="radio" name="target_user_id" value=/);
+  assert.match(messages, /direct-recipient-meta">\$\{esc\(roleLabel\)\}/);
+  assert.match(messages, /direct-recipient-presence \$\{presence\.isOnline \? 'is-online' : ''\}/);
+  assert.match(messages, /aria-label="Select \$\{esc\(displayName\)\}, \$\{esc\(roleLabel\)\}, \$\{esc\(presence\.label\)\}"/);
+  assert.match(messages, /placeholder="Search people by name, role, or subject…"/);
+  assert.doesNotMatch(messages, /<select class="field-input" name="target_user_id"/);
+  assert.match(messages, /const activeProfiles = \(vaultState\.profiles \|\| \[\]\)\.filter\(\s*\(p\) => p\.id !== user\.id && p\.role !== 'visitor' && p\.status === 'active'\s*\);/);
+  assert.match(messages, /const directRecipients = staffMember\s*\?\s*activeProfiles\s*:\s*activeProfiles\.filter\(\(p\) => p\.role === 'teacher' \|\| p\.role === 'admissions' \|\| p\.role === 'admin'\);/);
+  assert.match(app, /document\.getElementById\('direct-recipient-search'\)\?\.addEventListener\('input'/);
+  assert.match(css, /\.direct-recipient-list\s*\{[\s\S]*overflow: auto/);
+});
+
 test('mobile chat thread has a compact back/header path and preserves message tools', () => {
   assert.match(messages, /aria-label="Back to conversations"/);
   assert.match(messages, /aria-label="Start audio call"/);
