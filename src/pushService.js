@@ -71,26 +71,47 @@ export function createPushService({ db, send = webpush.sendNotification.bind(web
     if (!configured() || snapshot.backend !== 'supabase') return;
     const ids = new Set(actions.filter((a) => a.type === 'SEND_MESSAGE').map((a) => a.payload?.id));
     if (!ids.size) return;
+    let unsentDevices = 0;
+    let skippedMessages = 0;
+    const batchSize = Math.max(1, Number(env.ITUTOR_PUSH_BATCH) || 32);
+    const budgetRaw = Number(env.ITUTOR_PUSH_BUDGET_MS);
+    const deadline = Date.now() + (env.ITUTOR_PUSH_BUDGET_MS !== undefined && env.ITUTOR_PUSH_BUDGET_MS !== '' && Number.isFinite(budgetRaw)
+      ? Math.max(0, budgetRaw) : 7000);
     const subscriptions = await db(`itutor_push_subscriptions?origin=eq.${query(origin())}&select=*`);
     const profiles = new Map((snapshot.profiles || []).map((p) => [p.id, p]));
     // Read persisted rows, never notification text/recipients supplied by the caller.
     for (const id of ids) {
       if (typeof id !== 'string') continue;
+      if (Date.now() >= deadline) { skippedMessages += 1; continue; }
       const [message] = await db(`itutor_v2_messages?id=eq.${query(id)}&select=id,room_id,sender_id&limit=1`);
       if (!message) continue;
       const room = snapshot.rooms?.find((r) => r.id === message.room_id);
       if (!room) continue;
       const targets = subscriptions.filter((s) => s.user_id !== message.sender_id &&
         profiles.has(s.user_id) && canReceiveRoomPush(profiles.get(s.user_id), room));
-      // Bound concurrent provider requests. Await completion before Vercel returns.
-      for (let index = 0; index < targets.length; index += 8) {
-        await Promise.allSettled(targets.slice(index, index + 8).map(async (target) => {
-          const claimPath = `itutor_push_deliveries?message_id=eq.${query(message.id)}&endpoint_hash=eq.${target.endpoint_hash}`;
-          const claim = await db('itutor_push_deliveries?on_conflict=message_id,endpoint_hash', {
+      // Batched claims: one array upsert per chunk instead of one database
+      // call per device, then bounded parallel sends. The wall-clock budget
+      // keeps a 3,000-recipient room inside the function's lifetime; unclaimed
+      // targets are skipped and the message itself is already saved.
+      for (let index = 0; index < targets.length; index += batchSize) {
+        if (Date.now() >= deadline) {
+          unsentDevices += targets.length - index;
+          break;
+        }
+        const batch = targets.slice(index, index + batchSize);
+        let fresh;
+        try {
+          fresh = await db('itutor_push_deliveries?on_conflict=message_id,endpoint_hash', {
             method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
-            body: { message_id: message.id, endpoint_hash: target.endpoint_hash }
+            body: batch.map((target) => ({ message_id: message.id, endpoint_hash: target.endpoint_hash }))
           });
-          if (!claim?.length) return;
+        } catch {
+          unsentDevices += batch.length;
+          continue;
+        }
+        const freshSet = new Set((Array.isArray(fresh) ? fresh : []).map((row) => row?.endpoint_hash));
+        await Promise.allSettled(batch.filter((target) => freshSet.has(target.endpoint_hash)).map(async (target) => {
+          const claimPath = `itutor_push_deliveries?message_id=eq.${query(message.id)}&endpoint_hash=eq.${target.endpoint_hash}`;
           try {
             // Revalidate stored endpoints before performing outgoing requests too.
             const subscription = validateSubscription(target.subscription);
@@ -108,6 +129,9 @@ export function createPushService({ db, send = webpush.sendNotification.bind(web
           }
         }));
       }
+    }
+    if (unsentDevices || skippedMessages) {
+      console.warn(`Push budget exhausted: ${unsentDevices} device(s), ${skippedMessages} message(s) unsent.`);
     }
   }
 

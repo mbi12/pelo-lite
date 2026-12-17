@@ -4,7 +4,6 @@ import { createNativePushService } from './src/nativePushService.js';
 import { createAttendanceService } from './src/attendanceService.js';
 import { createReadReceiptService } from './src/readReceiptService.js';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   sbFetch,
@@ -26,6 +25,8 @@ import {
   authError
 } from './src/authService.js';
 import { authorizeActions, filterSnapshotForActor } from './src/authorization.js';
+import { getSyncSnapshot, getFilteredSync, invalidateSyncSnapshot, primeSyncSnapshot } from './src/syncCache.js';
+import { checkSyncRate } from './src/rateLimit.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -130,6 +131,7 @@ export function createApp() {
     try {
       checkLoginRate(req, req.body?.email || req.body?.phone || 'register');
       const profile = await registerApplication(req.body || {});
+      invalidateSyncSnapshot();
       clearLoginRate(req, req.body?.email || req.body?.phone || 'register');
       res.status(201).json({ ok: true, profile });
     } catch (err) {
@@ -156,6 +158,7 @@ export function createApp() {
       const replacement = await setAccountPassword(req.auth, req.auth.id, req.body?.newPassword, {
         currentPassword: req.body?.currentPassword
       });
+      invalidateSyncSnapshot();
       res.json({ ok: true, ...replacement });
     } catch (err) {
       sendError(res, err, 'Password could not be changed.', 503);
@@ -168,6 +171,7 @@ export function createApp() {
       await setAccountPassword(req.auth, String(req.body?.userId || ''), req.body?.newPassword, {
         newProfile: req.body?.profile || null
       });
+      invalidateSyncSnapshot();
       res.json({ ok: true });
     } catch (err) {
       sendError(res, err, 'Password could not be reset.', 503);
@@ -192,6 +196,7 @@ export function createApp() {
           status: 'pending', role_requested: 'student', subjects: '', created_at: new Date().toISOString()
         }
       }]);
+      invalidateSyncSnapshot();
       res.status(201).json({ ok: true });
     } catch (err) {
       sendError(res, err, 'Enquiry could not be sent.', 503);
@@ -304,8 +309,9 @@ export function createApp() {
 
   // QR attendance is intentionally separate from the offline sync outbox. A
   // learner receives success only after the atomic database check-in returns.
-  app.use('/api/attendance', (_req, res, next) => {
+  app.use('/api/attendance', (req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (req.method !== 'GET') res.on('finish', () => invalidateSyncSnapshot());
     next();
   });
 
@@ -374,29 +380,33 @@ export function createApp() {
       const bearerToken = readBearerToken(req);
       const actor = await authenticateRequest(req);
       if (bearerToken && !actor) throw authError(401, 'Your secure session expired. Please sign in again.');
+      // Per-key token bucket so one runaway poller cannot consume the whole
+      // sync budget; the client already treats a 429 like a transient outage.
+      const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const rateKey = actor ? `u:${actor.id}` : `ip:${forwarded || req.ip || 'unknown'}`;
+      if (!checkSyncRate(rateKey).allowed) {
+        res.setHeader('Retry-After', '1');
+        return sendError(res, { status: 429, message: 'Too many sync requests.' }, 'Too many sync requests.', 429);
+      }
       const heartbeat = req.query.heartbeat === '1';
       if (actor && heartbeat) await touchUserPresence(actor.id, { force: false });
-      const snapshot = await getFullSnapshot();
-      const filtered = filterSnapshotForActor(snapshot, actor);
-      // Conditional GET: the poll runs every 1.5s in chat, so let an unchanged
-      // snapshot answer with 304 Not Modified instead of re-sending the payload.
-      // Heartbeat ticks stay unconditional because they update presence.
+      // Building the snapshot costs 13 backend reads plus a JSON hash; share
+      // it across pollers for a short window and memoize each actor's
+      // filtered payload + ETag on the snapshot itself.
+      const snapshot = await getSyncSnapshot(() => getFullSnapshot());
+      const { etag, payload } = getFilteredSync(snapshot, actor, filterSnapshotForActor);
+      res.setHeader('Cache-Control', 'no-store');
+      // Conditional GET: an unchanged snapshot answers 304 instead of
+      // re-sending the payload. Heartbeat ticks stay unconditional because
+      // they refresh presence (the ETag excludes presence-only drift).
       if (!heartbeat) {
-        // syncedAt changes on every read; keep it out of the hash so an
-        // unchanged snapshot produces a stable ETag.
-        const { syncedAt: _syncedAt, ...hashable } = filtered;
-        const etag = `W/"${createHash('sha1').update(JSON.stringify(hashable)).digest('base64url')}"`;
-        res.setHeader('Cache-Control', 'no-store');
         res.setHeader('ETag', etag);
         if (req.headers['if-none-match'] === etag) {
           res.status(304).end();
           return;
         }
-        res.json(filtered);
-        return;
       }
-      res.setHeader('Cache-Control', 'no-store');
-      res.json(filtered);
+      res.json(payload);
     } catch (err) {
       sendError(res, err, 'Sync fetch failed', 503);
     }
@@ -409,6 +419,7 @@ export function createApp() {
       const authorizedActions = authorizeActions(req.auth, actions, before);
       await touchUserPresence(req.auth.id, { force: true });
       const snapshot = await applyOutboxActions(authorizedActions);
+      primeSyncSnapshot(snapshot);
       try {
         await push.notifyMessages(authorizedActions, snapshot);
       } catch {

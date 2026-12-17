@@ -5,7 +5,12 @@ import { createDefaultSnapshot } from '../public/js/defaultSeed.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const LOCAL_DB_PATH = path.join(__dirname, '..', 'data', 'itutor-v6-local.json');
+const DEFAULT_LOCAL_DB_PATH = path.join(__dirname, '..', 'data', 'itutor-v6-local.json');
+// Tests (and single-tenant tooling) can point the local backend at an
+// isolated file; production behavior is unchanged when the env is unset.
+function localDbPath() {
+  return process.env.ITUTOR_LOCAL_DB_PATH || DEFAULT_LOCAL_DB_PATH;
+}
 
 let resolvedMode = null; // 'supabase' | 'local'
 
@@ -74,8 +79,8 @@ function normalizeQuiz(q) {
 
 function readLocalDb() {
   try {
-    if (fs.existsSync(LOCAL_DB_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(LOCAL_DB_PATH, 'utf8'));
+    if (fs.existsSync(localDbPath())) {
+      const parsed = JSON.parse(fs.readFileSync(localDbPath(), 'utf8'));
       const fallback = createDefaultSnapshot();
       return {
         ...fallback,
@@ -96,8 +101,8 @@ function readLocalDb() {
 
 function writeLocalDb(snapshot) {
   try {
-    fs.mkdirSync(path.dirname(LOCAL_DB_PATH), { recursive: true });
-    fs.writeFileSync(LOCAL_DB_PATH, JSON.stringify(snapshot, null, 2), 'utf8');
+    fs.mkdirSync(path.dirname(localDbPath()), { recursive: true });
+    fs.writeFileSync(localDbPath(), JSON.stringify(snapshot, null, 2), 'utf8');
   } catch {
     // Ignore read-only filesystem on serverless
   }

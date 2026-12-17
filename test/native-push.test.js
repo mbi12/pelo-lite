@@ -21,9 +21,13 @@ function harness(send = async () => {}, rich = false) {
     if (path === 'itutor_native_push_devices?select=token_hash,user_id,fcm_token,rich') return devices;
     if (path.startsWith('itutor_v2_messages?')) return [{ id: 'm', room_id: 'r', sender_id: 'sender', sender_name: 'Teacher', body: 'Hello', attachments: [] }];
     if (path.startsWith('itutor_native_push_deliveries?on_conflict=')) {
-      const key = `${options.body.message_id}:${options.body.token_hash}`;
-      if (claims.has(key)) return [];
-      claims.add(key); return [options.body];
+      const rows = Array.isArray(options.body) ? options.body : [options.body];
+      const inserted = [];
+      for (const row of rows) {
+        const key = `${row.message_id}:${row.token_hash}`;
+        if (!claims.has(key)) { claims.add(key); inserted.push(row); }
+      }
+      return inserted;
     }
     if (path.startsWith('itutor_native_push_deliveries?') && options.method === 'DELETE') {
       const p = new URLSearchParams(path.split('?')[1]);

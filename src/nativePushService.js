@@ -96,23 +96,41 @@ export function createNativePushService({ db, env = process.env, send: injectedS
     if (!configured() || snapshot.backend !== 'supabase') return;
     const ids = new Set(actions.filter(a => a.type === 'SEND_MESSAGE').map(a => a.payload?.id));
     if (!ids.size) return;
+    let unsentDevices = 0;
+    let skippedMessages = 0;
+    const budgetRaw = Number(env.ITUTOR_PUSH_BUDGET_MS);
+    const deadline = Date.now() + (env.ITUTOR_PUSH_BUDGET_MS !== undefined && env.ITUTOR_PUSH_BUDGET_MS !== '' && Number.isFinite(budgetRaw)
+      ? Math.max(0, budgetRaw) : 7000);
+    const batchSize = Math.max(1, Number(env.ITUTOR_PUSH_BATCH) || 32);
     const devices = await db('itutor_native_push_devices?select=token_hash,user_id,fcm_token,rich');
     const profiles = new Map((snapshot.profiles || []).map(p => [p.id, p]));
     for (const id of ids) {
       if (typeof id !== 'string') continue;
+      if (Date.now() >= deadline) { skippedMessages += 1; continue; }
       const [message] = await db(`itutor_v2_messages?id=eq.${q(id)}&select=id,room_id,sender_id,sender_name,body,attachments&limit=1`);
       if (!message) continue;
       const room = snapshot.rooms?.find(r => r.id === message.room_id);
       if (!room) continue;
       const targets = devices.filter(d => d.user_id !== message.sender_id && profiles.has(d.user_id) && canReceiveRoomPush(profiles.get(d.user_id), room) && canAccessRoom(profiles.get(d.user_id), room));
-      for (let i = 0; i < targets.length; i += 8) {
-        await Promise.allSettled(targets.slice(i, i + 8).map(async device => {
-          const path = `itutor_native_push_deliveries?message_id=eq.${q(message.id)}&token_hash=eq.${device.token_hash}`;
-          const claim = await db('itutor_native_push_deliveries?on_conflict=message_id,token_hash', {
+      for (let i = 0; i < targets.length; i += batchSize) {
+        if (Date.now() >= deadline) {
+          unsentDevices += targets.length - i;
+          break;
+        }
+        const batch = targets.slice(i, i + batchSize);
+        let fresh;
+        try {
+          fresh = await db('itutor_native_push_deliveries?on_conflict=message_id,token_hash', {
             method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation',
-            body: { message_id: message.id, token_hash: device.token_hash }
+            body: batch.map(device => ({ message_id: message.id, token_hash: device.token_hash }))
           });
-          if (!claim?.length) return;
+        } catch {
+          unsentDevices += batch.length;
+          continue;
+        }
+        const freshSet = new Set((Array.isArray(fresh) ? fresh : []).map(row => row?.token_hash));
+        await Promise.allSettled(batch.filter(device => freshSet.has(device.token_hash)).map(async device => {
+          const path = `itutor_native_push_deliveries?message_id=eq.${q(message.id)}&token_hash=eq.${device.token_hash}`;
           try {
             if (!tokenValid(device.fcm_token)) throw new Error('Invalid stored FCM token');
             const data = device.rich && typeof message.room_id === 'string' && message.room_id.length <= 200 ? {
@@ -128,6 +146,9 @@ export function createNativePushService({ db, env = process.env, send: injectedS
           }
         }));
       }
+    }
+    if (unsentDevices || skippedMessages) {
+      console.warn(`Native push budget exhausted: ${unsentDevices} device(s), ${skippedMessages} message(s) unsent.`);
     }
   }
   return { configured, subscribe, unsubscribe, notifyMessages };
