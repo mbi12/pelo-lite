@@ -30,11 +30,11 @@ test('service worker leaves cross-origin requests to the network instead of the 
 });
 
 test('web shell and service worker request the refreshed app assets', () => {
-  assert.match(shell, /styles\.css\?v=95/);
-  assert.match(shell, /app\.js\?v=87/);
-  assert.match(app, /register\('\/sw\.js\?v=40'/);
-  assert.match(serviceWorker, /itutor-standalone-v100/);
-  assert.match(serviceWorker, /styles\.css\?v=95/);
-  assert.match(serviceWorker, /app\.js\?v=87/);
+  assert.match(shell, /styles\.css\?v=96/);
+  assert.match(shell, /app\.js\?v=88/);
+  assert.match(app, /register\('\/sw\.js\?v=41'/);
+  assert.match(serviceWorker, /itutor-standalone-v101/);
+  assert.match(serviceWorker, /styles\.css\?v=96/);
+  assert.match(serviceWorker, /app\.js\?v=88/);
   assert.match(serviceWorker, /\/js\/chatMenu\.js/);
 });
