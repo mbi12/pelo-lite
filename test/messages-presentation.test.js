@@ -20,6 +20,10 @@ test('Messages opens on a searchable directory and no longer renders the compose
   assert.doesNotMatch(messages, /placeholder="Topic \(optional\)|First message \(optional|>Open Chat</);
   assert.doesNotMatch(app, /renderMessagesComposeButton|class="messages-compose-btn|id="toggle-group-creator"/);
   assert.doesNotMatch(css, /\.messages-compose-btn/);
+  assert.match(messages, /function renderMessagesNewChatButton\(user\)/);
+  assert.match(messages, /class="messages-new-chat-btn" id="messages-new-chat-button"/);
+  assert.match(app, /document\.getElementById\('messages-new-chat-button'\)\?\.addEventListener\('click'/);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-new-chat-btn/);
   assert.match(emblem, /newChat:\s*`[\s\S]*messages-new-chat-icon/);
 });
 

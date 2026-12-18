@@ -89,8 +89,27 @@ try {
       }
       if (view === 'messages') {
         if (await page.locator('.messages-compose-btn, #toggle-group-creator').count()) {
-          throw new Error(`The Messages compose control should be removed: ${role}/${theme}`);
+          throw new Error(`Legacy Messages compose controls should stay removed: ${role}/${theme}`);
         }
+        const newChatButton = page.locator('.messages-new-chat-btn');
+        if (await newChatButton.count() !== 1) throw new Error(`New chat button is missing: ${role}/${theme}`);
+        await newChatButton.click();
+        const searchFocused = await page.locator('#people-directory-search').evaluate(input => input === document.activeElement);
+        if (!searchFocused) throw new Error(`New chat button did not focus the People search: ${role}/${theme}`);
+        const newChatLayout = await page.evaluate(() => {
+          const button = document.querySelector('.messages-new-chat-btn')?.getBoundingClientRect();
+          const dockElement = document.querySelector('.mobile-tabbar');
+          const dockVisible = Boolean(dockElement && getComputedStyle(dockElement).display !== 'none');
+          const dock = dockVisible ? dockElement.getBoundingClientRect() : null;
+          return {
+            buttonFits: Boolean(button && button.left >= 0 && button.right <= innerWidth + 1 && button.top >= 0 && button.bottom <= innerHeight + 1),
+            buttonAboveDock: !dockVisible || Boolean(button && dock && button.bottom <= dock.top + 1),
+            overflow: document.documentElement.scrollWidth > innerWidth + 1
+          };
+        });
+        if (!newChatLayout.buttonFits) throw new Error(`New chat button falls outside the viewport: ${role}/${theme}`);
+        if (!newChatLayout.buttonAboveDock) throw new Error(`New chat button overlaps the mobile dock: ${role}/${theme}`);
+        if (newChatLayout.overflow) throw new Error(`New chat button causes horizontal overflow: ${role}/${theme}`);
         const firstPerson = page.locator('[data-chat-person]').first();
         if (await firstPerson.count()) {
           await firstPerson.click();

@@ -5021,6 +5021,15 @@ function buildMessagesStage(user) {
   `;
 }
 
+function renderMessagesNewChatButton(user) {
+  if (!user || user.role === 'visitor' || ui.editingRoomId || ui.mobileChatThreadOpen) return '';
+  return `<button type="button" class="messages-new-chat-btn" id="messages-new-chat-button"
+    aria-label="New chat" title="New chat">
+    <span class="messages-new-chat-glyph">${ICONS.newChat}</span>
+    <span class="messages-new-chat-label">New chat</span>
+  </button>`;
+}
+
 
 /* ==========================================================================
    10. BROADCASTS & ATTENDANCE (CLEAN TOGGLES + QUIET ⋯ MENUS)
@@ -6269,6 +6278,7 @@ function renderApp(opts = {}) {
         <main class="stage-body ${shouldAnimateStage ? 'is-entering' : ''}">
           ${centerHTML}
         </main>
+        ${isMessagesView ? renderMessagesNewChatButton(user) : ''}
       </div>
 
       <!-- ZONE 3: CALM DESKTOP WIDGET RAIL -->
@@ -9116,6 +9126,15 @@ function bindWorkspaceEvents(user) {
   });
 
   // --- MESSENGER & CHAT MEDIA UPLOAD EVENTS ---
+  document.getElementById('messages-new-chat-button')?.addEventListener('click', () => {
+    const search = document.getElementById('people-directory-search');
+    if (!search || search.disabled) {
+      showToast('No active people are available to start a chat.');
+      return;
+    }
+    search.focus({ preventScroll: true });
+  });
+
   document.querySelectorAll('[data-chat-person]').forEach((button) => {
     button.addEventListener('click', () => {
       void openDirectChatWithPerson(button.dataset.chatPerson || '', user);
@@ -10402,7 +10421,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=45', { updateViaCache: 'none' })
+      .register('/sw.js?v=46', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
