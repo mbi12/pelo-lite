@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
 const emblem = readFileSync(new URL('../public/js/emblem.js', import.meta.url), 'utf8');
-const messages = app.slice(app.indexOf('function buildMessagesStage'), app.indexOf('/* ==========================================================================', app.indexOf('function buildMessagesStage') + 1));
+const messageStageStart = app.indexOf('function buildMessagesStage');
+const composeRendererStart = app.indexOf('function renderMessagesComposeButton');
+const messages = app.slice(messageStageStart, composeRendererStart);
+const composeRenderer = app.slice(composeRendererStart, app.indexOf('/* ==========================================================================', composeRendererStart + 1));
 
 test('Messages keeps searchable, countable All / Unread / Groups conversation filters', () => {
   assert.match(messages, /placeholder="Search conversations…"[\s\S]*aria-label="Search conversations"/);
@@ -17,9 +20,9 @@ test('Messages keeps searchable, countable All / Unread / Groups conversation fi
 });
 
 test('New Chat is a custom chat-plus floating action in the lower-right corner', () => {
-  const composeStart = messages.indexOf('class="messages-compose-btn');
-  const composeEnd = messages.indexOf('</button>', composeStart);
-  const composeButton = messages.slice(composeStart, composeEnd);
+  const composeStart = composeRenderer.indexOf('class="messages-compose-btn');
+  const composeEnd = composeRenderer.indexOf('</button>', composeStart);
+  const composeButton = composeRenderer.slice(composeStart, composeEnd);
   assert.ok(composeStart >= 0 && composeEnd > composeStart);
   assert.match(composeButton, /ICONS\.newChat/);
   assert.doesNotMatch(composeButton, /ICONS\.edit/);
@@ -32,6 +35,16 @@ test('New Chat is a custom chat-plus floating action in the lower-right corner',
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*min-width: 112px;[^}]*min-height: 48px;/s);
   assert.match(css, /\.messages-compose-glyph\s*\{[^}]*width: 32px;[^}]*height: 32px;/s);
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*bottom: calc\(5\.25rem \+ env\(safe-area-inset-bottom\)\)/s);
+});
+
+test('New Chat remains visible when mobile thread-open hides the Messages heading', () => {
+  const stageStart = app.indexOf('<div class="main-stage ');
+  const stageEnd = app.indexOf('<!-- ZONE 3: CALM DESKTOP WIDGET RAIL -->', stageStart);
+  const mainStage = app.slice(stageStart, stageEnd);
+  assert.ok(stageStart >= 0 && stageEnd > stageStart);
+  assert.match(css, /\.main-stage\.is-thread-open \.stage-body > \.messages-page-heading\s*\{\s*display:\s*none;\s*\}/);
+  assert.match(mainStage, /<\/main>\s*\$\{isMessagesView && user\.role !== 'visitor' \? renderMessagesComposeButton\(user\) : ''\}/);
+  assert.doesNotMatch(messages, /class="messages-compose-btn/);
 });
 
 test('new direct chats show a searchable list of active people the current role may message', () => {

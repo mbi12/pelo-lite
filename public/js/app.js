@@ -4833,7 +4833,6 @@ function buildMessagesStage(user) {
   const roomMessages = activeRoom ? getChatRoomMessages(activeRoom.id, user.id) : [];
   const shortcutRooms = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).shortcut);
   const editingRoom = ui.editingRoomId ? rooms.find((r) => r.id === ui.editingRoomId) : null;
-  const composeIsOpen = Boolean(ui.showGroupCreator || editingRoom);
 
   const activeProfiles = (vaultState.profiles || []).filter(
     (p) => p.id !== user.id && p.role !== 'visitor' && p.status === 'active'
@@ -4910,14 +4909,6 @@ function buildMessagesStage(user) {
             : 'Connect, learn and grow together.'
         }</p>
       </div>
-      <button type="button" class="messages-compose-btn ${composeIsOpen ? 'is-open' : ''}"
-        id="toggle-group-creator"
-        aria-label="${composeIsOpen ? 'Close chat editor' : 'Start a new chat'}"
-        title="${composeIsOpen ? 'Close chat editor' : 'New chat'}"
-        aria-expanded="${composeIsOpen ? 'true' : 'false'}">
-        <span class="messages-compose-glyph">${composeIsOpen ? ICONS.close : ICONS.newChat}</span>
-        <span class="messages-compose-label">${composeIsOpen ? 'Close' : 'New chat'}</span>
-      </button>
     </div>
 
     ${
@@ -5145,6 +5136,19 @@ function buildMessagesStage(user) {
     `
     }
   `;
+}
+
+function renderMessagesComposeButton(user) {
+  const editingRoom = ui.editingRoomId ? getVisibleRooms(user).find((room) => room.id === ui.editingRoomId) : null;
+  const composeIsOpen = Boolean(ui.showGroupCreator || editingRoom);
+  return `<button type="button" class="messages-compose-btn ${composeIsOpen ? 'is-open' : ''}"
+    id="toggle-group-creator"
+    aria-label="${composeIsOpen ? 'Close chat editor' : 'Start a new chat'}"
+    title="${composeIsOpen ? 'Close chat editor' : 'New chat'}"
+    aria-expanded="${composeIsOpen ? 'true' : 'false'}">
+    <span class="messages-compose-glyph">${composeIsOpen ? ICONS.close : ICONS.newChat}</span>
+    <span class="messages-compose-label">${composeIsOpen ? 'Close' : 'New chat'}</span>
+  </button>`;
 }
 
 /* ==========================================================================
@@ -6393,6 +6397,7 @@ function renderApp(opts = {}) {
         <main class="stage-body ${shouldAnimateStage ? 'is-entering' : ''}">
           ${centerHTML}
         </main>
+        ${isMessagesView && user.role !== 'visitor' ? renderMessagesComposeButton(user) : ''}
       </div>
 
       <!-- ZONE 3: CALM DESKTOP WIDGET RAIL -->
@@ -10648,7 +10653,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=42', { updateViaCache: 'none' })
+      .register('/sw.js?v=43', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
