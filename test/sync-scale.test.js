@@ -54,6 +54,7 @@ test('ETag ignores presence and sync-time drift but tracks real changes', () => 
     backend: 'local',
     syncedAt,
     profiles: [{ id: 'a', name: 'A', role: 'student', last_seen_at: lastSeen }],
+    directoryProfiles: [{ id: 'b', name: 'B', role: 'teacher', status: 'active', last_seen_at: lastSeen }],
     rooms: [{ id: 'r', room_type: 'direct', participant_ids: ['a'] }],
     messages: Array.from({ length: messageCount }, (_, i) => ({ id: `m${i}`, room_id: 'r' })),
     timetables: [], assignments: [], submissions: [], attendance: [], notes: [],

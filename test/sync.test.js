@@ -125,6 +125,12 @@ test('secure accounts protect sync and uploads while preserving the i-tutor work
   assert.ok(studentSnapshot.assignments.some((assignment) => assignment.id === assignmentId));
   assert.deepEqual(studentSnapshot.enquiries, []);
   assert.ok(studentSnapshot.profiles.every((profile) => profile.pin === undefined && profile.pin_hash === undefined));
+  const listedAdmin = studentSnapshot.directoryProfiles.find((profile) => profile.id === 'admin-itutor');
+  assert.ok(listedAdmin, 'a student can find active people from every role');
+  assert.equal(listedAdmin.email, undefined);
+  assert.equal(listedAdmin.phone, undefined);
+  assert.equal(listedAdmin.pin_hash, undefined);
+  assert.ok(!studentSnapshot.directoryProfiles.some((profile) => profile.id === studentId));
 
   const replayVault = JSON.parse(JSON.stringify(studentSnapshot));
   applyActionToVault(replayVault, {

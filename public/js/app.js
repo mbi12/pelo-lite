@@ -133,13 +133,9 @@ const ui = {
   showCardModal: false,
   editingCardId: null,
 
-  // Messenger editors & media staging
+  // Messenger navigation & media staging
   selectedRoomId: null,
   mobileChatThreadOpen: false,
-  roomFilter: 'all', // 'all' | 'unread' | 'groups'
-  roomSearch: '',
-  newChatKind: 'direct', // 'direct' | 'group'
-  showGroupCreator: false,
   editingRoomId: null,
   editingMessageId: null,
   stagedChatAttachments: [],
@@ -4808,6 +4804,78 @@ function buildFocusScratchpadSubstage() {
    9. MESSAGES & STUDY GROUPS (PDF, PHOTO & VIDEO UPLOADS + BUILT-IN OPENER)
    ========================================================================== */
 
+async function openDirectChatWithPerson(personId, user) {
+  const personKey = String(personId || '');
+  const directory = Array.isArray(vaultState.directoryProfiles)
+    ? vaultState.directoryProfiles
+    : vaultState.profiles || [];
+  const targetProfile = directory.find((profile) =>
+    String(profile.id) === personKey &&
+    profile.id !== user?.id &&
+    profile.role !== 'visitor' &&
+    profile.status === 'active'
+  );
+  if (!user || user.role === 'visitor' || !targetProfile) {
+    showToast('This person is no longer available.');
+    renderApp({ preserveScroll: true });
+    return;
+  }
+
+  const existingDirect = getVisibleRooms(user).find((room) => {
+    if (room.room_type === 'group') return false;
+    const participantIds = (room.participant_ids || []).map(String);
+    if (!participantIds.includes(String(user.id)) || !participantIds.includes(personKey)) return false;
+    const extraMembers = participantIds.filter(
+      (id) => id !== String(user.id) && id !== personKey && id !== 'admin-itutor' && id !== 'admin-1'
+    );
+    return extraMembers.length === 0;
+  });
+
+  const previousRoomId = ui.selectedRoomId;
+  const roomId = existingDirect?.id || `room-dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  ui.selectedRoomId = roomId;
+  ui.mobileChatThreadOpen = true;
+  ui.editingMessageId = null;
+  ui.editingRoomId = null;
+
+  if (existingDirect) {
+    renderApp({ preserveScroll: false });
+    scrollChatToBottom();
+    showToast(`Opened chat with ${targetProfile.name || 'this person'}.`);
+  } else {
+    const child = user.role === 'parent' ? getParentLinkedChild(user) : null;
+    const includesChildContext = child && ['teacher', 'admissions', 'admin'].includes(targetProfile.role);
+    const roomName = includesChildContext
+      ? `${targetProfile.name || 'Educator'} · ${child.name}`
+      : `${user.name} & ${targetProfile.name || 'Member'}`;
+    try {
+      await performActionAndSync('UPSERT_ROOM', {
+        id: roomId,
+        room_type: 'direct',
+        name: roomName,
+        subject: `Direct · ${formatRoleLabel(user.role)} and ${formatRoleLabel(targetProfile.role)}`,
+        participant_ids: Array.from(new Set([user.id, personKey, 'admin-itutor'])),
+        members_label: `Direct 1:1 · ${user.name} & ${targetProfile.name || 'Member'}`,
+        created_by_name: user.name
+      }, `Opened chat with ${targetProfile.name || 'this person'}.`);
+    } catch (error) {
+      vaultState.rooms = (vaultState.rooms || []).filter((room) => room.id !== roomId);
+      saveVault(vaultState);
+      ui.selectedRoomId = previousRoomId || null;
+      ui.mobileChatThreadOpen = false;
+      renderApp({ preserveScroll: false });
+      showToast(error.message || 'Could not start this chat.');
+      return;
+    }
+  }
+
+  if (window.innerWidth <= 920) {
+    requestAnimationFrame(() => document.getElementById('chat-header-title')?.focus({ preventScroll: true }));
+  } else {
+    requestAnimationFrame(() => document.getElementById('chat-text-input')?.focus({ preventScroll: true }));
+  }
+}
+
 function buildMessagesStage(user) {
   if (user.role === 'visitor') {
     return `
@@ -4820,101 +4888,55 @@ function buildMessagesStage(user) {
   }
 
   const superEdit = canEditEverything(user);
-  const staffMember = isStaff(user);
-  const isParent = user.role === 'parent';
-  const parentChild = isParent ? getParentLinkedChild(user) : null;
-  const rooms = getVisibleRooms(user);
-  const unreadRoomCount = [...getUnreadRoomCounts(user, rooms).values()].filter((count) => count > 0).length;
-  const groupRoomCount = rooms.filter((room) => room.room_type === 'group').length;
-  const savedRoomCount = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).saved).length;
-  const activeRoom = getActiveRoom(user);
+  const visibleRooms = getVisibleRooms(user);
+  const activePeople = (Array.isArray(vaultState.directoryProfiles) ? vaultState.directoryProfiles : vaultState.profiles || [])
+    .filter((person) => person.id !== user.id && person.role !== 'visitor' && person.status === 'active')
+    .sort((left, right) => String(left.name || '').localeCompare(String(right.name || '')));
+  const activeRoom = visibleRooms.find((room) => room.id === ui.selectedRoomId) || null;
   const activeMeta = activeRoom ? getRoomDisplayMeta(activeRoom, user) : null;
   const activeRoomPrefs = activeRoom ? getChatRoomPrefs(user.id, activeRoom.id) : null;
   const roomMessages = activeRoom ? getChatRoomMessages(activeRoom.id, user.id) : [];
-  const shortcutRooms = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).shortcut);
-  const editingRoom = ui.editingRoomId ? rooms.find((r) => r.id === ui.editingRoomId) : null;
+  const editingRoom = ui.editingRoomId ? visibleRooms.find((room) => room.id === ui.editingRoomId) : null;
 
-  const activeProfiles = (vaultState.profiles || []).filter(
-    (p) => p.id !== user.id && p.role !== 'visitor' && p.status === 'active'
-  );
-  const directRecipients = staffMember
-    ? activeProfiles
-    : activeProfiles.filter((p) => p.role === 'teacher' || p.role === 'admissions' || p.role === 'admin');
-
-  const knownSubjects = getAllKnownSubjects();
-  const effectiveNewKind = staffMember ? ui.newChatKind || 'direct' : 'direct';
-  const splitClasses = [
-    'messenger-split',
-    rooms.length > 1 ? 'has-multiple-rooms' : '',
-    ui.mobileChatThreadOpen ? 'is-mobile-thread-open' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
-
-  const renderDirectRecipientList = () => {
-    const recipientRows = directRecipients.map((person) => {
+  const renderPeopleDirectory = () => {
+    const peopleRows = activePeople.map((person) => {
       const displayName = String(person.name || 'Unnamed account');
       const roleLabel = formatRoleLabel(person.role);
-      const subjects = Array.isArray(person.subjects) ? person.subjects.filter(Boolean) : [];
-      const linkedChild = person.role === 'parent' ? getParentLinkedChild(person) : null;
-      const roleDetail = String(
-        person.role === 'student'
-          ? person.grade || subjects.join(', ') || 'Student'
-          : person.role === 'teacher'
-            ? subjects.join(', ') || 'Teacher'
-            : person.role === 'parent'
-              ? linkedChild?.name ? `Parent of ${linkedChild.name}` : 'Parent / guardian'
-              : roleLabel
-      );
       const presence = getProfilePresence(person, user);
-      const searchText = [displayName, roleLabel, roleDetail, subjects.join(' ')].join(' ').toLowerCase();
-      const additionalDetail = roleDetail.toLowerCase() === roleLabel.toLowerCase()
-        ? ''
-        : ` · ${esc(roleDetail)}`;
+      const searchText = `${displayName} ${roleLabel}`.toLowerCase();
       return `
-        <label class="direct-recipient-option" data-direct-recipient data-recipient-search="${esc(searchText)}">
+        <button type="button" class="direct-recipient-option people-directory-option"
+          data-directory-person data-chat-person="${esc(person.id)}" data-person-search="${esc(searchText)}">
           ${renderAvatarHTML(person, { size: 46, showPresence: true })}
           <span class="direct-recipient-copy">
             <strong>${esc(displayName)}</strong>
-            <span class="direct-recipient-meta">${esc(roleLabel)}${additionalDetail}</span>
+            <span class="direct-recipient-meta">${esc(roleLabel)}</span>
             <span class="direct-recipient-presence ${presence.isOnline ? 'is-online' : ''}">${esc(presence.label)}</span>
           </span>
-          <input class="direct-recipient-radio" type="radio" name="target_user_id" value="${esc(person.id)}" aria-label="Select ${esc(displayName)}, ${esc(roleLabel)}, ${esc(presence.label)}" />
-        </label>`;
+          <span class="people-directory-arrow" aria-hidden="true">›</span>
+        </button>`;
     }).join('');
 
     return `
-      <div class="direct-recipient-directory">
-        <label class="direct-recipient-search-shell" for="direct-recipient-search">
+      <div class="people-directory-content">
+        <div class="people-directory-heading">
+          <h1 tabindex="-1">People</h1>
+          <span class="people-directory-count" aria-label="${activePeople.length} active people">${activePeople.length}</span>
+        </div>
+        <label class="direct-recipient-search-shell" for="people-directory-search">
           ${ICONS.search}
-          <input id="direct-recipient-search" type="search" placeholder="Search people by name, role, or subject…" autocomplete="off" aria-label="Search people to message"${directRecipients.length ? '' : ' disabled'} />
+          <input id="people-directory-search" type="search" placeholder="Search people…" autocomplete="off"
+            aria-label="Search active people"${activePeople.length ? '' : ' disabled'} />
         </label>
-        <fieldset class="direct-recipient-fieldset">
-          <legend>People you can message <span>· ${directRecipients.length}</span></legend>
-          <div class="direct-recipient-list" id="direct-recipient-list">
-            ${recipientRows || '<p class="direct-recipient-empty">No active people are available to message.</p>'}
-            ${recipientRows ? '<p class="direct-recipient-empty" id="direct-recipient-no-results" hidden>No people match your search.</p>' : ''}
-          </div>
-        </fieldset>
+        <div class="direct-recipient-list people-directory-list" id="people-directory-list" aria-label="Active people">
+          ${peopleRows || '<p class="direct-recipient-empty">No other active people yet.</p>'}
+          ${peopleRows ? '<p class="direct-recipient-empty" id="people-directory-no-results" hidden>No people match your search.</p>' : ''}
+        </div>
       </div>`;
   };
 
-  return `
-    <div class="page-header-row messages-page-heading">
-      <div class="messages-heading-copy">
-        <h1 tabindex="-1">Messages</h1>
-        <p>${
-          isParent
-            ? `Connect with ${parentChild ? `${esc(parentChild.name)}'s teachers` : "your child's teachers"} and the academy.`
-            : 'Connect, learn and grow together.'
-        }</p>
-      </div>
-    </div>
-
-    ${
-      ui.showGroupCreator || editingRoom
-        ? editingRoom
-          ? `
+  if (editingRoom) {
+    return `
       <form class="panel-card form-stack" id="upsert-room-form">
         <div class="panel-head">
           <h3 class="panel-title">Edit Channel · ${esc(editingRoom.name)}</h3>
@@ -4926,230 +4948,79 @@ function buildMessagesStage(user) {
           <input class="field-input" name="name" value="${esc(editingRoom.name || '')}" placeholder="Channel Name" required />
           <input class="field-input" name="subject" value="${esc(editingRoom.subject || 'Mathematics')}" placeholder="Subject / Topic" required />
         </div>
-        <input class="field-input" name="members_label" value="${esc(
-          editingRoom.members_label || ''
-        )}" placeholder="Subtitle / members" />
+        <input class="field-input" name="members_label" value="${esc(editingRoom.members_label || '')}" placeholder="Subtitle / members" />
         <button class="dark-cta-btn" type="submit">${ICONS.check} Save Changes</button>
       </form>
-    `
-          : `
-      <form class="panel-card form-stack" id="upsert-room-form" style="padding:0.85rem;gap:0.55rem;">
-        <div class="panel-head" style="flex-wrap:wrap;gap:0.35rem;">
-          <h3 class="panel-title">${staffMember ? 'New Chat' : 'New Message'}</h3>
-          <button type="button" class="outline-btn" id="cancel-room-edit" style="margin-left:auto;">Cancel</button>
-          ${
-            staffMember
-              ? `
-            <div class="subtab-bar" style="width:100%;">
-              <button type="button" class="subtab-btn ${
-                effectiveNewKind === 'direct' ? 'is-active' : ''
-              }" data-chat-kind="direct">1:1 Direct Chat</button>
-              <button type="button" class="subtab-btn ${
-                effectiveNewKind === 'group' ? 'is-active' : ''
-              }" data-chat-kind="group">Subject Group</button>
-            </div>
-          `
-              : ''
-          }
-        </div>
-        <input type="hidden" name="chat_kind" value="${esc(effectiveNewKind)}" />
-        ${
-          effectiveNewKind === 'direct'
-            ? `
-          ${renderDirectRecipientList()}
-          <div class="form-grid-2 direct-chat-opening-fields" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
-            <input class="field-input" name="initial_note" placeholder="${esc(
-              isParent && parentChild
-                ? `Topic (optional) — Update on ${parentChild.name}`
-                : 'Topic (optional) — e.g. Homework question'
-            )}" />
-            <input class="field-input" name="opening_message" placeholder="First message (optional — opens chat)..." />
-          </div>
-          <button class="dark-cta-btn direct-chat-open-btn" type="submit"${directRecipients.length ? '' : ' disabled'}>${ICONS.messages} Open Chat</button>
-        `
-            : `
-          <div class="form-grid-2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0.5rem;">
-            <select class="field-input" name="subject" required>
-              ${knownSubjects
-                .map((subj) => `<option value="${esc(subj)}">${esc(subj)}</option>`)
-                .join('')}
-            </select>
-            <input class="field-input" name="name" placeholder="Group name e.g. Exam Prep Hub" required />
-          </div>
-          <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0.5rem;align-items:end;">
-            <input class="field-input" name="members_label" value="Students & Educators · ${esc(
-              user.name
-            )}" placeholder="Subtitle / members" />
-            <button class="dark-cta-btn" type="submit" style="margin-bottom:0.1rem;">${ICONS.check} Create Group</button>
-          </div>
-        `
-        }
-      </form>
-    `
-        : ''
-    }
+    `;
+  }
 
-    ${
-      !rooms.length
-        ? `
-      <div class="worksheet-box" style="text-align:center;padding:1.15rem 0.9rem;">
-        <p class="row-sub" style="margin-bottom:0.55rem;">No conversations yet.</p>
-        <button type="button" class="dark-cta-btn" id="empty-start-chat-btn" style="width:100%;">${ICONS.plus} Start a Chat</button>
-      </div>
-    `
-        : `
-    <div class="${splitClasses}">
-      <aside class="room-list-pane" aria-label="Conversations">
-        <span class="row-sub room-list-eyebrow">Conversations · ${rooms.length}</span>
-        ${shortcutRooms.length ? `
-          <div class="chat-shortcut-panel" aria-label="Chat shortcuts">
-            <span class="chat-shortcut-label">Quick access</span>
-            <div class="chat-shortcut-chips">
-              ${shortcutRooms.slice(0, 6).map((room) => {
-                const meta = getRoomDisplayMeta(room, user);
-                return `<button type="button" class="chat-shortcut-chip" data-chat-shortcut="${esc(room.id)}" title="Open ${esc(meta.title)}">${esc(meta.title)}</button>`;
-              }).join('')}
-            </div>
-          </div>
-        ` : ''}
-        <label class="room-search-shell" for="room-search-input">
-          ${ICONS.search}
-          <input id="room-search-input" type="search" placeholder="Search conversations…" autocomplete="off" value="${esc(
-            ui.roomSearch || ''
-          )}" aria-label="Search conversations" />
-        </label>
-        <div class="room-filter-chips" role="group" aria-label="Filter conversations">
-          <button type="button" class="room-chip${(ui.roomFilter || 'all') === 'all' ? ' is-active' : ''}" data-room-filter="all" aria-pressed="${(ui.roomFilter || 'all') === 'all'}">
-            <span>All</span><span class="room-chip-count">${rooms.length}</span>
-          </button>
-          <button type="button" class="room-chip${ui.roomFilter === 'unread' ? ' is-active' : ''}" data-room-filter="unread" aria-pressed="${ui.roomFilter === 'unread'}">
-            <span>Unread</span><span class="room-chip-count">${unreadRoomCount}</span>
-          </button>
-          <button type="button" class="room-chip${ui.roomFilter === 'groups' ? ' is-active' : ''}" data-room-filter="groups" aria-pressed="${ui.roomFilter === 'groups'}">
-            <span>Groups</span><span class="room-chip-count">${groupRoomCount}</span>
-          </button>
-          <button type="button" class="room-chip${ui.roomFilter === 'saved' ? ' is-active' : ''}" data-room-filter="saved" aria-pressed="${ui.roomFilter === 'saved'}">
-            <span>Saved</span><span class="room-chip-count">${savedRoomCount}</span>
-          </button>
-        </div>
-        <div id="chat-room-list-items" style="display:flex;flex-direction:column;">${renderRoomListButtonsHTML(
-          rooms,
-          activeRoom,
-          user
-        )}</div>
+  if (!ui.mobileChatThreadOpen || !activeRoom) {
+    return `<section class="people-directory-page" aria-label="Active people directory">${renderPeopleDirectory()}</section>`;
+  }
+
+  return `
+    <div class="messenger-split people-messenger-split is-mobile-thread-open">
+      <aside class="room-list-pane people-directory-pane" aria-label="People">
+        ${renderPeopleDirectory()}
       </aside>
 
       <section class="chat-stage-pane" data-chat-theme="${esc(activeRoomPrefs?.theme || 'classic')}" aria-label="Conversation thread">
-        ${
-          activeRoom
-            ? `
-          <div class="panel-head chat-room-header">
-            <button type="button" class="mobile-chat-back-btn" id="mobile-chat-back-btn" aria-label="Back to conversations" title="Back to conversations">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg>
+        <div class="panel-head chat-room-header">
+          <button type="button" class="mobile-chat-back-btn" id="mobile-chat-back-btn" aria-label="Back to people" title="Back to people">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <span id="chat-header-avatar-slot" class="chat-room-avatar">
+            ${renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 46)}
+          </span>
+          <div class="chat-room-identity">
+            <h2 class="panel-title chat-room-title" id="chat-header-title" tabindex="-1">${esc(activeMeta ? activeMeta.title : activeRoom.name)}</h2>
+            <div id="chat-header-presence" class="chat-room-meta" aria-live="polite">
+              ${renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta)}
+            </div>
+          </div>
+          <div class="chat-room-actions">
+            ${activeRoom.room_type === 'direct'
+              ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
+              : ''}
+            ${renderChatRoomMenuHTML(activeRoom, user, activeRoomPrefs)}
+          </div>
+        </div>
+
+        <div class="chat-messages-scroll" id="chat-messages-scroll" data-chat-account="${esc(user.id)}">
+          ${renderChatMessagesInnerHTML(roomMessages, user, superEdit, activeRoom)}
+        </div>
+
+        ${ui.stagedChatAttachments.length > 0
+          ? `<div class="chat-staged-strip">${renderAttachmentGalleryHTML(ui.stagedChatAttachments, { compact: true, removablePrefix: 'chat' })}</div>`
+          : ''}
+
+        <form class="chat-composer-bar" id="send-msg-form" data-room-id="${esc(activeRoom.id)}">
+          <div class="chat-emoji-wrap">
+            <button type="button" class="chat-emoji-btn" data-chat-emoji-toggle aria-label="Open emoji picker" aria-controls="chat-emoji-popover" aria-expanded="false" title="Emoji">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.3 14.1a4.4 4.4 0 0 0 7.4 0M8.8 9.4h.01M15.2 9.4h.01"/></svg>
             </button>
-            <span id="chat-header-avatar-slot" class="chat-room-avatar">
-              ${renderRoomAvatarWithPresenceHTML(activeRoom, activeMeta, 46)}
-            </span>
-            <div class="chat-room-identity">
-              <h2 class="panel-title chat-room-title" id="chat-header-title" tabindex="-1">${esc(
-                activeMeta ? activeMeta.title : activeRoom.name
-              )}</h2>
-              <div id="chat-header-presence" class="chat-room-meta" aria-live="polite">
-                ${renderActiveRoomHeaderSubtitleHTML(activeRoom, activeMeta)}
-              </div>
-            </div>
-            <div class="chat-room-actions">
-              ${
-                activeRoom.room_type === 'direct'
-                  ? `<button type="button" class="chat-audio-call-btn" data-call-action="start" data-call-room="${esc(activeRoom.id)}" data-call-peer="${esc((activeRoom.participant_ids || []).find((pid) => pid !== user.id) || '')}" data-call-peer-name="${esc(activeMeta ? activeMeta.title : activeRoom.name)}" aria-label="Start audio call" title="Audio call">${ICONS.phone}</button>`
-                  : ''
-              }
-              ${renderChatRoomMenuHTML(activeRoom, user, activeRoomPrefs)}
+            <div class="chat-emoji-popover" id="chat-emoji-popover" hidden>
+              ${['😀','😂','❤️','👍','🙏','😭','😅','🔥','✨','🎉','😍','🤝','👏','💪','⭐','😊','😢','😡','💯','✅','📌','📚','✏️','🎓','⏰','☕','🌈','😎','🤔','😴','🙌','💬']
+                .map((emoji) => `<button type="button" class="chat-emoji-item" data-chat-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`)
+                .join('')}
             </div>
           </div>
-
-          <div class="chat-messages-scroll" id="chat-messages-scroll" data-chat-account="${esc(user.id)}">
-            ${renderChatMessagesInnerHTML(roomMessages, user, superEdit, activeRoom)}
+          <div class="chat-field-shell">
+            <input class="field-input chat-text-field" id="chat-text-input" name="body" autocomplete="off" enterkeyhint="send"
+              aria-label="Message text" value="${esc(ui.chatDraftText)}"
+              placeholder="${ui.uploadingTarget === 'chat' ? 'Uploading attachment...' : 'Type a message...'}" />
+            <button type="button" class="chat-attach-inside" data-chat-attach aria-label="Attach a photo, PDF, or video" title="Attach a photo, PDF, or video">
+              ${ICONS.paperclip}
+            </button>
+            <input type="file" id="chat-media-input" accept="image/*,application/pdf,.pdf,video/*" multiple hidden />
           </div>
-
-          ${
-            ui.stagedChatAttachments.length > 0
-              ? `
-            <div class="chat-staged-strip">
-              ${renderAttachmentGalleryHTML(ui.stagedChatAttachments, { compact: true, removablePrefix: 'chat' })}
-            </div>
-          `
-              : ''
-          }
-
-          <form class="chat-composer-bar" id="send-msg-form" data-room-id="${esc(activeRoom.id)}">
-            <div class="chat-emoji-wrap">
-              <button type="button" class="chat-emoji-btn" data-chat-emoji-toggle aria-label="Open emoji picker" aria-controls="chat-emoji-popover" aria-expanded="false" title="Emoji">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M8.3 14.1a4.4 4.4 0 0 0 7.4 0M8.8 9.4h.01M15.2 9.4h.01"/></svg>
-              </button>
-              <div class="chat-emoji-popover" id="chat-emoji-popover" hidden>
-                ${['😀','😂','❤️','👍','🙏','😭','😅','🔥','✨','🎉','😍','🤝','👏','💪','⭐','😊','😢','😡','💯','✅','📌','📚','✏️','🎓','⏰','☕','🌈','😎','🤔','😴','🙌','💬']
-                  .map((emoji) => `<button type="button" class="chat-emoji-item" data-chat-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`)
-                  .join('')}
-              </div>
-            </div>
-            <div class="chat-field-shell">
-              <input
-                class="field-input chat-text-field"
-                id="chat-text-input"
-                name="body"
-                autocomplete="off"
-                enterkeyhint="send"
-                aria-label="Message text"
-                value="${esc(ui.chatDraftText)}"
-                placeholder="${
-                  ui.uploadingTarget === 'chat'
-                    ? 'Uploading attachment...'
-                    : 'Type a message...'
-                }"
-              />
-              <button type="button" class="chat-attach-inside" data-chat-attach aria-label="Attach a photo, PDF, or video" title="Attach a photo, PDF, or video">
-                ${ICONS.paperclip}
-              </button>
-              <input
-                type="file"
-                id="chat-media-input"
-                accept="image/*,application/pdf,.pdf,video/*"
-                multiple
-                hidden
-              />
-            </div>
-            <button class="dark-cta-btn chat-send-btn" type="submit" aria-label="Send message">${ICONS.send}</button>
-          </form>
-        `
-            : `
-          <div class="worksheet-box" style="margin:auto 0;text-align:center;">
-            <strong style="display:block;margin-bottom:0.35rem;">Start Messaging</strong>
-            <p class="row-sub" style="margin-bottom:0.65rem;">Tap <strong>${
-              staffMember ? '+ New Chat' : '+ Message Teacher'
-            }</strong> above to open a conversation.</p>
-          </div>
-        `
-        }
+          <button class="dark-cta-btn chat-send-btn" type="submit" aria-label="Send message">${ICONS.send}</button>
+        </form>
       </section>
     </div>
-    `
-    }
   `;
 }
 
-function renderMessagesComposeButton(user) {
-  const editingRoom = ui.editingRoomId ? getVisibleRooms(user).find((room) => room.id === ui.editingRoomId) : null;
-  const composeIsOpen = Boolean(ui.showGroupCreator || editingRoom);
-  return `<button type="button" class="messages-compose-btn ${composeIsOpen ? 'is-open' : ''}"
-    id="toggle-group-creator"
-    aria-label="${composeIsOpen ? 'Close chat editor' : 'Start a new chat'}"
-    title="${composeIsOpen ? 'Close chat editor' : 'New chat'}"
-    aria-expanded="${composeIsOpen ? 'true' : 'false'}">
-    <span class="messages-compose-glyph">${composeIsOpen ? ICONS.close : ICONS.newChat}</span>
-    <span class="messages-compose-label">${composeIsOpen ? 'Close' : 'New chat'}</span>
-  </button>`;
-}
 
 /* ==========================================================================
    10. BROADCASTS & ATTENDANCE (CLEAN TOGGLES + QUIET ⋯ MENUS)
@@ -6143,7 +6014,8 @@ function renderApp(opts = {}) {
   const outboxCount = loadOutbox().length;
   const avgConf = getOverallConfidence(personalState);
   const visibleRooms = getVisibleRooms(user);
-  const activeNowRoomId = ui.view === 'messages' ? (getActiveRoom(user)?.id || null) : null;
+  const selectedRoom = visibleRooms.find((room) => room.id === ui.selectedRoomId) || null;
+  const activeNowRoomId = ui.view === 'messages' && ui.mobileChatThreadOpen ? selectedRoom?.id || null : null;
   if (activeNowRoomId !== ui._trackedActiveRoomId) {
     if (ui._trackedActiveRoomId) markRoomRead(ui._trackedActiveRoomId);
     ui._trackedActiveRoomId = activeNowRoomId;
@@ -6163,8 +6035,8 @@ function renderApp(opts = {}) {
     ui.view = 'overview';
   }
   const isMessagesView = ui.view === 'messages';
-  const isChatLayout = isMessagesView && !ui.showGroupCreator && !ui.editingRoomId;
-  const isMobileChatThreadOpen = isChatLayout && visibleRooms.length > 0 && ui.mobileChatThreadOpen;
+  const isChatLayout = isMessagesView && !ui.editingRoomId;
+  const isMobileChatThreadOpen = isChatLayout && Boolean(selectedRoom && ui.mobileChatThreadOpen);
 
   const routeKey = `${user.id}:${ui.view}:${ui.toolkitTab}:${ui.broadcastSubtab}`;
   const shouldAnimateStage = routeKey !== lastAnimatedKey;
@@ -6397,7 +6269,6 @@ function renderApp(opts = {}) {
         <main class="stage-body ${shouldAnimateStage ? 'is-entering' : ''}">
           ${centerHTML}
         </main>
-        ${isMessagesView && user.role !== 'visitor' ? renderMessagesComposeButton(user) : ''}
       </div>
 
       <!-- ZONE 3: CALM DESKTOP WIDGET RAIL -->
@@ -6630,7 +6501,7 @@ function renderApp(opts = {}) {
     void readReceiptController.poll();
   }
 
-  if (ui.view === 'messages' && !ui.showGroupCreator && !ui.editingRoomId && window.innerWidth <= 920) {
+  if (ui.view === 'messages' && !ui.editingRoomId && window.innerWidth <= 920) {
     window.scrollTo(0, 0);
   } else if (opts.preserveScroll !== false && !shouldAnimateStage && prevScrollY > 0) {
     window.scrollTo(0, prevScrollY);
@@ -9245,6 +9116,11 @@ function bindWorkspaceEvents(user) {
   });
 
   // --- MESSENGER & CHAT MEDIA UPLOAD EVENTS ---
+  document.querySelectorAll('[data-chat-person]').forEach((button) => {
+    button.addEventListener('click', () => {
+      void openDirectChatWithPerson(button.dataset.chatPerson || '', user);
+    });
+  });
   document.querySelectorAll('.room-btn[data-room-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.selectedRoomId = btn.getAttribute('data-room-id');
@@ -9322,59 +9198,26 @@ function bindWorkspaceEvents(user) {
     ui.mobileChatThreadOpen = false;
     renderApp({ preserveScroll: false });
     if (window.innerWidth <= 920) {
-      requestAnimationFrame(() => document.querySelector('.messages-page-heading h1')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() => document.querySelector('.people-directory-heading h1')?.focus({ preventScroll: true }));
     }
   });
 
-  document.getElementById('empty-start-chat-btn')?.addEventListener('click', () => {
-    ui.showGroupCreator = true;
-    ui.newChatKind = 'direct';
-    renderApp();
-  });
-
-  document.querySelectorAll('[data-chat-kind]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.newChatKind = btn.getAttribute('data-chat-kind') || 'direct';
-      renderApp();
-    });
-  });
-
-  document.getElementById('toggle-group-creator')?.addEventListener('click', () => {
-    if (ui.editingRoomId || ui.showGroupCreator) {
-      ui.editingRoomId = null;
-      ui.showGroupCreator = false;
-    } else {
-      ui.showGroupCreator = true;
-      if (!isStaff(user)) ui.newChatKind = 'direct';
-    }
-    renderApp();
-  });
-
-  document.getElementById('cancel-room-edit')?.addEventListener('click', () => {
-    ui.editingRoomId = null;
-    ui.showGroupCreator = false;
-    renderApp();
-  });
-
-  document.getElementById('direct-recipient-search')?.addEventListener('input', (event) => {
+  document.getElementById('people-directory-search')?.addEventListener('input', (event) => {
     const query = String(event.currentTarget.value || '').trim().toLowerCase();
-    const recipients = [...document.querySelectorAll('[data-direct-recipient]')];
+    const people = [...document.querySelectorAll('[data-directory-person]')];
     let visibleCount = 0;
-    recipients.forEach((recipient) => {
-      const matches = !query || String(recipient.dataset.recipientSearch || '').includes(query);
-      recipient.hidden = !matches;
-      const radio = recipient.querySelector('input[name="target_user_id"]');
-      if (!matches && radio?.checked) radio.checked = false;
+    people.forEach((person) => {
+      const matches = !query || String(person.dataset.personSearch || '').includes(query);
+      person.hidden = !matches;
       if (matches) visibleCount += 1;
     });
-    const noResults = document.getElementById('direct-recipient-no-results');
+    const noResults = document.getElementById('people-directory-no-results');
     if (noResults) noResults.hidden = !query || visibleCount > 0;
   });
 
   document.querySelectorAll('[data-edit-room]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.editingRoomId = btn.getAttribute('data-edit-room');
-      ui.showGroupCreator = false;
       renderApp();
     });
   });
@@ -9389,131 +9232,37 @@ function bindWorkspaceEvents(user) {
 
   const upsertRoomForm = document.getElementById('upsert-room-form');
   if (upsertRoomForm) {
-    upsertRoomForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    upsertRoomForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
       const fd = new FormData(upsertRoomForm);
       const existingId = String(fd.get('id') || '').trim();
-      const chatKind = String(fd.get('chat_kind') || 'direct');
-
-      // Direct 1:1 conversation creation (all roles: Parent, Student, Teacher, Admissions, Admin)
-      if (!existingId && chatKind === 'direct') {
-        const targetId = String(fd.get('target_user_id') || fd.get('target_staff_id') || '').trim();
-        if (!targetId) {
-          showToast('Choose a person from the list to start a chat.');
-          const firstVisibleRecipient = upsertRoomForm.querySelector('.direct-recipient-option:not([hidden]) input[name="target_user_id"]');
-          if (firstVisibleRecipient) firstVisibleRecipient.focus();
-          else document.getElementById('direct-recipient-search')?.focus();
-          return;
-        }
-        const targetProfile = (vaultState.profiles || []).find((p) => p.id === targetId);
-        const openingMsg = String(fd.get('opening_message') || '').trim();
-
-        // Check for an existing dedicated 1:1 direct room between user.id and targetId
-        const existingDirect = (vaultState.rooms || []).find((r) => {
-          if (r.room_type === 'group') return false;
-          const pids = r.participant_ids || [];
-          if (!pids.includes(user.id) || !pids.includes(targetId)) return false;
-          const extraMembers = pids.filter(
-            (pid) => pid !== user.id && pid !== targetId && pid !== 'admin-itutor' && pid !== 'admin-1'
-          );
-          return extraMembers.length === 0;
-        });
-
-        const roomId = existingDirect
-          ? existingDirect.id
-          : `room-dir-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-        ui.selectedRoomId = roomId;
-        ui.mobileChatThreadOpen = true;
+      const previousRoom = (vaultState.rooms || []).find((room) => room.id === existingId);
+      if (!existingId || !previousRoom) {
         ui.editingRoomId = null;
-        ui.showGroupCreator = false;
-
-        if (!existingDirect) {
-          const child = user.role === 'parent' ? getParentLinkedChild(user) : null;
-          const noteTopic = String(fd.get('initial_note') || '').trim();
-          const roomName =
-            user.role === 'parent' && child
-              ? `${targetProfile?.name || 'Educator'} · ${child.name}`
-              : `${user.name} & ${targetProfile?.name || 'Member'}`;
-
-          await performActionAndSync(
-            'UPSERT_ROOM',
-            {
-              id: roomId,
-              room_type: 'direct',
-              name: roomName,
-              subject:
-                noteTopic ||
-                (child
-                  ? `${child.name} (${child.grade || 'Student'})`
-                  : `${formatRoleLabel(user.role)}–${formatRoleLabel(targetProfile?.role || 'teacher')} Direct`),
-              participant_ids: Array.from(new Set([user.id, targetId, 'admin-itutor'])),
-              members_label: `Direct 1:1 · ${user.name} & ${targetProfile?.name || 'Member'}`,
-              created_by_name: user.name
-            },
-            openingMsg ? '' : `Direct chat open with ${targetProfile?.name || 'member'}!`
-          );
-        } else if (!openingMsg) {
-          renderApp({ preserveScroll: false });
-          scrollChatToBottom();
-          showToast(`Opened chat with ${targetProfile?.name || 'member'}`);
-        }
-
-        if (openingMsg) {
-          await performActionAndSync(
-            'SEND_MESSAGE',
-            {
-              id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              room_id: roomId,
-              sender_id: user.id,
-              sender_name: user.name,
-              sender_role: user.role,
-              body: openingMsg,
-              attachments: [],
-              created_at: new Date().toISOString()
-            },
-            'Message sent!'
-          );
-        }
+        renderApp({ preserveScroll: false });
+        showToast('This channel is no longer available.');
         return;
       }
 
-      // Subject Study Group creation or Room editing
-      const prev = existingId ? (vaultState.rooms || []).find((r) => r.id === existingId) : null;
-      const newId = existingId || `room-grp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const subj = String(fd.get('subject') || 'Mathematics').trim();
-      const roomName = String(fd.get('name') || `${subj} Study Group`).trim();
-
-      let participantIds = prev?.participant_ids;
-      if (!participantIds) {
-        const subjectMembers = (vaultState.profiles || [])
-          .filter(
-            (p) =>
-              p.status === 'active' &&
-              (p.role === 'student' || p.role === 'teacher') &&
-              matchesUserSubject(p, subj)
-          )
-          .map((p) => p.id);
-        participantIds = Array.from(new Set([...subjectMembers, user.id, 'admin-itutor']));
-      }
-
-      ui.selectedRoomId = newId;
+      const subject = String(fd.get('subject') || previousRoom.subject || 'Mathematics').trim();
+      const roomName = String(fd.get('name') || `${subject} Study Group`).trim();
+      const membersLabel = String(fd.get('members_label') || '').trim() || previousRoom.members_label || `${subject} · Created by ${user.name}`;
+      ui.selectedRoomId = previousRoom.id;
       ui.mobileChatThreadOpen = true;
       ui.editingRoomId = null;
-      ui.showGroupCreator = false;
-      performActionAndSync(
-        'UPSERT_ROOM',
-        {
-          id: newId,
-          room_type: prev?.room_type || 'group',
+      try {
+        await performActionAndSync('UPSERT_ROOM', {
+          id: previousRoom.id,
+          room_type: previousRoom.room_type || 'group',
           name: roomName,
-          subject: subj,
-          participant_ids: participantIds,
-          members_label: String(fd.get('members_label') || '').trim() || `${subj} · Created by ${user.name}`,
-          created_by_name: prev?.created_by_name || user.name
-        },
-        existingId ? 'Channel updated!' : `${roomName} created!`
-      );
+          subject,
+          participant_ids: previousRoom.participant_ids || [],
+          members_label: membersLabel,
+          created_by_name: previousRoom.created_by_name || user.name
+        }, 'Channel updated!');
+      } catch (error) {
+        showToast(error.message || 'Could not update this channel.');
+      }
     });
   }
 
@@ -10653,7 +10402,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=44', { updateViaCache: 'none' })
+      .register('/sw.js?v=45', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -10744,7 +10493,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (ui.mobileChatThreadOpen && ui.view === 'messages') {
         ui.mobileChatThreadOpen = false;
         renderApp();
-        requestAnimationFrame(() => document.querySelector('.messages-page-heading h1')?.focus({ preventScroll: true }));
+        requestAnimationFrame(() => document.querySelector('.people-directory-heading h1')?.focus({ preventScroll: true }));
       } else if (ui.view !== 'overview' && !ui.showAuthPortal) {
         ui.view = 'overview';
         renderApp();

@@ -88,21 +88,28 @@ try {
         findings.set(key, entry);
       }
       if (view === 'messages') {
-        const firstRoom = page.locator('.room-btn[data-room-id]').first();
-        if (await firstRoom.count()) {
-          await firstRoom.click();
+        if (await page.locator('.messages-compose-btn, #toggle-group-creator').count()) {
+          throw new Error(`The Messages compose control should be removed: ${role}/${theme}`);
+        }
+        const firstPerson = page.locator('[data-chat-person]').first();
+        if (await firstPerson.count()) {
+          await firstPerson.click();
           await page.locator('.main-stage.is-thread-open').waitFor({ state: 'visible' });
           const threadLayout = await page.evaluate(() => {
             const composer = document.querySelector('.chat-composer-bar')?.getBoundingClientRect();
+            const dockElement = document.querySelector('.mobile-tabbar');
+            const dockVisible = Boolean(dockElement && getComputedStyle(dockElement).display !== 'none');
+            const dock = dockVisible ? dockElement.getBoundingClientRect() : null;
             return {
               overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-              dockVisible: getComputedStyle(document.querySelector('.mobile-tabbar')).display !== 'none',
-              composerFits: Boolean(composer && composer.top >= 0 && composer.bottom <= window.innerHeight + 1)
+              dockVisible,
+              composerFits: Boolean(composer && composer.top >= 0 && composer.bottom <= window.innerHeight + 1),
+              composerAboveDock: !dockVisible || Boolean(composer && dock && composer.bottom <= dock.top + 1)
             };
           });
           if (threadLayout.overflow) throw new Error(`Horizontal thread overflow: ${role}/${theme}`);
-          if (threadLayout.dockVisible) throw new Error(`Mobile dock covers open thread: ${role}/${theme}`);
           if (!threadLayout.composerFits) throw new Error(`Message composer falls outside viewport: ${role}/${theme}`);
+          if (!threadLayout.composerAboveDock) throw new Error(`Message composer overlaps the mobile dock: ${role}/${theme}`);
           const threadResults = await page.evaluate(() => window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }));
           screens++;
           for (const violation of threadResults.violations) {
@@ -115,7 +122,7 @@ try {
             findings.set(key, entry);
           }
           await page.locator('#mobile-chat-back-btn').click();
-          await page.locator('.messages-page-heading').waitFor({ state: 'visible' });
+          await page.locator('.people-directory-heading').waitFor({ state: 'visible' });
         }
       }
     }

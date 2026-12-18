@@ -20,6 +20,20 @@ const TEACHER_SUBJECT_ACTIONS = new Set([
 ]);
 
 const normalize = (value) => String(value || '').trim().toLowerCase();
+const DIRECTORY_ROLES = new Set(['student', 'parent', 'teacher', 'admissions', 'admin']);
+
+function sanitizeDirectoryProfile(profile) {
+  if (!profile || !String(profile.id || '').trim() || !DIRECTORY_ROLES.has(profile.role) || profile.status !== 'active') return null;
+  return {
+    id: String(profile.id || ''),
+    name: String(profile.name || 'Unnamed account'),
+    role: profile.role,
+    status: 'active',
+    avatar: typeof profile.avatar === 'string' ? profile.avatar : '',
+    ...(profile.last_seen_at ? { last_seen_at: String(profile.last_seen_at) } : {})
+  };
+}
+
 const subjectMatches = (profile, subject) => {
   const wanted = normalize(subject);
   const subjects = profile?.subjects || [];
@@ -312,7 +326,7 @@ export function filterSnapshotForActor(snapshot, actor) {
     backend: snapshot.backend,
     syncedAt: snapshot.syncedAt,
     tuitionInfo: snapshot.tuitionInfo,
-    profiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
+    profiles: [], directoryProfiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
     flashcards: [], rooms: [], messages: [], broadcasts: [], enquiries: [],
     callSignals: []
   };
@@ -354,6 +368,12 @@ export function filterSnapshotForActor(snapshot, actor) {
     profiles: profiles.map((profile) =>
       sanitizeProfile(profile, { includePrivate: manager || profile.id === actor.id })
     ),
+    directoryProfiles: actor.role === 'visitor'
+      ? []
+      : (snapshot.profiles || [])
+          .filter((profile) => String(profile.id) !== String(actor.id))
+          .map(sanitizeDirectoryProfile)
+          .filter(Boolean),
     callSignals: (Array.isArray(snapshot.callSignals) ? snapshot.callSignals : [])
       .filter((s) => s && s.to_user === actor.id && Date.parse(s.created_at || '') >= Date.now() - 60_000),
     timetables: (snapshot.timetables || []).filter((item) => manager || item.owner_id === actor.id || matchesVisibleSubject(actor, item)),

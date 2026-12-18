@@ -62,14 +62,16 @@ export async function getSyncSnapshot(loader) {
 }
 
 function etagFor(payload) {
-  const { syncedAt: _syncedAt, profiles = [], ...rest } = payload;
+  const { syncedAt: _syncedAt, profiles = [], directoryProfiles = [], ...rest } = payload;
+  const withoutPresence = (profile) => {
+    if (!profile || typeof profile !== 'object') return profile;
+    const { last_seen_at: _lastSeen, ...stable } = profile;
+    return stable;
+  };
   const hashable = {
     ...rest,
-    profiles: profiles.map((profile) => {
-      if (!profile || typeof profile !== 'object') return profile;
-      const { last_seen_at: _lastSeen, ...stable } = profile;
-      return stable;
-    })
+    profiles: profiles.map(withoutPresence),
+    directoryProfiles: directoryProfiles.map(withoutPresence)
   };
   return `W/"${createHash('sha1').update(JSON.stringify(hashable)).digest('base64url')}"`;
 }

@@ -95,6 +95,31 @@ test('student snapshots exclude other learners private records and all credentia
   assert.deepEqual(filtered.enquiries, []);
   assert.ok(filtered.profiles.every((profile) => profile.pin === undefined && profile.pin_hash === undefined));
   assert.ok(!filtered.profiles.some((profile) => profile.id === 'student-2'));
+  assert.ok(filtered.directoryProfiles.some((profile) => profile.id === 'student-2'));
+});
+
+test('active people directory returns every non-visitor role with only public identity fields', () => {
+  const allRoles = [
+    student,
+    other,
+    teacher,
+    { id: 'parent-1', name: 'Parent', role: 'parent', status: 'active', email: 'parent@example.com', phone: '70000000', notes: 'private' },
+    { id: 'admissions-1', name: 'Admissions', role: 'admissions', status: 'active', email: 'admissions@example.com', pin_hash: 'secret' },
+    { id: 'admin-1', name: 'Admin', role: 'admin', status: 'active', email: 'admin@example.com' },
+    { id: 'pending-1', name: 'Pending', role: 'student', status: 'pending' },
+    { id: 'suspended-1', name: 'Suspended', role: 'teacher', status: 'suspended' },
+    { id: 'visitor-1', name: 'Visitor', role: 'visitor', status: 'active' }
+  ];
+  const directory = filterSnapshotForActor({ ...snapshot, profiles: allRoles }, student).directoryProfiles;
+  assert.deepEqual(directory.map((profile) => profile.role).sort(), ['admin', 'admissions', 'parent', 'student', 'teacher']);
+  assert.ok(!directory.some((profile) => ['student-1', 'pending-1', 'suspended-1', 'visitor-1'].includes(profile.id)));
+  const peer = directory.find((profile) => profile.id === 'student-2');
+  assert.deepEqual(Object.keys(peer).sort(), ['avatar', 'id', 'name', 'role', 'status']);
+  assert.equal(peer.email, undefined);
+  assert.equal(peer.phone, undefined);
+  assert.equal(peer.notes, undefined);
+  assert.equal(peer.pin_hash, undefined);
+  assert.deepEqual(filterSnapshotForActor({ ...snapshot, profiles: allRoles }, { ...student, role: 'visitor' }).directoryProfiles, []);
 });
 
 test('room mute and leave are per-user, authorized, and cannot be forged for another member', () => {

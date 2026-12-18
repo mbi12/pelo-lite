@@ -17,6 +17,19 @@ function normalizeQuiz(q) {
   return { ...q, correct_index: ci, correctIndex: ci };
 }
 
+function sanitizeDirectoryProfiles(profiles = []) {
+  return (Array.isArray(profiles) ? profiles : [])
+    .filter((profile) => profile && profile.status === 'active' && profile.role !== 'visitor' && String(profile.id || '').trim())
+    .map((profile) => ({
+      id: String(profile.id),
+      name: String(profile.name || 'Unnamed account'),
+      role: String(profile.role || 'student'),
+      status: 'active',
+      avatar: typeof profile.avatar === 'string' ? profile.avatar : '',
+      ...(profile.last_seen_at ? { last_seen_at: String(profile.last_seen_at) } : {})
+    }));
+}
+
 function upsertInArray(arr, item, prepend = false) {
   const idx = arr.findIndex((x) => x.id === item.id);
   if (idx >= 0) {
@@ -333,15 +346,23 @@ export function loadVault() {
   try {
     const raw = localStorage.getItem(VAULT_KEY);
     if (!raw) {
-      const fresh = { ...seed, lastDownloadedAt: new Date().toISOString() };
+      const fresh = {
+        ...seed,
+        directoryProfiles: sanitizeDirectoryProfiles(seed.profiles),
+        lastDownloadedAt: new Date().toISOString()
+      };
       saveVault(fresh);
       return fresh;
     }
     const parsed = JSON.parse(raw);
+    const profiles = Array.isArray(parsed.profiles) ? parsed.profiles : seed.profiles;
     return {
       ...seed,
       ...parsed,
-      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : seed.profiles,
+      profiles,
+      directoryProfiles: sanitizeDirectoryProfiles(
+        Array.isArray(parsed.directoryProfiles) ? parsed.directoryProfiles : profiles
+      ),
       notes: Array.isArray(parsed.notes) ? parsed.notes : seed.notes,
       quizzes: (Array.isArray(parsed.quizzes) ? parsed.quizzes : seed.quizzes).map(normalizeQuiz),
       flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : seed.flashcards,
@@ -369,7 +390,7 @@ export async function clearPrivateWorkspace(vault = loadVault(), { preserveOutbo
   lastSyncEtagUid = null;
   const seed = createDefaultSnapshot();
   const publicVault = {
-    profiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
+    profiles: [], directoryProfiles: [], timetables: [], assignments: [], submissions: [], attendance: [], notes: [], quizzes: [],
     flashcards: [], rooms: [], messages: [], broadcasts: [], enquiries: [],
     tuitionInfo: { ...seed.tuitionInfo, ...(vault.tuitionInfo || {}) },
     lastDownloadedAt: vault.lastDownloadedAt || new Date().toISOString()
@@ -930,6 +951,9 @@ async function runSingleSyncPass({ simulateOffline = false, forcePresence = fals
     const updatedVault = {
       roomReads: { ...priorReads, ...remoteReads },
       profiles: Array.isArray(remoteSnap.profiles) ? remoteSnap.profiles : [],
+      directoryProfiles: sanitizeDirectoryProfiles(
+        Array.isArray(remoteSnap.directoryProfiles) ? remoteSnap.directoryProfiles : remoteSnap.profiles
+      ),
       timetables: remoteSnap.timetables || [],
       assignments: remoteSnap.assignments || [],
       submissions: remoteSnap.submissions || [],
