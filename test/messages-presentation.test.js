@@ -28,6 +28,8 @@ test('New Chat is a custom chat-plus floating action in the lower-right corner',
   assert.match(emblem, /newChat:\s*`[\s\S]*messages-new-chat-icon/);
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*position: fixed;[^}]*right: max\(1rem, env\(safe-area-inset-right\)\)/s);
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\.is-open \{ display: none; \}/);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*min-width: 136px;[^}]*min-height: 52px;/s);
+  assert.match(css, /\.messages-compose-glyph\s*\{[^}]*width: 36px;[^}]*height: 36px;/s);
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*bottom: calc\(5rem \+ env\(safe-area-inset-bottom\)\)/s);
 });
 
