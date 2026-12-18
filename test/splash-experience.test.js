@@ -25,12 +25,16 @@ test('late startup sync refreshes the presented workspace only when editing is s
   assert.match(app, /renderApp\(\{ preserveScroll: true \}\);/);
 });
 
+test('service worker leaves cross-origin requests to the network instead of the offline shell', () => {
+  assert.match(serviceWorker, /const url = new URL\(request\.url\);[\s\S]*if \(request\.method !== 'GET' \|\| url\.origin !== self\.location\.origin \|\| url\.pathname\.startsWith\('\/api\/'\)\) return;/);
+});
+
 test('web shell and service worker request the refreshed app assets', () => {
-  assert.match(shell, /styles\.css\?v=93/);
-  assert.match(shell, /app\.js\?v=85/);
-  assert.match(app, /register\('\/sw\.js\?v=38'/);
-  assert.match(serviceWorker, /itutor-standalone-v98/);
-  assert.match(serviceWorker, /styles\.css\?v=93/);
-  assert.match(serviceWorker, /app\.js\?v=85/);
+  assert.match(shell, /styles\.css\?v=94/);
+  assert.match(shell, /app\.js\?v=86/);
+  assert.match(app, /register\('\/sw\.js\?v=39'/);
+  assert.match(serviceWorker, /itutor-standalone-v99/);
+  assert.match(serviceWorker, /styles\.css\?v=94/);
+  assert.match(serviceWorker, /app\.js\?v=86/);
   assert.match(serviceWorker, /\/js\/chatMenu\.js/);
 });

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const app = readFileSync(new URL('../public/js/app.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/css/styles.css', import.meta.url), 'utf8');
+const emblem = readFileSync(new URL('../public/js/emblem.js', import.meta.url), 'utf8');
 const messages = app.slice(app.indexOf('function buildMessagesStage'), app.indexOf('/* ==========================================================================', app.indexOf('function buildMessagesStage') + 1));
 
 test('Messages keeps searchable, countable All / Unread / Groups conversation filters', () => {
@@ -13,6 +14,21 @@ test('Messages keeps searchable, countable All / Unread / Groups conversation fi
   assert.match(messages, /data-room-filter="groups" aria-pressed=/);
   assert.match(messages, /class="room-chip-count"/);
   assert.match(app, /aria-pressed="\$\{isSelected \? 'true' : 'false'\}"/);
+});
+
+test('New Chat is a custom chat-plus floating action in the lower-right corner', () => {
+  const composeStart = messages.indexOf('class="messages-compose-btn');
+  const composeEnd = messages.indexOf('</button>', composeStart);
+  const composeButton = messages.slice(composeStart, composeEnd);
+  assert.ok(composeStart >= 0 && composeEnd > composeStart);
+  assert.match(composeButton, /ICONS\.newChat/);
+  assert.doesNotMatch(composeButton, /ICONS\.edit/);
+  assert.match(composeButton, /aria-expanded="\$\{composeIsOpen \? 'true' : 'false'\}"/);
+  assert.match(composeButton, /Start a new chat/);
+  assert.match(emblem, /newChat:\s*`[\s\S]*messages-new-chat-icon/);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*position: fixed;[^}]*right: max\(1rem, env\(safe-area-inset-right\)\)/s);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\.is-open \{ display: none; \}/);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*bottom: calc\(5rem \+ env\(safe-area-inset-bottom\)\)/s);
 });
 
 test('new direct chats show a searchable list of active people the current role may message', () => {

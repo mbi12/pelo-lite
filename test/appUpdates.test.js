@@ -37,6 +37,14 @@ test('Capacitor proxy is boxed rather than awaited as a thenable', async () => {
   assert.equal(result.versionCode, 42);
 });
 
+test('HTML/offline-shell responses produce a connection hint instead of a parser error', async () => {
+  const { checkForAndroidUpdate } = await import('../public/js/appUpdates.js');
+  await assert.rejects(checkForAndroidUpdate({
+    loadPlugin: async () => ({ plugin: { getVersion: async () => ({ versionCode: 41, versionName: '1.0.41' }) } }),
+    fetchImpl: async () => ({ status: 200, ok: true, json: async () => { throw new SyntaxError('Unexpected token <'); } })
+  }), /Could not read update information\. Check your connection and try again\./);
+});
+
 test('entire update check times out even if the native bridge never responds', async () => {
   const { checkForAndroidUpdate } = await import('../public/js/appUpdates.js');
   await assert.rejects(checkForAndroidUpdate({

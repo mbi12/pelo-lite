@@ -219,6 +219,12 @@ export const ICONS = {
       <path d="M8 10.5h8M8 14h5" />
     </svg>
   `,
+  newChat: `
+    <svg viewBox="0 0 24 24" class="messages-new-chat-icon" aria-hidden="true" focusable="false">
+      <path d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8A2.5 2.5 0 0 1 19 17.5h-7L6 21v-3.5H5A2.5 2.5 0 0 1 2.5 15V7A2.5 2.5 0 0 1 5 4.5Z" />
+      <path d="M12 8.5v6M9 11.5h6" />
+    </svg>
+  `,
   broadcast: `
     <svg viewBox="0 0 24 24" class="nav-svg" aria-hidden="true">
       <path d="M4 10.5v3a1.5 1.5 0 0 0 1.5 1.5H8l6.5 4V5L8 9H5.5A1.5 1.5 0 0 0 4 10.5z" />

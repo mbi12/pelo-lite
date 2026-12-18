@@ -42,7 +42,13 @@ export async function checkForAndroidUpdate({
       ]);
       if (response.status === 404) return { available: false, versionName: installed.versionName };
       if (!response.ok) throw new Error('Could not check for updates. Check your connection and try again.');
-      const release = parseAndroidRelease(await response.json());
+      let releaseData;
+      try {
+        releaseData = await response.json();
+      } catch {
+        throw new Error('Could not read update information. Check your connection and try again.');
+      }
+      const release = parseAndroidRelease(releaseData);
       if (!release) throw new Error('The latest published release is not a valid Android update.');
       return { available: release.versionCode > installed.versionCode, versionCode: release.versionCode, versionName: installed.versionName };
     })()]);

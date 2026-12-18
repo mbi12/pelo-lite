@@ -4833,6 +4833,7 @@ function buildMessagesStage(user) {
   const roomMessages = activeRoom ? getChatRoomMessages(activeRoom.id, user.id) : [];
   const shortcutRooms = rooms.filter((room) => getChatRoomPrefs(user.id, room.id).shortcut);
   const editingRoom = ui.editingRoomId ? rooms.find((r) => r.id === ui.editingRoomId) : null;
+  const composeIsOpen = Boolean(ui.showGroupCreator || editingRoom);
 
   const activeProfiles = (vaultState.profiles || []).filter(
     (p) => p.id !== user.id && p.role !== 'visitor' && p.status === 'active'
@@ -4909,12 +4910,13 @@ function buildMessagesStage(user) {
             : 'Connect, learn and grow together.'
         }</p>
       </div>
-      <button type="button" class="dark-cta-btn messages-compose-btn ${ui.showGroupCreator || editingRoom ? 'is-open' : ''}"
+      <button type="button" class="messages-compose-btn ${composeIsOpen ? 'is-open' : ''}"
         id="toggle-group-creator"
-        aria-label="${ui.showGroupCreator || editingRoom ? 'Close chat editor' : staffMember ? 'Start a new chat' : 'Message a teacher'}"
-        title="${ui.showGroupCreator || editingRoom ? 'Close' : staffMember ? 'New chat' : 'Message a teacher'}">
-        ${ui.showGroupCreator || editingRoom ? ICONS.close : ICONS.edit}
-        <span class="messages-compose-label">${ui.showGroupCreator || editingRoom ? 'Close' : staffMember ? 'New Chat' : 'Message Teacher'}</span>
+        aria-label="${composeIsOpen ? 'Close chat editor' : 'Start a new chat'}"
+        title="${composeIsOpen ? 'Close chat editor' : 'New chat'}"
+        aria-expanded="${composeIsOpen ? 'true' : 'false'}">
+        <span class="messages-compose-glyph">${composeIsOpen ? ICONS.close : ICONS.newChat}</span>
+        <span class="messages-compose-label">New chat</span>
       </button>
     </div>
 
@@ -10646,7 +10648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=38', { updateViaCache: 'none' })
+      .register('/sw.js?v=39', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

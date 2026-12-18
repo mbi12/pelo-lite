@@ -1,11 +1,11 @@
-const CACHE_NAME = 'itutor-standalone-v98';
+const CACHE_NAME = 'itutor-standalone-v99';
 const OFFLINE_ASSETS = [
   '/',
   '/index.html',
-  '/css/styles.css?v=93',
+  '/css/styles.css?v=94',
   '/js/helpers.js',
   '/css/styles.css',
-  '/js/app.js?v=85',
+  '/js/app.js?v=86',
   '/js/app.js',
   '/js/audioCall.js',
   '/js/attendanceClient.js',
@@ -77,7 +77,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
+  // Leave third-party network requests alone. Returning our offline app shell
+  // for a failed GitHub/API request breaks JSON-based update checks.
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   const isCodeOrDoc =
     request.mode === 'navigate' ||
