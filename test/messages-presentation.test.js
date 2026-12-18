@@ -26,11 +26,12 @@ test('New Chat is a custom chat-plus floating action in the lower-right corner',
   assert.match(composeButton, /aria-expanded="\$\{composeIsOpen \? 'true' : 'false'\}"/);
   assert.match(composeButton, /Start a new chat/);
   assert.match(emblem, /newChat:\s*`[\s\S]*messages-new-chat-icon/);
-  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*position: fixed;[^}]*right: max\(0\.7rem, env\(safe-area-inset-right\)\)/s);
-  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\.is-open \{ display: none; \}/);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*position: fixed;[^}]*right: max\(0\.7rem, env\(safe-area-inset-right\)\)[^}]*z-index: 90;/s);
+  assert.doesNotMatch(css, /\.messages-compose-btn\.is-open\s*\{\s*display:\s*none/);
+  assert.match(composeButton, /class="messages-compose-label">\$\{composeIsOpen \? 'Close' : 'New chat'\}/);
   assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*min-width: 112px;[^}]*min-height: 48px;/s);
   assert.match(css, /\.messages-compose-glyph\s*\{[^}]*width: 32px;[^}]*height: 32px;/s);
-  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*bottom: calc\(4\.5rem \+ env\(safe-area-inset-bottom\)\)/s);
+  assert.match(css, /\.main-stage\.is-messages-view \.messages-compose-btn\s*\{[^}]*bottom: calc\(5\.25rem \+ env\(safe-area-inset-bottom\)\)/s);
 });
 
 test('new direct chats show a searchable list of active people the current role may message', () => {

@@ -4916,7 +4916,7 @@ function buildMessagesStage(user) {
         title="${composeIsOpen ? 'Close chat editor' : 'New chat'}"
         aria-expanded="${composeIsOpen ? 'true' : 'false'}">
         <span class="messages-compose-glyph">${composeIsOpen ? ICONS.close : ICONS.newChat}</span>
-        <span class="messages-compose-label">New chat</span>
+        <span class="messages-compose-label">${composeIsOpen ? 'Close' : 'New chat'}</span>
       </button>
     </div>
 
@@ -10648,7 +10648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
     navigator.serviceWorker
-      .register('/sw.js?v=41', { updateViaCache: 'none' })
+      .register('/sw.js?v=42', { updateViaCache: 'none' })
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

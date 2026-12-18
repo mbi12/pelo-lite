@@ -7086,7 +7086,7 @@ html.perf-lite .subject-modal-card {
   position: fixed;
   right: max(0.7rem, env(safe-area-inset-right));
   bottom: 0.75rem;
-  z-index: 65;
+  z-index: 90;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -7116,7 +7116,6 @@ html.perf-lite .subject-modal-card {
   outline: 3px solid #FFF0B0;
   outline-offset: 4px;
 }
-.main-stage.is-messages-view .messages-compose-btn.is-open { display: none; }
 .messages-compose-glyph {
   display: grid;
   flex: 0 0 32px;
@@ -7150,7 +7149,7 @@ html.perf-lite .subject-modal-card {
 @media (max-width: 920px) {
   .main-stage.is-messages-view .messages-compose-btn {
     right: max(0.7rem, env(safe-area-inset-right));
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {
